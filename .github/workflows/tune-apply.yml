@@ -8,7 +8,7 @@ on:
       id: { required: true, description: 'Tune proposal to apply (tune:<at>:<n>)' }
 
 # Script only, no model. Makes the one find/replace the owner approved, commits it, then marks it applied.
-# The edit refuses (proposal goes `stale`) when the file changed since the tune run proposed it.
+# The edit refuses (proposal goes `stale`) when its find text is no longer there exactly once, or a JSON file would break.
 jobs:
   apply:
     if: >-

@@ -129,7 +129,7 @@ Run folders: `runs/YYYY-MM-DD-<workflow>-HHMMSS`. `job` runs screen one posting 
 ### Tune (weekly, from the owner's reasons)
 
 - `tune.yml` (scheduled in `data/schedule.json`, or Run now in Searches): `bin/tune-prepare.js` collects reasons since the last tune (`finished_runs` `tune:<at>`); none means the model never runs. The model (`defaults.searches.tune`, else the search default) reads `prompts/tune.md` and writes `proposals.json`. `bin/tune-finish.js` (`lib/tune.js`) keeps up to 8 whose `find` occurs exactly once in an allowed file and saves them with the file's git blob sha.
-- Apply (`applyTune`, confirms first) sets `applying` and dispatches `tune-apply.yml`, which refuses (`stale`) if the file's sha moved, else commits the one edit with push retry and marks `applied`.
+- Apply (`applyTune`, confirms first) sets `applying` and dispatches `tune-apply.yml`, which refuses (`stale`) if the `find` text no longer occurs exactly once or a JSON file would stop parsing, else commits the one edit with push retry and marks `applied`.
 
 ### Re-check (rescore)
 

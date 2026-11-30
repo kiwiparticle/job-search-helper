@@ -423,7 +423,7 @@ const actions = {
         await gh.dispatch('merge-master.yml', { id: b.id });
         return json(202, { ok: true });
     },
-    // A tune proposal: Apply hands it to tune-apply.yml (which refuses it if the file changed), Dismiss drops it.
+    // A tune proposal: Apply hands it to tune-apply.yml (which refuses it if its text changed), Dismiss drops it.
     async applyTune(b, { db, gh }) {
         if (!str(b.id, 80) || !/^tune:/.test(b.id)) return bad('bad proposal id');
         if (b.confirmed !== true) throw O.confirmNeeded('Change the search rules with this edit? It is committed to the repo.');

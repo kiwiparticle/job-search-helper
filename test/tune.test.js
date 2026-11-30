@@ -85,11 +85,27 @@ test('apply: Apply needs a yes, then the edit lands once; a changed file makes i
     assert.equal(await applyEdit(db, id, d), 'done');
 
     await finishTune(db, out([{ file: 'instructions.md', find: 'Line three.', replace: 'Line 3.', why: 'w' }]), d, 'T2');
-    writeFileSync(join(d, 'instructions.md'), 'Owner edit.\nLine three.\n');
+    writeFileSync(join(d, 'instructions.md'), 'Owner edit.\nLine 3 rewritten.\n');
     await act({ type: 'applyTune', id: 'tune:T2:1', confirmed: true });
-    await assert.rejects(applyEdit(db, 'tune:T2:1', d), /changed since/);
+    await assert.rejects(applyEdit(db, 'tune:T2:1', d), /changed in instructions.md/);
     assert.equal((await tuneRows(db)).find((p) => p.id === 'tune:T2:1').status, 'stale');
-    assert.equal(readFileSync(join(d, 'instructions.md'), 'utf8'), 'Owner edit.\nLine three.\n');
+    assert.equal(readFileSync(join(d, 'instructions.md'), 'utf8'), 'Owner edit.\nLine 3 rewritten.\n');
+});
+
+test('apply: several proposals for one file each land; a JSON edit that breaks the file goes stale', async () => {
+    const db = await db0();
+    const d = repo();
+    await finishTune(db, out([
+        { file: 'instructions.md', find: 'Line one.', replace: 'Line 1.', why: 'w' },
+        { file: 'instructions.md', find: 'Line three.', replace: 'Line 3.', why: 'w' },
+        { file: 'data/sweep-filter.json', find: '"version": 1', replace: '"version": 1,', why: 'w' },
+    ]), d, 'T4');
+    const act = (id) => handleAction({ type: 'applyTune', id, confirmed: true }, { gh: { dispatch: async () => {} }, db });
+    for (const n of [1, 2]) { await act(`tune:T4:${n}`); assert.equal(await applyEdit(db, `tune:T4:${n}`, d), 'edited'); }
+    assert.equal(readFileSync(join(d, 'instructions.md'), 'utf8'), 'Line 1.\nSkip on-site roles.\nLine 3.\n');
+    await act('tune:T4:3');
+    await assert.rejects(applyEdit(db, 'tune:T4:3', d), /valid JSON/);
+    assert.equal(readFileSync(join(d, 'data', 'sweep-filter.json'), 'utf8'), '{ "version": 1 }\n');
 });
 
 test('dismissTune drops a proposal; run dispatches tune.yml', async () => {
