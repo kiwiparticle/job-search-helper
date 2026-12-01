@@ -290,7 +290,7 @@ test('New: the selected item lives in ?item=and clicking another row changes it'
 
 test('Jobs lists rows with the company under the role, and the Saved chips filter', async () => {
     companies = [
-        company({ name: 'Open Co', key: 'open', website: 'https://open.example' }),
+        company({ name: 'Open Co', key: 'open', website: 'https://open.example', fingerprint: '2/5; thin evidence' }),
         company({ name: 'Ruled Co', key: 'ruled', stance: 'Ruled out' }),
         company({ name: 'Gone Co', key: 'gone' }),
         company({ name: 'Saved Co', key: 'saved', jobs: { s: { state: 'saved', role: 'Saved Role', leadKey: 'k', at: '' } } }),
@@ -306,12 +306,15 @@ test('Jobs lists rows with the company under the role, and the Saved chips filte
     expect(screen.queryByText('Passed Role')).toBeNull();
     expect(screen.queryByText('Gone Role')).toBeNull();
     expect(screen.getByText('$265,000–$300,000')).toBeInTheDocument();
-    expect(within(screen.getByText('Open Role').closest('tr')!).getByText('fit 4')).toBeInTheDocument();
+    const openRow = within(screen.getByText('Open Role').closest('tr')!);
+    expect(openRow.getByText('4')).toHaveStyle({ color: 'hsl(90 65% 62%)' }); // fit: 1 red, 3 yellow, 5 green
+    expect(openRow.getByText('2')).toHaveStyle({ color: 'hsl(30 65% 62%)' });
+    expect(openRow.getByLabelText('thin evidence')).toHaveTextContent('*');
     const jobCell = screen.getByText('Open Role').closest('td')!;
     expect(within(jobCell).getByText('Open Co')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Co' })).toHaveAttribute('href', '/companies/open'); // company page with the hover card, not the website
     expect(screen.queryByText('Job', { selector: '.kind' })).toBeNull();
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Job', 'Pay', 'Fit', 'Status', 'Added']);
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Job', 'Pay', 'Fit', 'Fingerprint', 'Status', 'Added']);
     expect(screen.getByRole('button', { name: /^All\s*2$/ })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Jobs' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Both models liked' })).toBeNull();

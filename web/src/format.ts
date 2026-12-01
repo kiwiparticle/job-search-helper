@@ -34,7 +34,11 @@ import { fingerprintScore } from '../../lib/companies.js';
 // low or medium-low confidence, provisional, mostly company claims, unverified, mixed, limited) or a pace
 // concern rule it out. A bare score ("4/5") counts.
 const WEAK_EVIDENCE = /thin|\blow\b|provisional|company claims?|company evidence|company-written|mostly company|\(company\)|unverified|mixed|limited|pace concern/i;
-export const isOutstanding = (c: { fingerprint?: string }) => (fingerprintScore(c.fingerprint) ?? 0) >= 4 && !WEAK_EVIDENCE.test(c.fingerprint ?? '');
+export const weakEvidence = (fingerprint?: string) => WEAK_EVIDENCE.test(fingerprint ?? '');
+export const isOutstanding = (c: { fingerprint?: string }) => (fingerprintScore(c.fingerprint) ?? 0) >= 4 && !weakEvidence(c.fingerprint);
+
+// A 1-5 score (fingerprint 0 counts as 1) as a color: red at 1, yellow at 3, green at 5.
+export const scoreColor = (score: number) => `hsl(${Math.round((Math.min(Math.max(score, 1), 5) - 1) * 30)} 65% 62%)`;
 
 // Awards in two or more of the last three years ("2021, 2023–2026" counts ranges). Free text, so years only.
 export function hasRecentAwards(awards?: string, year = new Date().getFullYear()): boolean {
