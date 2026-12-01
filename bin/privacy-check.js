@@ -82,6 +82,7 @@ function walk(d) {
     for (const entry of readdirSync(d, { withFileTypes: true })) {
         if (entry.name === 'node_modules' || entry.name === '.git') continue;
         const path = join(d, entry.name);
+        if (relative(dir, path) === join('.claude', 'worktrees')) continue; // other checkouts, each checked on its own push
         if (entry.isDirectory()) { walk(path); continue; }
         if (!entry.isFile()) continue;
         const name = relative(dir, path);

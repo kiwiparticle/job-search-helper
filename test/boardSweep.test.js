@@ -100,7 +100,7 @@ test('pickLinkTargets: eligible companies with no link and no known board, oldes
     const list = [
         c('Zed', { lastChecked: '2026-11-18', monitoring: {lastLinksTriedAt:'2026-11-01T00:00:00Z'} }), c('Amy', { lastChecked: '2026-11-18', monitoring: {lastLinksTriedAt:'2026-11-01T00:00:00Z'} }), c('Fresh'), c('Late', { lastChecked: '2026-01-01', monitoring: {lastLinksTriedAt:'2026-11-10T00:00:00Z'} }),
         c('HasCareers', { careersUrl: 'https://x.com/careers' }), c('HasJobs', { jobsUrl: 'https://x.com/jobs' }),
-        c('OnBoard', { jobs: { j: { url: 'https://jobs.lever.co/s/x' } } }),
+        c('Boarded', { jobs: { j: { url: 'https://jobs.lever.co/s/x' } } }),
         c('Applied', { applications: [{ id: 'a', outcome: 'applied' }] }), c('Out', { stance: 'Ruled out' }),
     ];
     assert.deepEqual(pickLinkTargets(list, []), ['Fresh', 'Amy', 'Zed', 'Late']);
