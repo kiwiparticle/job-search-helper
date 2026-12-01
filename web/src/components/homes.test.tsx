@@ -404,7 +404,7 @@ test('Unread: first visit marks existing jobs read, a job added later is unread 
 
 test('while a tracked run is active the Judge roles button gives way to a status line', async () => {
     fixture();
-    activeRuns = [{ id: 1, workflow: 'search.yml', title: 'search tracked (judging all, 4 more batches after this)', status: 'in_progress' }];
+    activeRuns = [{ id: 1, workflow: 'search.yml', title: 'search tracked (judge all board roles, 4 more batches after this)', status: 'in_progress' }];
     wrap(<NewPage />);
     expect(await screen.findByRole('button', { name: 'Judging all in batches… (4 more after this)' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Judge roles…' })).toBeNull();

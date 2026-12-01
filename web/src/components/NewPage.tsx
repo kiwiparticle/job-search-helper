@@ -61,9 +61,9 @@ function LeadBuckets({ group, row }: { group: Found[]; row: (found: Found) => Re
     });
 }
 
-// The run title carries the chain (see run-name in search.yml): "search tracked (judging all, 4 more batches after this)".
+// The run title carries the chain (see run-name in search.yml): "search tracked (judge all board roles, 4 more batches after this)".
 function judgingText(run: { title?: string; status: string }) {
-    const more = run.title?.match(/judging all, (\d+) more/)?.[1];
+    const more = run.title?.match(/judge all board roles, (\d+) more/)?.[1];
     const base = more == null ? 'Judging roles…' : `Judging all in batches… ${more === '0' ? '(last batch)' : `(${more} more after this)`}`;
     return run.status === 'queued' ? `${base} waiting for your PC` : base;
 }
