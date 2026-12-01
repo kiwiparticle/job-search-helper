@@ -157,3 +157,15 @@ test('a find at a job link the company already has joins that posting, whatever 
     const index = go(first, '2026-11-23-tracked-1300', [lead({ key: 'acme::designer', role: 'Product Engineer', url: 'https://acme.com/careers' })]);
     assert.equal(index.postings.length, 2);
 });
+
+test('a verdict on a swept role with a short or page link judges that swept posting, even when a duplicate exists', () => {
+    const url = 'https://jobs.jobvite.com/acme-careers/job/oEHwAfwb';
+    const swept = { ...go(empty, 'r0', [], [lead({ role: 'Old', url: gh(9) })]), postings: [] };
+    swept.postings.push({ id: 'page:12345678', companyKey: swept.companies[0].key, leadKey: 'acme::seniordevopsengineer', role: 'Senior DevOps Engineer', url, source: 'sweep', modelSays: '', verdicts: {}, lastRun: '2026-12-01-sweep-0640' });
+    const dup = { id: 'key:dup', companyKey: swept.companies[0].key, leadKey: 'acme::seniordevopsengineer', role: 'Senior DevOps Engineer', url, source: 'run', modelSays: 'pass', verdicts: {} };
+    for (const start of [swept, { ...swept, postings: [...swept.postings, dup] }]) {
+        const r = go(start, '2026-12-01-tracked-202610', [], [lead({ key: 'acme::seniordevopsengineer', role: 'Senior DevOps Engineer', url, kind: 'role', finalVerdict: 'Skip' })]);
+        assert.equal(r.postings.find((p) => p.id === 'page:12345678').modelSays, 'pass');
+        assert.equal(r.postings.length, start.postings.length);
+    }
+});
