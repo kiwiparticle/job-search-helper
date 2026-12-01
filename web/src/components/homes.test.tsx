@@ -296,7 +296,7 @@ test('Jobs lists rows with the company under the role, and the Saved chips filte
         company({ name: 'Saved Co', key: 'saved', jobs: { s: { state: 'saved', role: 'Saved Role', leadKey: 'k', at: '' } } }),
     ];
     postings = [
-        lead({ id: 'a', companyKey: 'open', role: 'Open Role', pay: '$265,000–$300,000 base' }),
+        lead({ id: 'a', companyKey: 'open', role: 'Open Role', pay: '$265,000–$300,000 base', fit: 4 }),
         lead({ id: 'b', companyKey: 'ruled', role: 'Passed Role' }),
         lead({ id: 'c', companyKey: 'gone', role: 'Gone Role', posted: 'no' }),
         lead({ id: 's', companyKey: 'saved', role: 'Saved Role' }),
@@ -306,11 +306,12 @@ test('Jobs lists rows with the company under the role, and the Saved chips filte
     expect(screen.queryByText('Passed Role')).toBeNull();
     expect(screen.queryByText('Gone Role')).toBeNull();
     expect(screen.getByText('$265,000–$300,000')).toBeInTheDocument();
+    expect(within(screen.getByText('Open Role').closest('tr')!).getByText('fit 4')).toBeInTheDocument();
     const jobCell = screen.getByText('Open Role').closest('td')!;
     expect(within(jobCell).getByText('Open Co')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Co' })).toHaveAttribute('href', '/companies/open'); // company page with the hover card, not the website
     expect(screen.queryByText('Job', { selector: '.kind' })).toBeNull();
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Job', 'Pay', 'Status', 'Added']);
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Job', 'Pay', 'Fit', 'Status', 'Added']);
     expect(screen.getByRole('button', { name: /^All\s*2$/ })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Jobs' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Both models liked' })).toBeNull();
