@@ -34,10 +34,11 @@ test('15 manual slots reserve five per class, borrow, and rotate failed attempts
 test('large board role selection takes one per company per round, then retries least tried roles', () => {
  const cs=[co('A'),co('B'),co('C')];
  const entries=cs.map(c=>({company:c.name,roles:Array.from({length:35},(_,i)=>({id:`${c.key}:${String(i).padStart(2,'0')}`,title:'Software Engineer',url:`https://example.com/${c.key}/${i}`}))}));
- const first=selectRoles(entries,cs,[]);
+ const all=entries.flatMap(e=>e.roles.map(r=>({id:r.id,source:'run'})));
+ const first=selectRoles(entries,cs,all);
  assert.deepEqual(first.map(e=>e.roles.length),[10,10,10]);
- const posts=first.flatMap(e=>e.roles.map(r=>({...r,screening:{lastTriedAt:at}})));
- const next=selectRoles(entries,cs,posts);
+ const tried=new Set(first.flatMap(e=>e.roles.map(r=>r.id)));
+ const next=selectRoles(entries,cs,all.map(p=>tried.has(p.id)?{...p,screening:{lastTriedAt:at}}:p));
  assert.deepEqual(next.map(e=>e.roles[0].id),['a:10','b:10','c:10']);
  assert.equal(next.flatMap(e=>e.roles).length,30);
 });
@@ -54,4 +55,10 @@ test('coverage accepts only assigned companies and current run dates; source is 
 test('daily checks use UTC calendar days even when tomorrow starts a little earlier',()=>{
  const c=co('Lead',{jobsUrl:'https://jobs.lever.co/lead',monitoring:{lastBoardVerifiedAt:'2026-11-17T10:05:00Z'}});
  assert.equal(dueTargets([c],[lead(c)],'2026-11-18T10:00:00Z').length,1);
+});
+test('stored swept roles wait for title triage; roles this run just swept are judged now', () => {
+ const cs=[co('A')];
+ const entries=[{company:'A',roles:['kept','untriaged','fresh','found'].map(id=>({id}))}];
+ const ps=[{id:'kept',source:'sweep',triage:{keep:true,fit:4}},{id:'untriaged',source:'sweep'},{id:'found',source:'run'}];
+ assert.deepEqual(selectRoles(entries,cs,ps).flatMap(e=>e.roles.map(r=>r.id)),['kept','found','fresh']);
 });

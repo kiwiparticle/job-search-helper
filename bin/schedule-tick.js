@@ -11,13 +11,14 @@ if (existsSync(file)) {
     catch (e) { console.error(`${file} does not parse: ${e.message}`); process.exit(1); }
 }
 // TICK_AT is the run's created_at (when the cron fired). A dropped tick is caught up by the next one that fires, within CATCHUP_HOURS.
-const CATCHUP_HOURS = 6;
+// GitHub fires the hourly cron only 2-3 times a day, so look back a full day.
+const CATCHUP_HOURS = 24;
 const at = process.env.TICK_AT ? new Date(process.env.TICK_AT) : new Date();
 // A run of the workflow created since the slot started counts, however it was started. Search runs are titled `search <kind>`.
 function ran(id, slot) {
     const { file, inputs } = dispatchOf(id);
     try {
-        const runs = JSON.parse(execFileSync('gh', ['run', 'list', '--workflow', file, '--limit', '30', '--json', 'name,createdAt'], { encoding: 'utf8' }));
+        const runs = JSON.parse(execFileSync('gh', ['run', 'list', '--workflow', file, '--limit', '100', '--json', 'name,createdAt'], { encoding: 'utf8' }));
         return runs.some((r) => new Date(r.createdAt) >= slot && (!inputs.workflow || r.name.startsWith(`search ${inputs.workflow}`)));
     } catch { return true; } // can't tell: don't double-dispatch
 }

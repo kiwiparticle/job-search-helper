@@ -131,7 +131,7 @@ test('finish: swept roles omitted by either failed or successful models remain u
     const r = await withBoard();
     const jobs = [{ id: 7, title: 'Senior Engineer', absolute_url: 'https://boards.greenhouse.io/ostrander/jobs/7' }];
     const net = { ...sweepNet, fetchImpl: async () => new Response(JSON.stringify({ jobs })) };
-    const unjudged = { ...blankPosting({ id: 'greenhouse:7', companyKey: 'ostrander', leadKey: 'ostrander::seniorengineer', role: 'Senior Engineer', url: jobs[0].absolute_url, source: 'sweep' }), modelSays: '' };
+    const unjudged = { ...blankPosting({ id: 'greenhouse:7', companyKey: 'ostrander', leadKey: 'ostrander::seniorengineer', role: 'Senior Engineer', url: jobs[0].absolute_url, source: 'sweep' }), modelSays: '', triage: { by: 'claude', at: '2026-11-13T05:00:00Z', keep: true } };
     await writeRows(db, { postings: [{ id: unjudged.id, version: null, record: unjudged }] });
     const runDir = join(r, 'runs', '2026-11-13-tracked');
     await prepareRun(db, r, runDir, 'tracked', '2026-11-13', undefined, net);

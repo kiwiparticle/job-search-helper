@@ -30,6 +30,8 @@ test('large board omissions stay unreviewed, get attempt dates, export, and rota
  assert.equal(ps.length,35);assert.ok(ps.every(p=>p.modelSays===''));
  assert.equal(ps.filter(p=>p.screening?.lastTriedAt===at).length,30);
  await exportData(db,root);assert.match(readFileSync(join(root,'data','postings.jsonl'),'utf8'),/lastTriedAt/);
+ // Title triage keeps them all, so the next tracked run may judge them (stored swept roles wait for triage).
+ await writeRows(db,{postings:(await loadAll(db,'postings')).map(r=>({id:r.id,version:r.version,record:{...r.record,triage:{by:'claude',at,keep:true}}}))});
  const next=join(root,'runs','2026-11-25-tracked-100000');await prepareRun(db,root,next,'tracked','2026-11-25','2026-11-25T10:00:00.000Z',{...net,executionId:'2'});
  const ids=context(next).sweep.flatMap(e=>e.roles).map(r=>r.id);
  const untried=ps.filter(p=>!p.screening).map(p=>p.id);
