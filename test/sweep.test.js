@@ -31,11 +31,13 @@ test('sweep saves new roles unjudged, once', async () => {
     assert.deepEqual(next.map((c) => c.id).sort(), ['greenhouse:1', 'greenhouse:2', 'greenhouse:3'], 'next day: roles still listed are touched for the prune');
 });
 
-test('unjudged roles show in New, until skipped or judged', async () => {
+test('unjudged roles show in New once triaged, until skipped or judged', async () => {
     const db = await seeded();
     await sweepRun(db, { now: '2026-11-18T04:00:00Z', ...deps([1, 2]) });
     const companies = (await loadAll(db, 'companies')).map((r) => r.record);
     const postings = (await loadAll(db, 'postings')).map((r) => r.record);
+    assert.deepEqual(newQueue(companies, postings), [], 'waiting for title triage');
+    for (const p of postings) p.triage = { by: 'claude', at: '2026-11-18T04:05:00Z', keep: true };
     assert.deepEqual(newQueue(companies, postings).map((i) => i.kind), ['unjudged', 'unjudged']);
     postings[0].modelSays = 'pass';
     companies[0].jobs = { 'greenhouse:2': { state: 'skipped', role: 'x', leadKey: postings[1].leadKey, at: '2026-11-18' } };

@@ -21,7 +21,7 @@ const GROUPS: [NewItem['kind'], string, string][] = [
     ['flagged', 'Flagged', 'Jobs and companies you flagged to come back to.'],
     ['applying', 'Applying', 'You picked Apply. Send it, then Mark applied.'],
     ['lead', 'New leads', ''],
-    ['unjudged', 'Found on boards, not reviewed', 'A script found these on companies\' own job boards. Triage gives each a quick keep and fit after every sweep; a Tracked run judges 30 a day, kept ones first. Judge one yourself any time.'],
+    ['unjudged', 'Found on boards, not reviewed', 'A script found these on companies\' own job boards, and title triage kept them. Judge roles judges exactly this list; a Tracked run also judges 30 a day, highest fit first. Judge one yourself any time.'],
     ['duplicate', 'Possible duplicates', 'A run found a company whose name is close to one you already track.'],
     ['gone', 'Postings taken down', 'The daily check found these postings gone. They stay here until you mark them seen.'],
     ['proposal', 'Proposals from your questions', ''],

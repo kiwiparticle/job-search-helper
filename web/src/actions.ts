@@ -183,7 +183,7 @@ export const JUDGE_ROLES: ActionDef = {
     workflow: 'tracked',
     id: 'judgeRoles',
     label: 'Judge roles…',
-    tip: 'Pick how many board roles to judge and which models judge them. Progress shows in the bar.',
+    tip: 'Judges the roles under Found on boards, not reviewed, and nothing else: no board checks. Pick how many and which models. Progress shows in the bar.',
     items: [],
     title: () => 'Judge board roles',
     submit: 'Start',

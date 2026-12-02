@@ -242,3 +242,9 @@ test('a closed application for an earlier posting with the same title does not h
     companies[0].applications = [{ ...closed, outcome: 'applied' }];
     assert.deepEqual(newQueue(companies, postings).filter((i) => i.kind === 'applying'), []);
 });
+
+test('unjudged: a swept role shows once title triage has read it; a model-found role shows right away', () => {
+    const swept = (id, extra = {}) => post({ id, leadKey: `acme::${id}`, source: 'sweep', wasLead: false, modelSays: '', ...extra });
+    const ids = newQueue([acme], [swept('waiting'), swept('kept', { triage: { keep: true } }), post({ id: 'found', leadKey: 'acme::found', wasLead: false, modelSays: '' })]).map((i) => i.postingId);
+    assert.deepEqual(ids.sort(), ['found', 'kept']);
+});
