@@ -18,7 +18,7 @@ import { Button, Fold } from './ui';
 import { Popover } from '@base-ui/react/popover';
 
 const GROUPS: [NewItem['kind'], string, string][] = [
-    ['flagged', 'Flagged', 'Jobs and companies you flagged to come back to.'],
+    ['flagged', 'Flagged', 'Jobs and companies you flagged. A flagged company is watched: every new role found there shows here, judged or not.'],
     ['applying', 'Applying', 'You picked Apply. Send it, then Mark applied.'],
     ['lead', 'New leads', ''],
     ['unjudged', 'Found on boards, not reviewed', 'A script found these on companies\' own job boards, and title triage kept them. Judge roles judges exactly this list; a Tracked run also judges 30 a day, highest fit first. Judge one yourself any time.'],
@@ -204,7 +204,7 @@ export function NewPage() {
     // One row of the queue, two lines: company and time, then role and pay (a new company shows what it does).
     const queueRow = (found: Found) => {
         const { id, company, posting } = found;
-        if (found.item.kind === 'flagged') {
+        if (found.item.kind === 'flagged' && !found.item.watched) {
             const note = (notesOf(company, found.item.postingId) as { text: string }[]).at(-1)?.text;
             return (
                 <li key={id}>
@@ -236,6 +236,7 @@ export function NewPage() {
                         <span className="q-role">{posting ? posting.role : company.domain || company.facts.match(/^.*?[.!?](?=\s|$)/)?.[0] || company.facts || 'New company'}</span>
                         {posting && <span className={belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}>{shortPay(posting)}</span>}
                     </span>
+                    {found.item.watched && <span className="q-line"><span className="q-role muted small">New at a flagged company{posting?.modelSays === 'lead' ? ': lead' : posting?.modelSays === 'pass' ? ': passed' : ': not judged yet'}</span></span>}
                     {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-line"><span className="q-role muted small">Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span></span>}
                 </button>
             </li>
@@ -256,7 +257,7 @@ export function NewPage() {
     const panel = () => {
         if (!selected) return selId ? savedPanel() : null;
         const { item, company, posting } = selected;
-        if (posting) return <JobPanel company={company} posting={posting} openLink unjudged={item.kind === 'unjudged'} />;
+        if (posting) return <JobPanel company={company} posting={posting} openLink unjudged={item.kind === 'unjudged' || (item.watched && posting.modelSays === '')} />;
         if (item.kind === 'applying' && item.postingId && company.jobs[item.postingId]) return <JobPanel company={company} id={item.postingId} entry={company.jobs[item.postingId]} openLink />;
         const f = item.postingId ? company.jobFlags?.[item.postingId] : undefined;
         if (item.kind === 'flagged' && item.postingId && f) {

@@ -130,6 +130,7 @@ export type NewItem = {
     postingId?: string;
     proposalId?: string;
     at?: string; // flagged items: when
+    watched?: boolean; // flagged: a role first seen at a flagged company since the flag
 };
 
 // A finished run (runs/<run>/report.json). Rows are what the models returned, trimmed by lib/readModelOutput.js.

@@ -248,3 +248,14 @@ test('unjudged: a swept role shows once title triage has read it; a model-found 
     const ids = newQueue([acme], [swept('waiting'), swept('kept', { triage: { keep: true } }), post({ id: 'found', leadKey: 'acme::found', wasLead: false, modelSays: '' })]).map((i) => i.postingId);
     assert.deepEqual(ids.sort(), ['found', 'kept']);
 });
+
+test('watched: a flagged company lists every role first seen since the flag, judged or not, even with an application', () => {
+    const watched = co('Acme', { flag: { at: '2026-12-01' }, applications: [{ id: 'a1', role: 'Other', outcome: 'applied', postingId: 'key:applied' }] });
+    const p = (id, firstRun, extra = {}) => post({ id, leadKey: `acme::${id}`, firstRun, wasLead: false, modelSays: '', source: 'sweep', ...extra });
+    const postings = [p('old', '2026-11-20-sweep-0400'), p('new', '2026-12-02-sweep-0416'), p('lead', '2026-12-02-tracked-122030', { modelSays: 'lead', wasLead: true }),
+        p('dropped', '2026-12-02-sweep-0416', { modelSays: 'pass', filteredBy: 6 }), p('applied', '2026-12-02-sweep-0416', { id: 'key:applied' })];
+    const items = newQueue([watched], postings);
+    assert.deepEqual(items.filter((i) => i.watched).map((i) => i.postingId).sort(), ['lead', 'new']);
+    assert.ok(items.every((i) => i.kind === 'flagged'), 'not listed again as lead or unjudged');
+    assert.deepEqual(newQueue([{ ...watched, flag: undefined }], postings), []);
+});
