@@ -169,3 +169,12 @@ test('a verdict on a swept role with a short or page link judges that swept post
         assert.equal(r.postings.length, start.postings.length);
     }
 });
+
+test('a swept role is judged when any searcher kept its link, even if the first rewrote it', () => {
+    const url = 'https://www.acme.com/Careers/~/Default.aspx?pid=12345';
+    const swept = { ...go(empty, 'r0', [], [lead({ role: 'Old', url: gh(9) })]), postings: [] };
+    swept.postings.push({ id: 'page:abcdef12', companyKey: swept.companies[0].key, leadKey: 'acme::seniorsoftwareengineerspringfield', role: 'Senior Software Engineer Springfield + Remote More', url, source: 'sweep', modelSays: '', verdicts: {}, lastRun: '2026-12-02-sweep-0416' });
+    const r = go(swept, '2026-12-02-tracked-120000', [], [lead({ key: 'acme::seniorsoftwareengineer', role: 'Senior Software Engineer', url: 'https://www.acme.com/senior-software-engineer/12345', urls: { claude: 'https://www.acme.com/senior-software-engineer/12345', codex: url }, kind: 'role', finalVerdict: 'Skip' })]);
+    assert.equal(r.postings.find((p) => p.id === 'page:abcdef12').modelSays, 'pass');
+    assert.equal(r.postings.length, 1);
+});
