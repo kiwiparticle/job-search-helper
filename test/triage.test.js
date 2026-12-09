@@ -7,7 +7,7 @@ import { pickRoles, cleanTriage, applyTriage, finishTriage, prepareTriage } from
 import { readPosting } from '../lib/postingCheck.js';
 import { selectRoles } from '../lib/monitoring.js';
 import { sqliteD1, applySchema } from './sqliteD1.js';
-import { writeRows, loadSome, loadAll } from '../lib/store.js';
+import { writeRows, loadSome, loadAll, finishedResult } from '../lib/store.js';
 
 const co = (key, over = {}) => ({ key, name: key, stance: 'Watching', jobs: {}, applications: [], ...over });
 const post = (id, over = {}) => ({ id, companyKey: 'a', leadKey: id, role: 'Senior Engineer', url: 'https://x.com/' + id, modelSays: '', source: 'sweep', firstRun: '2026-11-20', lastRun: '2026-11-20', posted: 'unknown', ...over });
@@ -63,12 +63,12 @@ test('applyTriage: drop passes, keep rescues a filtered role, judged roles untou
 test('prepare marks dead postings gone; finish applies verdicts once', async () => {
     const db = sqliteD1();
     await applySchema(db);
-    await writeRows(db, { companies: [{ id: 'a', version: null, record: co('a', { domain: 'CAD tools' }) }], postings: [post('u1', { url: 'https://acme.com/u1' }), post('u2', { url: 'https://acme.com/u2' })].map((record) => ({ id: record.id, version: null, record })) });
+    await writeRows(db, { companies: [{ id: 'a', version: null, record: co('a', { domain: 'CAD tools' }) }], postings: [post('u1', { url: 'https://acme.com/u1' }), post('u2', { url: 'https://acme.com/u2' }), post('u3', { url: 'https://acme.com/u3' })].map((record) => ({ id: record.id, version: null, record })) });
     const dir = mkdtempSync(join(tmpdir(), 'triage-'));
     const res = (status, body) => ({ status, headers: new Headers(), text: async () => body });
     const deps = { fetchImpl: async (u) => (u.endsWith('u2') ? res(410, '') : res(200, '<h1>Senior Engineer</h1>')), lookup: async () => [{ address: '8.8.8.8' }] };
     const repo = new URL('..', import.meta.url).pathname;
-    const out = await prepareTriage(db, dir, repo, { now: '2026-11-23T05:00:00Z', deps });
+    const out = await prepareTriage(db, dir, repo, { limit: 2, now: '2026-11-23T05:00:00Z', deps });
     assert.equal(out.count, 1);
     assert.equal(out.gone, 1);
     assert.deepEqual(JSON.parse(readFileSync(join(dir, 'context.json'), 'utf8')).roles.map((r) => [r.id, r.about]), [['u1', 'CAD tools']]);
@@ -76,6 +76,7 @@ test('prepare marks dead postings gone; finish applies verdicts once', async () 
     writeFileSync(join(dir, 'status.txt'), 'ok\n');
     writeFileSync(join(dir, 'triage.json'), JSON.stringify([{ id: 'u1', keep: false, fit: 1, reason: 'mechanical' }, { id: 'u2', keep: true }]));
     assert.deepEqual(await finishTriage(db, dir, dir, { at: 'T1', model: 'claude' }), { kept: 0, dropped: 1, missing: 0 });
+    assert.match((await finishedResult(db, 'triage:T1')).summary, /^1 of 2 waiting roles/); // u3 left for the next run
     assert.deepEqual(await finishTriage(db, dir, dir, { at: 'T1', model: 'claude' }), { kept: 0, dropped: 0, missing: 0 });
     const u1 = (await loadAll(db, 'postings')).find((r) => r.id === 'u1').record;
     assert.deepEqual([u1.modelSays, u1.triage.reason], ['pass', 'mechanical']);
