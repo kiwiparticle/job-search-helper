@@ -187,7 +187,7 @@ test('the panel lists the eight searches; daily shows schedule, last run and mod
     open('/runs');
     await screen.findByRole('link', { name: '2026-11-16-culture-0123' });
     await searches();
-    for (const l of ['Daily role discovery', 'Tracked companies check', 'Find careers links', 'Weekly culture discovery', 'Weekly vertical sweep', 'Weekly ledger reconcile', 'Sweep job boards', 'Find boards on careers pages']) {
+    for (const l of ['Daily role discovery', 'Tracked companies check', 'Find careers links', 'Weekly culture discovery', 'Vertical sweep', 'Weekly ledger reconcile', 'Sweep job boards', 'Find boards on careers pages']) {
         expect(await screen.findByText(l)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: `Actions for ${l}` })).toBeInTheDocument();
     }
@@ -308,7 +308,7 @@ test('a vertical run sends the ticked verticals; other workflows show no picker'
     expect(screen.queryByText(/Pick verticals/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await searches();
-    await rowMenu('Weekly vertical sweep', 'Run with other models…');
+    await rowMenu('Vertical sweep', 'Run with other models…');
     await userEvent.click(await screen.findByText(/Pick verticals/));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Education and ed-tech' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Animal care and welfare' }));

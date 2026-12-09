@@ -440,7 +440,9 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 .menu-item .check { margin-left: auto; padding-left: var(--s3); color: var(--muted); }
 .vertical-menu { min-width: 340px; max-width: min(420px, calc(100vw - 24px)); max-height: 360px; overflow-y: auto; gap: var(--s1); }
 .vertical-menu fieldset { border: 0; margin: 0; padding: 0 0 var(--s2); display: grid; gap: 2px; }
-.vertical-menu legend { color: var(--muted); font-size: 13px; font-weight: 700; padding: var(--s1) var(--s2); }
+.vertical-menu legend { color: var(--muted); font-size: 13px; font-weight: 700; padding: 0; width: 100%; }
+.vertical-menu legend .check { font-weight: 700; font-size: 13px; }
+.vertical-field { display: flex; align-items: center; gap: var(--s2); }
 .vertical-menu .check { padding: var(--s1) var(--s2); border-radius: var(--r); font-size: 14px; }
 .vertical-menu .check:hover { background: var(--control-hover); }
 

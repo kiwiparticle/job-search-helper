@@ -110,7 +110,7 @@ export function ActionModal({ def, ctx, onClose, onDone, finalFocus }: { def: Ac
                                 );
                             }
                             if (p.kind === 'verticals') return (
-                                <div key={p.name}>{p.label}
+                                <div key={p.name} className="vertical-field">{p.label}
                                     <VerticalPicker picked={current(p).split('; ').filter(Boolean)} setPicked={(v) => set(p.name, v.join('; '))} />
                                 </div>
                             );

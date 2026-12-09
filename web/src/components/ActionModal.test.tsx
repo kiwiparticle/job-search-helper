@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { REVIEW_JOB, RULE_OUT, RUN_SEARCH, SEARCH_JOB, type ActionDef } from '../actions';
@@ -18,7 +18,7 @@ beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
         if (url === '/api/action') { posts.push(JSON.parse(String(init?.body))); return new Response('{"ok":true}'); }
         if (url.includes('reasons.json')) return new Response(JSON.stringify({ skip: [], save: [], ruleOut: ['Too big', 'Unstable'] }));
-        if (url.includes('verticals.json')) return new Response(JSON.stringify([{ name: 'Fintech', group: 'Top' }, { name: 'Health', group: 'Other' }]));
+        if (url.includes('verticals.json')) return new Response(JSON.stringify([{ name: 'Fintech', group: 'Top' }, { name: 'Health', group: 'Other' }, { name: 'Energy', group: 'Other' }]));
         if (url.includes('models.json')) { if (hold) await hold; return new Response(registry); }
         return new Response('{"runs":[]}');
     }));
@@ -205,6 +205,17 @@ test('run search shows verticals only for a vertical sweep and posts the topic',
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ type: 'run', workflow: 'vertical', topic: 'Fintech; Health' });
+});
+
+test('a group heading checks and clears its whole group', async () => {
+    show(<ActionModal def={RUN_SEARCH} ctx={runCtx('vertical')} onClose={() => {}} />);
+    await userEvent.click(await screen.findByRole('button', { name: /Pick verticals/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'All Other' }));
+    expect(screen.getByRole('checkbox', { name: 'Health' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Energy' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Fintech' })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'All Other' }));
+    expect(screen.getByRole('checkbox', { name: 'Health' })).not.toBeChecked();
 });
 
 test('run search for daily has no verticals picker', async () => {

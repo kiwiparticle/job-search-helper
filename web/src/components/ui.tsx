@@ -28,7 +28,7 @@ export function Check({ checked, onChange, value, disabled, children }: { checke
     return (
         <label className="check">
             <Checkbox.Root className="check-box" checked={checked} onCheckedChange={onChange} value={value} disabled={disabled}>
-                <Checkbox.Indicator className="check-mark">✓</Checkbox.Indicator>
+                <Checkbox.Indicator className="check-mark" aria-hidden>✓</Checkbox.Indicator>
             </Checkbox.Root>
             {children}
         </label>

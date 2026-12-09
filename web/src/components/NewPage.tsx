@@ -22,7 +22,7 @@ const GROUPS: [NewItem['kind'], string, string][] = [
     ['flagged', 'Flagged', 'Jobs and companies you flagged. A flagged company is watched: every new role found there shows here, judged or not.'],
     ['applying', 'Applying', 'You picked Apply. Send it, then Mark applied.'],
     ['lead', 'New leads', ''],
-    ['unjudged', 'Found on boards, not reviewed', 'A script found these on companies\' own job boards, and title triage kept them. Judge roles judges exactly this list; a Tracked run also judges 30 a day, highest fit first. Judge one yourself any time.'],
+    ['unjudged', 'Found on boards, not reviewed', 'A script found these on companies\' own job boards and on remote-job boards, and title triage kept them. Judge roles judges exactly this list; a Tracked run also judges 30 a day, highest fit first. Judge one yourself any time.'],
     ['duplicate', 'Possible duplicates', 'A run found a company whose name is close to one you already track.'],
     ['gone', 'Postings taken down', 'The daily check found these postings gone. They stay here until you mark them seen.'],
     ['proposal', 'Proposals from your questions', ''],
@@ -238,7 +238,7 @@ export function NewPage() {
                         {posting && <span className={belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}><Pay posting={posting} suffix /></span>}
                     </span>
                     {found.item.watched && <span className="q-line"><span className="q-role muted small">New at a flagged company{posting?.modelSays === 'lead' ? ': lead' : posting?.modelSays === 'pass' ? ': passed' : ': not judged yet'}</span></span>}
-                    {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-line"><span className="q-role muted small">Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span></span>}
+                    {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-line"><span className="q-role muted small">{posting.feed ? `via ${posting.feed} · ` : ''}Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span></span>}
                 </button>
             </li>
         );

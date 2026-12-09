@@ -16,7 +16,7 @@ export const WORKFLOWS: { id: string; label: string; models: boolean }[] = [
     { id: 'tracked', label: 'Tracked companies check', models: true },
     { id: 'links', label: 'Find careers links', models: true },
     { id: 'culture', label: 'Weekly culture discovery', models: true },
-    { id: 'vertical', label: 'Weekly vertical sweep', models: true },
+    { id: 'vertical', label: 'Vertical sweep', models: true },
     { id: 'reconcile', label: 'Weekly ledger reconcile', models: true },
     { id: 'sweep', label: 'Sweep job boards', models: false },
     { id: 'resolve', label: 'Find boards on careers pages', models: false },

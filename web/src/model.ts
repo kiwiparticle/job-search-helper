@@ -45,6 +45,7 @@ export type Posting = {
     verdicts: Record<string, string>;
     disputed?: boolean; // runs before 2026-11-20
     location?: string; // from the board sweep
+    feed?: string; // the remote-job board the sweep found it on (lib/feeds.js)
     fit?: number; // 1-5, the model's fit score (runs from 2026-11-20 on)
     filteredBy?: number; // the sweep filter version that passed on it (data/sweep-filter.json)
     filterReason?: string;
