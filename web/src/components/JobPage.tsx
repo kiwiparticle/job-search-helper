@@ -145,7 +145,7 @@ const findLead = (report: { leads?: RunLead[]; nearMisses?: RunLead[] } | undefi
     [...(report?.leads ?? []), ...(report?.nearMisses ?? [])].find((l) => l.key === key);
 
 // The write-up lives in the run's report, so it loads on its own and is found by lead key.
-function useWriteUp(posting?: Posting) {
+export function useWriteUp(posting?: Posting) {
     const { data: report, isPending, isError } = useReport(posting?.lastRun);
     // No run yet (a job the owner added): the query is disabled and would read as pending forever.
     return { pending: Boolean(posting?.lastRun) && isPending, lead: isError ? undefined : findLead(report, posting?.leadKey) };

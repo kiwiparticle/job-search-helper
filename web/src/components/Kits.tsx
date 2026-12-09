@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { dataUrl, getBlob, getJson, getText } from '../api';
-import { useAct, useCompanies, useSupplement, useWorking } from '../data';
+import { useAct, useCompanies, usePostings, useSupplement, useWorking } from '../data';
 import { whenText } from '../format';
 import type { Company } from '../model';
 import { ActionsMenu } from './Actions';
 import { CompanyLink } from './CompanyLink';
 import { Working } from './CompanyPage';
-import { PostingLink } from '../text';
+import { useWriteUp } from './JobPage';
+import { PostingLink, RichText } from '../text';
 import { ActionButton, useAction, useToast } from '../toast';
 import { StatusBar } from './StatusBar';
 import { LinkRow } from './Tags';
@@ -165,7 +166,7 @@ export function KitsPage() {
                                     {shown.map((k) => (
                                         <LinkRow key={k.name} to={`/kits/${k.name}`}>
                                             <td className="job-cell">
-                                                <Link to={`/kits/${k.name}`}><strong>{k.meta.role || 'Open kit'}</strong></Link> <PostingLink url={k.meta.url} />
+                                                <Link to={`/kits/${k.name}`}><strong>{k.meta.role || 'Open kit'}</strong></Link> {k.meta.postingId && <Link className="posting" to={`/jobs/${k.meta.postingId}`}>Job</Link>} <PostingLink url={k.meta.url} />
                                                 <div className="co muted">{co(k.meta) ? <CompanyLink company={co(k.meta)!} /> : (k.meta.company ?? k.name)}</div>
                                             </td>
                                             <td className="small">
@@ -247,6 +248,9 @@ export function KitPage() {
     const companies = useCompanies().data ?? [];
     const company = companies.find((c) => c.name.toLowerCase() === data?.meta.company?.toLowerCase());
     const applied = data && appliedFor(companies, data.meta);
+    // The job this kit is for, and its write-up's overview (the job page's "About the job").
+    const posting = usePostings().data?.find((p) => p.id === data?.meta.postingId);
+    const { lead } = useWriteUp(posting);
 
     if (!NAME_RE.test(name)) return <main className="page"><Link to="/kits">Back to kits</Link><p className="empty">No such kit.</p></main>;
     if (!data) return <main className="page"><Link to="/kits">Back to kits</Link><p className="sub">Loading…</p></main>;
@@ -273,7 +277,10 @@ export function KitPage() {
                 <div>
                     <h1>{meta.company ?? name}, {meta.role ?? ''}</h1>
                     {applied && <p className={`tag${applied.outcome === 'applied' ? ' applied' : ''}`}>{applied.outcome === 'applied' ? 'Applied' : `Applied, ${applied.outcome}`} <span>{applied.approx ? 'about ' : ''}{applied.appliedOn}</span></p>}
-                    <PostingLink url={meta.url} text="Open the posting" />
+                    <p className="row">
+                        {meta.postingId && <Link className="posting" to={`/jobs/${meta.postingId}`}>Open the job</Link>}
+                        <PostingLink url={meta.url} text="Open the posting" />
+                    </p>
                     {company && <p className="sub"><CompanyLink company={company}>Open the company</CompanyLink></p>}
                     <p className="sub">{kit.reviewer ? `${who(kit.drafter)} drafted, ${who(kit.reviewer)} reviewed. ${kit.rounds ?? '?'} rounds.` : `${who(meta.drafter)} drafted, no critique.`}</p>
                     <p className="sub">
@@ -292,6 +299,7 @@ export function KitPage() {
                 </div>
             </header>
             {meta.company && <Working company={meta.company} role={meta.role} />}
+            {lead?.overview && <section className="section" aria-label="Job overview"><h3>About the job</h3><p><RichText text={lead.overview} /></p></section>}
             <div className="kit-cols">
                 <div className="kit-side" aria-label="Reviews">
                     {!!kit.questions?.length && <Questions kitName={name} questions={kit.questions.slice(0, 8)} />}
