@@ -33,7 +33,9 @@ export function RichText({ text }: { text?: string }) {
 }
 
 // A list row's pay; an unverified estimate ("Est. ...") is set in italics so it doesn't pass for posted pay.
-export function Pay({ posting }: { posting: { pay: string; payEstimate?: unknown } }) {
+// `suffix` writes it "$130k–180k (est)" instead, so in a right-aligned column the estimate sits out of line with posted pay.
+export function Pay({ posting, suffix }: { posting: { pay: string; payEstimate?: unknown }; suffix?: boolean }) {
     const text = shortPay(posting);
-    return text.startsWith('Est.') ? <span className="pay-est">{text}</span> : <>{text}</>;
+    if (!text.startsWith('Est.')) return <>{text}</>;
+    return <span className="pay-est">{suffix ? `${text.slice(5)} (est)` : text}</span>;
 }

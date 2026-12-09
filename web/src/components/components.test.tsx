@@ -413,3 +413,8 @@ test('an estimated pay is set apart (pay-est); posted pay is plain', () => {
     expect(container.querySelector('.pay-est')).toHaveTextContent('Est. $150k–$180k');
     expect(container.querySelectorAll('.pay-est')).toHaveLength(1);
 });
+
+test('Pay with suffix puts (est) after the estimate, still italic', () => {
+    const { container } = render(<Pay suffix posting={{ pay: '', payEstimate: { range: '$130k–$180k' } }} />);
+    expect(container.querySelector('.pay-est')).toHaveTextContent(/^\$130k–\$180k \(est\)$/);
+});
