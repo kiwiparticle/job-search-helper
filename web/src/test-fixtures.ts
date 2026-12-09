@@ -6,7 +6,7 @@ export const posting = (o: Partial<Posting> = {}): Posting => ({
     disputed: false, firstRun: 'r1', lastRun: 'r1', posted: 'yes', postedCheckedAt: '', source: 'run', ...o,
 });
 export const company = (o: Partial<Company> = {}): Company => ({
-    key: 'x', name: 'X Corp', aliases: [], distinctFrom: [], stance: 'Watching', verdict: '', fingerprint: '', domain: '', awards: '', reason: '',
+    key: 'x', name: 'X Corp', aliases: [], stance: 'Watching', verdict: '', fingerprint: '', domain: '', awards: '', reason: '',
     recheckTrigger: '', website: '', size: '', funding: '', facts: '', lastChecked: '', rolesSkipped: [], jobs: {}, applications: [], proposals: [], events: [], ...o,
 });
 

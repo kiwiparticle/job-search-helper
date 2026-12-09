@@ -86,7 +86,6 @@ export type Company = {
     fillRequested?: string;
     sweepOff?: boolean;
     aliases: string[];
-    distinctFrom: string[];
     stance: Stance;
     stanceBy?: string; // the model that set the stance; absent once the owner sets one
     newFromRun?: boolean;
@@ -118,14 +117,13 @@ export type Company = {
     proposals: Proposal[];
     ruleOutSuggested?: { by: string; reason: string }; // a model suggests ruling it out; the owner confirms on Passed
     events: Event[];
-    possibleDuplicateOf?: string;
 };
 
 // A row of the Jobs list (lib/newQueue.js jobsList).
 export type Job = { posting: Posting; company: Company; entry?: JobEntry };
 
 export type NewItem = {
-    kind: 'flagged' | 'applying' | 'lead' | 'unjudged' | 'duplicate' | 'gone' | 'proposal';
+    kind: 'flagged' | 'applying' | 'lead' | 'unjudged' | 'gone' | 'proposal';
     about: 'job' | 'company' | 'both';
     company: string;
     postingId?: string;

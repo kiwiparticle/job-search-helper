@@ -279,7 +279,7 @@ main.shell { padding-block: var(--s4) 64px; padding-left: max(24px, env(safe-are
 .why { font-size: 13px; font-weight: 700; width: fit-content; padding: 0 var(--s2); border-radius: 4px; background: var(--control); }
 .why.lead { background: color-mix(in srgb, var(--ok) 18%, var(--ground)); color: var(--ok); }
 .why.gone { background: color-mix(in srgb, var(--bad) 18%, var(--ground)); color: var(--bad); }
-.why.held, .why.duplicate { background: var(--amber-tint); color: var(--amber); }
+.why.held { background: var(--amber-tint); color: var(--amber); }
 .group-label { margin: var(--s2) 0 0; font-size: 14px; font-weight: 700; color: var(--muted); }
 .group-why { margin: 0; }
 

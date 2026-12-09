@@ -13,7 +13,6 @@ import { ExtLink, PostingLink, RichText, Pay } from '../text';
 import { ActionButton } from '../toast';
 import { AppCard } from './ApplicationsPage';
 import { AskPanel } from './AskPanel';
-import { DuplicateBox } from './DuplicateBox';
 import { ProposalBox } from './ProposalBox';
 import { CompanyTags, FactText as Fact, FingerprintFact, SiteLink } from './Tags';
 import { ActionsMenu } from './Actions';
@@ -255,7 +254,6 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
         )}
         {standing || (!apps.length && !company.proposals.length && <p className="muted small">No verdict yet.</p>)}
         {company.proposals.map((p) => <ProposalBox key={p.id} company={company} proposal={p} />)}
-        <DuplicateBox company={company} />
     </>;
     const boxes = <>{status}<CompanyKits company={company} /></>;
 

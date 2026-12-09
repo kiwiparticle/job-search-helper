@@ -364,18 +364,6 @@ const actions = {
         });
         return ok();
     },
-    // `other` is the possible duplicate's key; both companies remember the pair is distinct.
-    async keepSeparate(b, { db, today = defaultToday }) {
-        if (!str(b.company, 120) || !str(b.other, 120)) return bad('bad fields');
-        const [key, other] = [companyKey(b.company), companyKey(b.other)];
-        if (key === other) return bad('those are the same company');
-        await updateCompanies(db, [key, other], (recs) => {
-            if (!recs[key]) throw O.fail(404, NO_COMPANY);
-            O.keepSeparate(recs[key], { otherKey: other, today: today() });
-            if (recs[other]) O.keepSeparate(recs[other], { otherKey: key, today: today() });
-        });
-        return ok();
-    },
     // New company at Watching, then the usual Fill facts run.
     async addCompany(b, { gh, db, today = defaultToday, now = defaultNow }) {
         if (!str(b.company, 120)) return bad('bad company');

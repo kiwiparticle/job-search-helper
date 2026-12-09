@@ -153,7 +153,7 @@ test('undoChange sets from when every field still equals to; else 409', () => {
 });
 
 test('mergeInto carries jobs, applications, proposals, events and aliases', () => {
-    const t = co({ name: 'Quillfeather PBC', key: 'quillfeatherpbc', jobs: { a: { state: 'saved' } }, possibleDuplicateOf: 'quillfeather' });
+    const t = co({ name: 'Quillfeather PBC', key: 'quillfeatherpbc', jobs: { a: { state: 'saved' } } });
     const s = co({ name: 'Quillfeather', key: 'quillfeather', aliases: ['Quillfeather Inc'], jobs: { a: { state: 'skipped' }, b: { state: 'saved' } }, applications: [app({ outcome: 'rejected' })], proposals: [proposal()], events: [{ date: 'd', text: 'old' }], rolesSkipped: ['X'] });
     A.mergeInto(t, s, { today });
     assert.deepEqual(Object.keys(t.jobs).sort(), ['a', 'b']);
@@ -162,7 +162,6 @@ test('mergeInto carries jobs, applications, proposals, events and aliases', () =
     assert.equal(t.proposals.length, 1);
     assert.deepEqual(t.aliases, ['Quillfeather', 'Quillfeather Inc']);
     assert.deepEqual(t.rolesSkipped, ['X']);
-    assert.equal(t.possibleDuplicateOf, undefined);
     assert.deepEqual(t.events.map((e) => e.text), ['old', 'Merged Quillfeather into this company']);
 });
 
@@ -182,14 +181,6 @@ test('mergeInto allows an applied or ruled-out source; target stance wins unless
     assert.equal(b.stance, 'Ruled out');
 });
 
-test('keepSeparate clears possibleDuplicateOf and records the other key', () => {
-    const c = co({ possibleDuplicateOf: 'quillfeather' });
-    A.keepSeparate(c, { otherKey: 'quillfeather', today });
-    assert.deepEqual([c.possibleDuplicateOf, c.distinctFrom], [undefined, ['quillfeather']]);
-    assert.equal(c.events.length, 1);
-    throws(() => A.keepSeparate(c, { today }), 400, /Which/);
-});
-
 test('every action leaves exactly one new event', () => {
     const cases = [
         (c) => A.setStance(c, { stance: 'Dormant', confirmed: true, today }),
@@ -205,7 +196,6 @@ test('every action leaves exactly one new event', () => {
         (c) => A.dismissProposal(c, { id: 'p1', today }),
         (c) => A.undoChange(c, { fields: { reason: { from: 'old', to: 'new' } }, today }),
         (c) => A.mergeInto(c, co({ name: 'Other', key: 'other' }), { today }),
-        (c) => A.keepSeparate(c, { otherKey: 'x', today }),
     ];
     for (const run of cases) {
         const c = co({ reason: 'new', applications: [app()], proposals: [proposal()] });

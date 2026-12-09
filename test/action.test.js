@@ -463,13 +463,6 @@ test('mergeCompany with an applied source leaves one active application on the t
     assert.equal((await stored(db, 'quillfeatherpbc')).applications.filter((a) => a.outcome === 'applied').length, 1);
 });
 
-test('keepSeparate records the other key on both companies', async () => {
-    const db = await seededDb(rec('Quillfeather'), rec('Quillfeather PBC', { key: 'quillfeatherpbc', possibleDuplicateOf: 'quillfeather' }));
-    assert.equal((await act(fakeGithub({}), db, { type: 'keepSeparate', company: 'Quillfeather PBC', other: 'Quillfeather' }))[0], 200);
-    const [a, b] = [await stored(db, 'quillfeather'), await stored(db, 'quillfeatherpbc')];
-    assert.deepEqual([a.distinctFrom, b.distinctFrom, b.possibleDuplicateOf], [['quillfeatherpbc'], ['quillfeather'], undefined]);
-});
-
 test('job actions: saveJob, skipJob, addJob, markApplied, setOutcome, addPostingLink, deleteApplication', async () => {
     const db = await seededDb(rec('Ostrander'));
     const gh = fakeGithub({});

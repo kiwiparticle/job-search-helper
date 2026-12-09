@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCompanies, renderCompanies, findCompany, possibleDuplicate, blankCompany } from '../lib/companies.js';
+import { parseCompanies, renderCompanies, findCompany, blankCompany } from '../lib/companies.js';
 
 const rec = (name, extra = {}) => ({ ...blankCompany(name), ...extra });
 
@@ -24,25 +24,14 @@ test('findCompany matches a parenthetical name by its base name', () => {
     assert.equal(findCompany(list, 'Lanternby Software'), list[0]);
 });
 
-test('findCompany misses "Quillfeather" for "Quillfeather PBC", but possibleDuplicate finds it', () => {
+test('findCompany misses "Quillfeather" for "Quillfeather PBC" (Merge companies covers it)', () => {
     const list = [rec('Quillfeather PBC')];
     assert.equal(findCompany(list, 'Quillfeather'), undefined);
-    assert.equal(possibleDuplicate(list, 'Quillfeather'), list[0]);
 });
 
 test('an alias makes findCompany match', () => {
     const list = [rec('Quillfeather PBC', { aliases: ['Quillfeather'] })];
     assert.equal(findCompany(list, 'Quillfeather'), list[0]);
-});
-
-test('a distinctFrom key silences possibleDuplicate', () => {
-    const list = [rec('Quillfeather PBC', { distinctFrom: ['quillfeather'] })];
-    assert.equal(possibleDuplicate(list, 'Quillfeather'), undefined);
-});
-
-test('names under 4 characters are never possible duplicates', () => {
-    const list = [rec('Pos PBC')];
-    assert.equal(possibleDuplicate(list, 'Pos'), undefined);
 });
 
 test('parseCompanies rejects a line that is not an object', () => {

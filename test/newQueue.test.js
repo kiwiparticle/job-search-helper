@@ -49,10 +49,6 @@ test('held: a ruled-out company has no held item', () => {
     assert.deepEqual(newQueue([co('Acme', { stance: 'Ruled out', heldUpdate: { run: 'r2' } })], []), []);
 });
 
-test('duplicate: possibleDuplicateOf is a company item', () => {
-    assert.deepEqual(newQueue([co('Quillfeather PBC', { possibleDuplicateOf: 'quillfeather' })], []), [{ kind: 'duplicate', about: 'company', company: 'Quillfeather PBC' }]);
-});
-
 test('gone: a saved job whose posting went gone after its seenGone is a gone item', () => {
     const companies = [co('Acme', { jobs: { 'key:p1': { state: 'saved', at: '2026-11-01', seenGone: '2026-11-10' } } })];
     assert.deepEqual(newQueue(companies, [post({ goneAt: '2026-11-20' })]), [{ kind: 'gone', about: 'job', company: 'Acme', postingId: 'key:p1' }]);
@@ -78,20 +74,12 @@ test('proposal: one item per proposal, by its id', () => {
     ]);
 });
 
-test('duplicate: hidden when both websites are known and on different hosts', () => {
-    const pair = (w1, w2) => newQueue([co('Plankwise', { possibleDuplicateOf: 'plank', website: w1 }), co('Plank', { website: w2 })], []).length;
-    assert.equal(pair('https://plankwise.com', 'https://plank.com/'), 0);
-    assert.equal(pair('https://www.plank.com', 'plank.com'), 1);
-    assert.equal(pair('', 'https://plank.com/'), 1);
-});
-
-test('order: kind (lead, duplicate, gone, proposal), then company name', () => {
+test('order: kind (lead, gone, proposal), then company name', () => {
     const companies = [
         co('Zed'),
         co('Mid'),
         co('Aaa', { proposals: [{ id: 'q' }], jobs: { g: { state: 'saved', at: '2026-11-01' } } }),
         co('Bee', { stance: '' }),
-        co('Acme', { possibleDuplicateOf: 'x' }),
     ];
     const postings = [
         post({ id: 'z', companyKey: 'zed' }),
@@ -99,7 +87,7 @@ test('order: kind (lead, duplicate, gone, proposal), then company name', () => {
         post({ id: 'g', companyKey: 'aaa', goneAt: '2026-11-20' }),
     ];
     const got = newQueue(companies, postings).map((i) => `${i.kind}:${i.company}`);
-    assert.deepEqual(got, ['lead:Mid', 'lead:Zed', 'duplicate:Acme', 'gone:Aaa', 'proposal:Aaa']);
+    assert.deepEqual(got, ['lead:Mid', 'lead:Zed', 'gone:Aaa', 'proposal:Aaa']);
 });
 
 test('nothing reads a run list or a date: the result is the same with Date.now broken', () => {

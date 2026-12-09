@@ -57,7 +57,6 @@ const fixture = () => {
         company({ name: 'Dispute Co', key: 'dispute' }),
         company({ name: 'Lead Co', key: 'lead' }),
         company({ name: 'Fresh Co', key: 'fresh', stance: '', facts: 'Makes widgets.', size: '200', founded: '2009' }),
-        company({ name: 'Dup Co', key: 'dup', possibleDuplicateOf: 'lead' }),
         company({ name: 'Gone Co', key: 'gone', jobs: { g1: { state: 'saved', role: 'Old Role', leadKey: 'g', at: '' }, g2: { state: 'saved', role: 'Older Role', leadKey: 'g2', at: '' } } }),
         company({ name: 'Ask Co', key: 'ask', proposals: [{ id: 'pr-1', by: 'claude', at: '2026-11-16', text: 'why', base: { verdict: '' }, changes: { verdict: 'Strong' } }] }),
     ];
@@ -76,7 +75,7 @@ test('New shows its sections in order, each with a count', async () => {
     wrap(<NewPage />);
     const list = await screen.findByRole('region', { name: 'Waiting for you' });
     const heads = within(list).getAllByRole('heading').map((h) => h.textContent);
-    expect(heads).toEqual(['New leads2', 'Found on boards, not reviewed1', 'Possible duplicates1', 'Postings taken down2', 'Proposals from your questions1', 'Saved2']);
+    expect(heads).toEqual(['New leads2', 'Found on boards, not reviewed1', 'Postings taken down2', 'Proposals from your questions1', 'Saved2']);
 });
 
 const savedFixture = () => {
@@ -213,14 +212,6 @@ test('Proposals send the proposal id, not a position', async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Apply' }));
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(posts).toEqual([{ type: 'applyProposal', company: 'Ask Co', id: 'pr-1' }, { type: 'dismissProposal', company: 'Ask Co', id: 'pr-1' }]);
-});
-
-test('Duplicate buttons send mergeCompany and keepSeparate with both names', async () => {
-    fixture();
-    wrap(<NewPage />, '/new?item=duplicate:dup');
-    await userEvent.click(await screen.findByRole('button', { name: /merge/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Different companies' }));
-    expect(posts).toEqual([{ type: 'mergeCompany', from: 'Dup Co', into: 'Lead Co' }, { type: 'keepSeparate', company: 'Dup Co', other: 'lead' }]);
 });
 
 test('Mark all seen sends one markSeen with every posting', async () => {

@@ -18,6 +18,7 @@ test('pickRoles: unjudged swept roles, or the filtered ones', () => {
     const cs = [co('a'), co('b', { stance: 'Ruled out' })];
     assert.deepEqual(pickRoles(cs, ps).map((p) => p.id), ['u']);
     assert.deepEqual(pickRoles(cs, ps, { filtered: true }).map((p) => p.id), ['f']);
+    assert.deepEqual(pickRoles(cs, ps, { limit: 0 }).map((p) => p.id), []);
 });
 
 test('readPosting: api text, dead pages, pages that do not name the role', async () => {
