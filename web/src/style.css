@@ -286,6 +286,8 @@ table.list { min-width: 0; }
 table.list th { position: relative; background: var(--head-fill); font-size: 14px; white-space: nowrap; padding: var(--s2) var(--s3); }
 table.list td { padding: var(--s2) var(--s3); }
 table.list tr.link-row { cursor: pointer; }
+table.list .th-sort { all: unset; cursor: pointer; }
+table.list .th-sort:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 table.list tr.link-row:hover { background: var(--hover); }
 
 /* App bar: searches panel */

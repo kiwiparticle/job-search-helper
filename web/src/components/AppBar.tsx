@@ -4,7 +4,7 @@ import { ModelsDialog } from './ModelsDialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
-import { useActiveRuns, useActivity, useCompanies, useToken, useJobs, useNewQueue, usePassed, usePostings, useRuns } from '../data';
+import { useActiveRuns, useActivity, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns } from '../data';
 import { pageTitle } from '../pageTitle';
 import { searchAll } from '../search';
 import { STATUS_SEEN_KEY, statusState, tokenNotice } from '../status';
@@ -115,6 +115,7 @@ export function AppShell() {
     const { items: queue } = useNewQueue();
     const { rows: jobRows } = useJobs();
     const passed = usePassed();
+    const { data: kits = [] } = useKits();
     const counts = {
         jobs: jobRows.length,
         applications: companies.filter((c) => c.applications.length).length,
@@ -144,6 +145,7 @@ export function AppShell() {
                         {tab('/new', 'New', queue.length, true)}
                         {tab('/jobs', 'Jobs', counts.jobs)}
                         {tab('/applications', 'Applications', counts.applications)}
+                        {tab('/kits', 'Kits', kits.length)}
                         {tab('/companies', 'Companies', counts.companies)}
                         {tab('/passed', 'Passed', passed.jobs.length + passed.dismissed.length)}
                     </nav>
@@ -155,7 +157,7 @@ export function AppShell() {
                         <Menu.Portal>
                             <Menu.Positioner className="pop-pos" sideOffset={6} align="end">
                                 <Menu.Popup className="menu">
-                                    {GO_TO.slice(1).map(([label, to]) => <Menu.Item key={to} className="menu-item" render={<Link to={to} />}>{label}</Menu.Item>)}
+                                    {GO_TO.filter(([label]) => label !== 'Status' && label !== 'Kits').map(([label, to]) => <Menu.Item key={to} className="menu-item" render={<Link to={to} />}>{label}</Menu.Item>)}
                                     <Menu.Item className="menu-item more-searches" onClick={() => { setVia('more'); setSearchesOpen(true); }}>Searches…</Menu.Item>
                                     <Menu.Item className="menu-item" onClick={() => setModelsOpen(true)}>Models…</Menu.Item>
                                 </Menu.Popup>

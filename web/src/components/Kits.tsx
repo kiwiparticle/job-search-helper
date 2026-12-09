@@ -10,10 +10,11 @@ import { Working } from './CompanyPage';
 import { PostingLink } from '../text';
 import { ActionButton, useAction, useToast } from '../toast';
 import { StatusBar } from './StatusBar';
+import { LinkRow } from './Tags';
 import { Button, Check, Choice, Fold } from './ui';
 import { useModels } from '../models';
 
-type Meta = { company?: string; role?: string; url?: string; pieces?: string; drafter?: string; postingId?: string };
+type Meta = { company?: string; role?: string; url?: string; pieces?: string; drafter?: string; postingId?: string; startedAt?: string };
 type KitResult = {
     drafter?: string; reviewer?: string; rounds?: number;
     reviews?: { model: string; at: string }[];
@@ -102,53 +103,85 @@ function PendingStatus({ kit }: { kit: Pending }) {
     return labels.length ? <Working company={kit.company} role={kit.role} /> : <span className="meta">Starting…</span>;
 }
 
+type Listed = { name: string; meta: Meta; updatedAt: string };
+const SORTS = [['created', 'Created'], ['updated', 'Updated']] as const; // same order as the date cells
+const dateOf = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—');
+
 export function KitsPage() {
-    const [kits, setKits] = useState<{ name: string; meta: Meta }[] | null>(null);
+    const [kits, setKits] = useState<Listed[] | null>(null);
     const load = useCallback(async () => {
         const items = await getJson<{ name: string; type: string }[]>('applications').catch(() => []);
-        setKits(await Promise.all(items.filter((x) => x.type === 'dir').map(async (d) => ({ name: d.name, meta: await getJson<Meta>(`applications/${d.name}/meta.json`).catch(() => ({})) }))));
+        // Updated is the newest commit in the kit's folder: one GitHub call per kit.
+        setKits(await Promise.all(items.filter((x) => x.type === 'dir').map(async (d) => {
+            const [meta, updatedAt] = await Promise.all([
+                getJson<Meta>(`applications/${d.name}/meta.json`).catch((): Meta => ({})),
+                fetch(`${dataUrl(`applications/${d.name}`)}&when=1`).then((r) => r.json()).then((j) => (typeof j?.at === 'string' ? j.at : '')).catch(() => ''),
+            ]);
+            return { name: d.name, meta, updatedAt };
+        })));
     }, []);
     useEffect(() => { load(); }, [load]);
     const { bar, started } = useKitStatus(load);
+    const [params, setParams] = useSearchParams();
+    // The form opens itself when a job sent its company and role here; otherwise it waits behind New kit.
+    const [formOpen, setFormOpen] = useState(params.has('company'));
+    const sort = params.get('sort') === 'created' ? 'created' : 'updated';
+    const setSort = (to: string) => setParams((p) => { if (to === 'updated') p.delete('sort'); else p.set('sort', to); return p; }, { replace: true });
     // Kits started from this page show at once; each goes when its folder turns up in the list.
     const [pending, setPending] = useState<Pending[]>([]);
     const same = (a: Pending, m: Meta) => a.company.toLowerCase() === m.company?.toLowerCase() && a.role.toLowerCase() === m.role?.toLowerCase();
     const waiting = pending.filter((p) => !kits?.some((k) => same(p, k.meta)));
     const companies = useCompanies().data ?? [];
     const co = (m: Meta) => companies.find((c) => c.name.toLowerCase() === m.company?.toLowerCase());
+    // ISO strings sort as text; a kit with no date goes last.
+    const key = (k: Listed) => (sort === 'created' ? k.meta.startedAt : k.updatedAt) ?? '';
+    const shown = [...(kits ?? [])].sort((a, b) => key(b).localeCompare(key(a)));
+    const head = (id: string, label: string) => (
+        <th scope="col" aria-sort={sort === id ? 'descending' : undefined}>
+            <button type="button" className="th-sort" onClick={() => setSort(id)}>{label}{sort === id ? ' ↓' : ''}</button>
+        </th>
+    );
     return (
         <main className="page">
             {bar}
-            <Link to="/run">Back to board</Link>
-            <h1>Application kits</h1>
+            <header className="top">
+                <h1>Application kits</h1>
+                {!formOpen && <Button className="primary" onClick={() => setFormOpen(true)}>New kit</Button>}
+            </header>
             {!kits ? <p className="sub">Loading…</p>
                 : kits.length || waiting.length
                     ? (
-                        <ul className="changes">
-                            {waiting.map((p, i) => (
-                                <li key={`pending-${i}`}>
-                                    <div className="what">
-                                        <span className="company">{p.company}</span>
-                                        <span>{p.role}</span>
-                                        <PendingStatus kit={p} />
-                                    </div>
-                                </li>
-                            ))}
-                            {kits.map((k) => (
-                                <li key={k.name}>
-                                    <div className="what">
-                                        {co(k.meta) ? <CompanyLink className="company" company={co(k.meta)!} /> : <span className="company">{k.meta.company ?? k.name}</span>}
-                                        <Link to={`/kits/${k.name}`}>{k.meta.role || 'Open kit'}</Link>
-                                        <PostingLink url={k.meta.url} />
-                                        {appliedFor(companies, k.meta) ? <span className="tag applied">Applied</span> : <span className="meta">Not applied</span>}
-                                        {k.meta.company && <Working company={k.meta.company} role={k.meta.role} />}
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
+                        <div className="table-box">
+                            <table className="list">
+                                <thead><tr><th scope="col">Kit</th><th scope="col">Status</th>{SORTS.map(([id, label]) => head(id, label))}</tr></thead>
+                                <tbody>
+                                    {waiting.map((p, i) => (
+                                        <tr key={`pending-${i}`}>
+                                            <td className="job-cell"><strong>{p.role}</strong><div className="co muted">{p.company}</div></td>
+                                            <td className="small"><PendingStatus kit={p} /></td>
+                                            <td className="small muted">—</td><td className="small muted">—</td>
+                                        </tr>
+                                    ))}
+                                    {shown.map((k) => (
+                                        <LinkRow key={k.name} to={`/kits/${k.name}`}>
+                                            <td className="job-cell">
+                                                <Link to={`/kits/${k.name}`}><strong>{k.meta.role || 'Open kit'}</strong></Link> <PostingLink url={k.meta.url} />
+                                                <div className="co muted">{co(k.meta) ? <CompanyLink company={co(k.meta)!} /> : (k.meta.company ?? k.name)}</div>
+                                            </td>
+                                            <td className="small">
+                                                {appliedFor(companies, k.meta) ? <span className="tag applied">Applied</span> : <span className="meta">Not applied</span>}
+                                                {k.meta.company && <Working company={k.meta.company} role={k.meta.role} />}
+                                            </td>
+                                            <td className="small nowrap muted">{dateOf(k.meta.startedAt)}</td>
+                                            <td className="small nowrap muted">{dateOf(k.updatedAt)}</td>
+                                        </LinkRow>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
                     )
-                    : <p className="empty">No kits yet. Start one below or from a lead on the board.</p>}
-            <NewKitForm onStarted={(kit) => { setPending((x) => [kit, ...x]); started(); }} />
+                    : <p className="empty">No kits yet. Start one with New kit or from a job.</p>}
+            {formOpen && <NewKitForm onStarted={(kit) => { setPending((x) => [kit, ...x]); setFormOpen(false); started(); }} />}
         </main>
     );
 }

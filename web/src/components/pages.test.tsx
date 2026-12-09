@@ -47,7 +47,9 @@ beforeEach(() => {
         if (path(url) === 'followups/x-staff-engineer-a1') return new Response('[{"name":"followup-1.md","type":"file"},{"name":"followup-2.md","type":"file"},{"name":"followup-10.md","type":"file"}]');
         if (path(url) === 'followups/x-staff-engineer-a1/followup-10.md') return new Response('Subject: Checking in\n\nHi Dana, still keen.');
         if (path(url).startsWith('followups/')) return new Response('old');
-        if (path(url) === 'applications') return new Response('[{"name":"acme-staff","type":"dir"}]');
+        if (path(url) === 'applications') return new Response('[{"name":"acme-staff","type":"dir"},{"name":"gamma-principal","type":"dir"}]');
+        if (url.endsWith('&when=1')) return new Response(JSON.stringify({ at: path(url.replace('&when=1', '')) === 'applications/gamma-principal' ? '2026-11-25T12:00:00Z' : '2026-11-21T12:00:00Z' }));
+        if (path(url) === 'applications/gamma-principal/meta.json') return new Response('{"company":"Gamma","role":"Principal","startedAt":"2026-11-10T12:00:00Z"}');
         if (path(url) === 'applications/acme-staff/meta.json') return new Response('{"company":"Acme","role":"Staff Engineer","url":"https://acme.example/j","postingId":"pa1","pieces":"resume","drafter":"claude"}');
         if (path(url) === 'applications/acme-staff/kit.json') return new Response('{"open":[{"issue":"Title","drafter":"a","reviewer":"b"}]}');
         return new Response('[]');
@@ -555,12 +557,30 @@ test('a started kit empties the form and shows a Starting row', async () => {
     wrap(<Routes><Route path="/kits" element={<KitsPage />} /></Routes>, '/kits?company=Beta&role=Lead&url=https%3A%2F%2Fb.example%2Fj&postingId=pb1');
     expect(await screen.findByLabelText('Company')).toHaveValue('Beta');
     await userEvent.click(screen.getByRole('button', { name: 'Make application kit' }));
-    await waitFor(() => expect(screen.getByLabelText('Company')).toHaveValue(''));
+    // The form closes once the kit starts; New kit reopens it empty.
+    await waitFor(() => expect(screen.queryByLabelText('Company')).toBeNull());
     expect(posts[0]).toMatchObject({ type: 'kit', company: 'Beta', role: 'Lead', postingId: 'pb1' });
-    expect(screen.getByLabelText('Role')).toHaveValue('');
-    expect(screen.getByLabelText('Posting link')).toHaveValue('');
     expect(screen.getByText('Starting…')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'New kit' }));
+    expect(screen.getByLabelText('Company')).toHaveValue('');
+    expect(screen.getByLabelText('Posting link')).toHaveValue('');
     expect(screen.getByText('Beta')).toBeInTheDocument();
+});
+
+test('the kit list shows created and updated dates, newest update first; Created re-sorts', async () => {
+    const meta = '{"company":"Acme","role":"Staff Engineer","startedAt":"2026-11-20T12:00:00Z"}';
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => (path(String(url)) === 'applications/acme-staff/meta.json' ? new Response(meta) : base(url, init)));
+    wrap(<Routes><Route path="/kits" element={<KitsPage />} /></Routes>, '/kits');
+    const roles = async () => (await screen.findAllByRole('row')).slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent);
+    await screen.findByText('Nov 25');
+    expect(await roles()).toEqual([expect.stringMatching(/^Principal/), expect.stringMatching(/^Staff Engineer/)]);
+    const firstRow = within(screen.getAllByRole('row')[1]).getAllByRole('cell').map((c) => c.textContent);
+    expect(firstRow.slice(2)).toEqual(['Nov 10', 'Nov 25']); // Created, then Updated, under their headers
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Kit', 'Status', 'Created', 'Updated ↓']);
+    expect(screen.queryByLabelText('Company')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Created' }));
+    expect(await roles()).toEqual([expect.stringMatching(/^Staff Engineer/), expect.stringMatching(/^Principal/)]);
 });
 
 const openKit = async (item: string) => {

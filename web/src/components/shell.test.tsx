@@ -92,10 +92,12 @@ test('the Go to group lists pages matching the query', async () => {
     expect(router.state.location.pathname).toBe('/kits');
 });
 
-test('More lists Runs, Kits and Master', async () => {
+test('More lists Runs and Master; Kits is a top-level tab', async () => {
     open('/new');
+    expect(await screen.findByRole('link', { name: /^Kits/ })).toHaveAttribute('href', '/kits');
     await userEvent.click(await screen.findByRole('button', { name: 'More ▾' }));
-    for (const name of ['Runs', 'Kits', 'Master']) expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument();
+    for (const name of ['Runs', 'Master']) expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Kits' })).toBeNull();
 });
 
 test('the Status link shows a failed run from the last day until Status is opened', async () => {
