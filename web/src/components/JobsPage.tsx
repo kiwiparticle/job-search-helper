@@ -1,10 +1,11 @@
 import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useFloor, useJobs, useKits } from '../data';
-import { belowFloor, fingerprintScore, payNumber, rowStamp, scoreColor, weakEvidence } from '../format';
+import { belowFloor, fingerprintScore, payRange, rowStamp, scoreColor, weakEvidence } from '../format';
 import { Tip } from './ui';
 import { PostingLink, Pay } from '../text';
 import { Chip, JobTags, LinkRow, PostedNote } from './Tags';
+import { applicationFor } from '../../../lib/tags.js';
 
 const FILTERS = [['all', 'All'], ['saved', 'Saved'], ['unsaved', 'Not saved']] as const;
 
@@ -18,37 +19,50 @@ function Fingerprint({ text }: { text?: string }) {
 
 const isSaved = (entry?: { state: string }) => entry?.state === 'saved' || entry?.state === 'applying';
 
+// Every column but Job sorts, highest first; a blank sorts last.
+const SORTS = [['pay', 'Pay'], ['fit', 'Fit'], ['fingerprint', 'Fingerprint'], ['status', 'Status'], ['new', 'Added']] as const;
+type SortId = typeof SORTS[number][0];
+
 export function JobsPage() {
     const { rows: open, isPending, isError } = useJobs();
     const floor = useFloor();
     const { data: kits = [] } = useKits();
     const [params, setParams] = useSearchParams();
     const filter = FILTERS.find(([id]) => id === params.get('show'))?.[0] ?? 'all';
-    const sort = params.get('sort') === 'new' ? 'new' : 'pay';
+    const sort: SortId = SORTS.find(([id]) => id === params.get('sort'))?.[0] ?? 'pay';
     const set = (name: string, value: string | null) => setParams((p) => { if (value) p.set(name, value); else p.delete(name); return p; }, { replace: true });
+
+    // Pay sorts by the low end, estimates included. Status ranks by how far along: applied, applying, saved, kit started, nothing.
+    const key = ({ company, posting: p, entry }: typeof open[number]) =>
+        sort === 'pay' ? payRange(p)?.min ?? -1
+            : sort === 'fit' ? p.fit ?? -1
+                : sort === 'fingerprint' ? fingerprintScore(company.fingerprint) ?? -1
+                    : applicationFor(company, p)?.outcome === 'applied' ? 4
+                        : entry?.state === 'applying' ? 3 : entry?.state === 'saved' ? 2
+                            : kits.some((k) => k.meta.postingId === p.id) ? 1 : 0;
 
     if (isPending) return <p className="empty">Loading…</p>;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;
 
     const shown = open
         .filter(({ entry }) => filter === 'all' || (filter === 'saved') === isSaved(entry))
-        .sort((a, b) => sort === 'pay'
-            ? payNumber(b.posting.pay) - payNumber(a.posting.pay)
-            : b.posting.firstRun.localeCompare(a.posting.firstRun));
+        .sort((a, b) => sort === 'new' ? b.posting.firstRun.localeCompare(a.posting.firstRun) : key(b) - key(a));
+    const head = (id: SortId, label: string) => (
+        <th key={id} scope="col" aria-sort={sort === id ? 'descending' : undefined}>
+            <button type="button" className="th-sort" onClick={() => set('sort', id === 'pay' ? null : id)}>{label}{sort === id ? ' ↓' : ''}</button>
+        </th>
+    );
 
     return (
         <>
             <div className="chips">
                 {FILTERS.map(([id, label]) => <Chip key={id} on={filter === id} onClick={() => set('show', id === 'all' ? null : id)}>{label}<span className="n">{open.filter(({ entry }) => id === 'all' || (id === 'saved') === isSaved(entry)).length}</span></Chip>)}
-                <span className="chips-gap" />
-                <Chip on={sort === 'pay'} onClick={() => set('sort', null)}>Highest pay</Chip>
-                <Chip on={sort === 'new'} onClick={() => set('sort', 'new')}>Newest</Chip>
             </div>
             {open.length === 0 ? <p className="empty">No open jobs yet. They appear after a search run finds a lead.</p>
                 : shown.length === 0 ? <p className="empty">No jobs match this filter.</p> : (
                     <div className="table-box">
                         <table className="list">
-                            <thead><tr><th scope="col">Job</th><th scope="col">Pay</th><th scope="col">Fit</th><th scope="col">Fingerprint</th><th scope="col">Status</th><th scope="col">Added</th></tr></thead>
+                            <thead><tr><th scope="col">Job</th>{SORTS.map(([id, label]) => head(id, label))}</tr></thead>
                             <tbody>
                                 {shown.map(({ company, posting: p }) => (
                                     <LinkRow key={p.id} to={`/jobs/${p.id}`}>

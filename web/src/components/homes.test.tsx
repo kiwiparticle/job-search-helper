@@ -314,7 +314,7 @@ test('Jobs lists rows with the company under the role, and the Saved chips filte
     expect(within(jobCell).getByText('Open Co')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Co' })).toHaveAttribute('href', '/companies/open'); // company page with the hover card, not the website
     expect(screen.queryByText('Job', { selector: '.kind' })).toBeNull();
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Job', 'Pay', 'Fit', 'Fingerprint', 'Status', 'Added']);
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Job', 'Pay ↓', 'Fit', 'Fingerprint', 'Status', 'Added']);
     expect(screen.getByRole('button', { name: /^All\s*2$/ })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Jobs' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Both models liked' })).toBeNull();
@@ -505,6 +505,32 @@ test('Dropped from Saved shows only the reason of the skip that dropped it', asy
     const row = (await screen.findByText('Drop Role')).closest('tr')!;
     expect(within(row).getByText('Too big')).toBeInTheDocument();
     expect(within(row).queryByText(/Great team|Old skip/)).toBeNull();
+});
+
+test('Jobs: headers sort by pay, fit, fingerprint, status and added, blanks last', async () => {
+    companies = [
+        company({ name: 'A Co', key: 'a', fingerprint: '5/5' }),
+        company({ name: 'B Co', key: 'b', fingerprint: '', jobs: { pb: { state: 'saved', role: 'B Role', leadKey: 'kb', at: '' } } }),
+        company({ name: 'C Co', key: 'c', fingerprint: '3/5' }),
+    ];
+    postings = [
+        lead({ id: 'pa', companyKey: 'a', leadKey: 'ka', role: 'A Role', pay: '$200k', fit: 2, firstRun: '2026-11-01' }),
+        lead({ id: 'pb', companyKey: 'b', leadKey: 'kb', role: 'B Role', pay: '$300k', fit: 5, firstRun: '2026-11-03' }),
+        lead({ id: 'pc', companyKey: 'c', leadKey: 'kc', role: 'C Role', pay: '', fit: undefined, firstRun: '2026-11-02' }),
+    ];
+    wrap(<JobsPage />);
+    await screen.findByText('A Role');
+    const order = () => screen.getAllByRole('row').slice(1).map((r) => r.querySelector('strong')!.textContent);
+    expect(order()).toEqual(['B Role', 'A Role', 'C Role']);
+    expect(screen.getByRole('columnheader', { name: 'Pay ↓' })).toHaveAttribute('aria-sort', 'descending');
+    await userEvent.click(screen.getByRole('button', { name: 'Fit' }));
+    expect(order()).toEqual(['B Role', 'A Role', 'C Role']);
+    await userEvent.click(screen.getByRole('button', { name: 'Fingerprint' }));
+    expect(order()).toEqual(['A Role', 'C Role', 'B Role']);
+    await userEvent.click(screen.getByRole('button', { name: 'Status' }));
+    expect(order()[0]).toBe('B Role');
+    await userEvent.click(screen.getByRole('button', { name: 'Added' }));
+    expect(order()).toEqual(['B Role', 'C Role', 'A Role']);
 });
 
 test('Jobs: pay under the floor is amber', async () => {
