@@ -209,7 +209,9 @@ function Questions({ kitName, questions }: { kitName: string; questions: { quest
                 <div key={q.question} className="stack">
                     <p className="prose"><b>{q.question}</b></p>
                     {q.why && <p className="meta">{q.why}</p>}
-                    <textarea rows={2} aria-label={`Your answer to: ${q.question}`} value={drafts[q.question] ?? ''} onChange={(e) => setDrafts({ ...drafts, [q.question]: e.target.value })} />
+                    <textarea rows={2} aria-label={`Your answer to: ${q.question}`} value={drafts[q.question] ?? ''} onChange={(e) => setDrafts({ ...drafts, [q.question]: e.target.value })}
+                        // Ctrl/⌘-Enter presses this question's Save answer (a no-op while it is disabled or busy).
+                        onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('.row button')?.click(); } }} />
                     <div className="row">
                         <ActionButton disabled={!(drafts[q.question] ?? '').trim()} title="Saved as a fact you supplied. You can merge it into your master resume from the Master page." action={() => act({ type: 'addSupplement', text: drafts[q.question].trim(), question: q.question, kit: kitName }, 'Saved. Your next review or revision will use it.')}>Save answer</ActionButton>
                     </div>

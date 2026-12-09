@@ -19,6 +19,7 @@ let guardPosts = false;
 const posts: Record<string, unknown>[] = [];
 const path = (url: string) => decodeURIComponent(url.split('path=')[1] ?? '');
 let registry: unknown = null;
+let kitQuestions: { question: string }[] = [];
 let status: { workflow: string; title: string; status: string; startedAt: string; url: string }[] = [];
 beforeEach(() => {
     posts.length = 0;
@@ -29,6 +30,7 @@ beforeEach(() => {
     guardPosts = false;
     status = [];
     registry = null;
+    kitQuestions = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === 'POST') {
             const body = JSON.parse(String(init.body));
@@ -51,7 +53,7 @@ beforeEach(() => {
         if (url.endsWith('&when=1')) return new Response(JSON.stringify({ at: path(url.replace('&when=1', '')) === 'applications/gamma-principal' ? '2026-11-25T12:00:00Z' : '2026-11-21T12:00:00Z' }));
         if (path(url) === 'applications/gamma-principal/meta.json') return new Response('{"company":"Gamma","role":"Principal","startedAt":"2026-11-10T12:00:00Z"}');
         if (path(url) === 'applications/acme-staff/meta.json') return new Response('{"company":"Acme","role":"Staff Engineer","url":"https://acme.example/j","postingId":"pa1","pieces":"resume","drafter":"claude"}');
-        if (path(url) === 'applications/acme-staff/kit.json') return new Response('{"open":[{"issue":"Title","drafter":"a","reviewer":"b"}]}');
+        if (path(url) === 'applications/acme-staff/kit.json') return new Response(JSON.stringify({ open: [{ issue: 'Title', drafter: 'a', reviewer: 'b' }], questions: kitQuestions }));
         return new Response('[]');
     }));
 });
@@ -581,6 +583,13 @@ test('the kit list shows created and updated dates, newest update first; Created
     expect(screen.queryByLabelText('Company')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Created' }));
     expect(await roles()).toEqual([expect.stringMatching(/^Staff Engineer/), expect.stringMatching(/^Principal/)]);
+});
+
+test('Ctrl-Enter in a question answer saves it', async () => {
+    kitQuestions = [{ question: 'Led a migration?' }];
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    await userEvent.type(await screen.findByLabelText('Your answer to: Led a migration?'), 'Yes, 2024{Control>}{Enter}{/Control}');
+    await waitFor(() => expect(posts[0]).toMatchObject({ type: 'addSupplement', text: 'Yes, 2024', question: 'Led a migration?', kit: 'acme-staff' }));
 });
 
 const openKit = async (item: string) => {
