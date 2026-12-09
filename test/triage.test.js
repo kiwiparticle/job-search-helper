@@ -76,7 +76,7 @@ test('prepare marks dead postings gone; finish applies verdicts once', async () 
     writeFileSync(join(dir, 'status.txt'), 'ok\n');
     writeFileSync(join(dir, 'triage.json'), JSON.stringify([{ id: 'u1', keep: false, fit: 1, reason: 'mechanical' }, { id: 'u2', keep: true }]));
     assert.deepEqual(await finishTriage(db, dir, dir, { at: 'T1', model: 'claude' }), { kept: 0, dropped: 1, missing: 0 });
-    assert.match((await finishedResult(db, 'triage:T1')).summary, /^1 of 2 waiting roles/); // u3 left for the next run
+    assert.match((await finishedResult(db, 'triage:T1')).summary, /^1 role · 2 waiting · cap 2 · kept 0/); // u3 left for the next run
     assert.deepEqual(await finishTriage(db, dir, dir, { at: 'T1', model: 'claude' }), { kept: 0, dropped: 0, missing: 0 });
     const u1 = (await loadAll(db, 'postings')).find((r) => r.id === 'u1').record;
     assert.deepEqual([u1.modelSays, u1.triage.reason], ['pass', 'mechanical']);
