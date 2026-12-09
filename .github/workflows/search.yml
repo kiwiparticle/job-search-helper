@@ -1,6 +1,6 @@
 name: search
 
-run-name: ${{ inputs.workflow == 'job' && format('job {0} | {1}', inputs.job_company, inputs.job_role) || inputs.workflow == 'directed' && format('directed {0}', inputs.topic) || format('search {0}{1}', inputs.workflow, inputs.chain != '' && format(' (judge all board roles, {0} more batches after this)', inputs.chain) || inputs.sweep_roles != '' && format(' (judge up to {0} board roles)', inputs.sweep_roles) || '') }}
+run-name: ${{ inputs.workflow == 'job' && format('job {0} | {1}', inputs.job_company, inputs.job_role) || inputs.workflow == 'directed' && format('directed {0}', inputs.topic) || format('search {0}{1}', inputs.workflow, inputs.chain != '' && format(' (judge all board roles{1}, {0} more batches after this)', inputs.chain, inputs.shard != '' && format(', part {0}', inputs.shard) || '') || inputs.sweep_roles != '' && format(' (judge up to {0} board roles)', inputs.sweep_roles) || '') }}
 
 on:
   workflow_dispatch:
@@ -25,6 +25,9 @@ on:
       chain:
         description: Tracked run only, how many more batches to start after this one while unjudged roles remain
         required: false
+      shard:
+        description: Tracked judge-all only, the part of the companies this chain judges, like 2/3 (set by the fan-out; repo variable JUDGE_PARALLEL)
+        required: false
       searchers:
         description: Model ids that search, comma separated (optional; default from data/models.json)
         required: false
@@ -42,7 +45,7 @@ jobs:
     if: >-
       vars.JOB_SEARCH_ENABLED == 'true'
     runs-on: self-hosted
-    permissions: { contents: read, actions: read }
+    permissions: { contents: read, actions: write }
     env:
       GIT_CONFIG_COUNT: '2'
       GIT_CONFIG_KEY_0: core.hooksPath
@@ -55,6 +58,7 @@ jobs:
       run: ${{ steps.s.outputs.run }}
       workflow: ${{ steps.s.outputs.workflow }}
       run_date: ${{ steps.s.outputs.run_date }}
+      shard: ${{ steps.s.outputs.shard }}
       searchers: ${{ steps.route.outputs.searchers }}
       reviewers: ${{ steps.route.outputs.reviewers }}
     steps:
@@ -69,10 +73,29 @@ jobs:
         if: github.run_attempt > 1
         uses: actions/download-artifact@v8
         with: { pattern: 'prep-*', path: '.preparation' }
+      # Parallel judge-all: with JUDGE_PARALLEL above 1, the first run starts parts 2..N and keeps part 1 (lib/chain.js).
+      - name: Fan out judge-all
+        if: github.run_attempt == 1 && inputs.workflow == 'tracked' && inputs.chain != '' && inputs.shard == '' && vars.JUDGE_PARALLEL != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          N: ${{ vars.JUDGE_PARALLEL }}
+          SWEEP_ROLES: ${{ inputs.sweep_roles }}
+          CHAIN: ${{ inputs.chain }}
+          SEARCHERS: ${{ inputs.searchers }}
+          REVIEWER: ${{ inputs.reviewer }}
+        run: |
+          case "$N" in [2-9]|10) ;; *) echo "JUDGE_PARALLEL is $N: one chain"; exit 0 ;; esac
+          for i in $(seq 2 "$N"); do
+            gh workflow run search.yml -f workflow=tracked -f sweep_roles="$SWEEP_ROLES" -f chain="$CHAIN" -f shard="$i/$N" \
+              ${SEARCHERS:+-f searchers="$SEARCHERS"} ${REVIEWER:+-f reviewer="$REVIEWER"}
+          done
+          echo "FANOUT_SHARD=1/$N" >> "$GITHUB_ENV"
       - id: s
         env:
           GH_TOKEN: ${{ github.token }}
           EXECUTION_ID: ${{ github.run_id }}
+          SHARD_INPUT: ${{ inputs.shard }}
           WF_INPUT: ${{ inputs.workflow }}
           TOPIC: ${{ inputs.topic }}
           JOB_COMPANY: ${{ inputs.job_company }}
@@ -96,8 +119,11 @@ jobs:
               cp ".preparation/prep-$f/$f" "runs/$run/$f"
             done
           fi
+          export SHARD="${SHARD_INPUT:-${FANOUT_SHARD:-}}"
           node bin/prepare.js "runs/$run" "$wf" "$run_date"
           echo "run=$run" >> "$GITHUB_OUTPUT"
+          # From context.json, so a retried setup (restored preparation) keeps its part.
+          echo "shard=$(node -p "require('./runs/$run/context.json').shard ?? ''")" >> "$GITHUB_OUTPUT"
           echo "workflow=$wf" >> "$GITHUB_OUTPUT"
           echo "run_date=$run_date" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
@@ -287,4 +313,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN: ${{ needs.setup.outputs.run }}
           CHAIN: ${{ inputs.chain }}
-        run: node bin/chain-next.js "runs/$RUN" "$CHAIN"
+          SHARD: ${{ needs.setup.outputs.shard }}
+        run: node bin/chain-next.js "runs/$RUN" "$CHAIN" "$SHARD"

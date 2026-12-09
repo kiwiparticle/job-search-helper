@@ -156,6 +156,15 @@ test('prepare tracked judgeOnly: judges New\'s not-reviewed list only, with no b
     const ctx = JSON.parse(readFileSync(join(runDir, 'context.json'), 'utf8'));
     assert.deepEqual(ctx.sweep.flatMap((e) => e.roles.map((x) => x.id)), ['kept']);
     assert.deepEqual([ctx.boardResults, ctx.rotation, ctx.dueTargets], [[], [], []]);
+    // A parallel part judges only its own companies.
+    const { inShard } = await import('../lib/chain.js');
+    const mine = [1, 2].find((i) => inShard({ i, n: 2 }, 'Quillon'));
+    for (const i of [1, 2]) {
+        const dir = join(r, 'runs', `2026-11-13-tracked-part${i}`);
+        await prepareRun(db, r, dir, 'tracked', '2026-11-13', undefined, { ...sweepNet, sweepRoles: 30, judgeOnly: true, shard: `${i}/2` });
+        const c = JSON.parse(readFileSync(join(dir, 'context.json'), 'utf8'));
+        assert.deepEqual([c.sweep.flatMap((e) => e.roles.map((x) => x.id)), c.shard], [i === mine ? ['kept'] : [], `${i}/2`]);
+    }
 });
 
 test('finish: legacy assignment-only context does not stamp a successful check', async () => {

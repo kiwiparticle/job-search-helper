@@ -14,7 +14,7 @@ function setup(t, attempt='1') {
  const root=mkdtempSync(join(tmpdir(),'search-setup-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
  const bin=join(root,'bin');mkdirSync(bin);
  writeFileSync(join(bin,'gh'),'#!/bin/sh\nprintf "%s\\n" "2026-11-18T10:00:05Z"\n',{mode:0o755});
- writeFileSync(join(bin,'node'),'#!/bin/sh\nprintf "%s|%s\\n" "$EXECUTION_ID" "$*" > prepare-call\n',{mode:0o755});
+ writeFileSync(join(bin,'node'),'#!/bin/sh\nprintf "%s|%s\\n" "$EXECUTION_ID" "$*" >> prepare-call\n',{mode:0o755});
  const env={PATH:`${bin}:/usr/bin:/bin`,WF_INPUT:'tracked',EXECUTION_ID:'123',GITHUB_RUN_ID:'123',GITHUB_REPOSITORY:'owner/jobs',GITHUB_RUN_ATTEMPT:attempt,GITHUB_OUTPUT:join(root,'outputs')};
  return {root,run:()=>spawnSync('/bin/bash',['-e','-c',script],{cwd:root,env,encoding:'utf8'})};
 }
