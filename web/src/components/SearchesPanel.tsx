@@ -23,7 +23,7 @@ export const WORKFLOWS: { id: string; label: string; models: boolean }[] = [
     { id: 'find-boards', label: 'Find boards with a browser', models: false },
     { id: 'tune', label: 'Tune the search from your reasons', models: false },
     { id: 'triage', label: 'Triage swept roles (after each sweep)', models: false },
-    { id: 'rescore', label: 'Re-check saved jobs', models: false },
+    { id: 'rescore', label: 'Re-check jobs', models: false },
 ];
 type Row = (typeof WORKFLOWS)[number];
 
@@ -85,7 +85,7 @@ export function SearchesPanel({ onStarted, open, setOpen, anchor }: {
     const act = useAct();
     const { data: companies = [] } = useCompanies();
     const { data: postings = [] } = usePostings();
-    const recheckCount = useMemo(() => (chosen?.id === 'rescore' ? rescoreCount(companies, postings) : 0), [chosen, companies, postings]);
+    const recheckCounts = useMemo(() => (chosen?.id === 'rescore' ? `${rescoreCount(companies, postings)} saved · ${rescoreCount(companies, postings, { wide: true })} in all` : ''), [chosen, companies, postings]);
     const runNow = async (row: Row) => {
         setOpen(false);
         // Re-check spends a Claude run: it confirms with the job count first.
@@ -104,7 +104,7 @@ export function SearchesPanel({ onStarted, open, setOpen, anchor }: {
                     </Popover.Positioner>
                 </Popover.Portal>
             </Popover.Root>
-            {chosen && <ActionModal def={chosen.id === 'rescore' ? RECHECK : RUN_SEARCH} ctx={{ company: '', workflow: chosen.id, workflowLabel: chosen.id === 'rescore' ? String(recheckCount) : chosen.label }} finalFocus={anchor ?? trigger} onDone={onStarted} onClose={() => setChosen(null)} />}
+            {chosen && <ActionModal def={chosen.id === 'rescore' ? RECHECK : RUN_SEARCH} ctx={{ company: '', workflow: chosen.id, workflowLabel: chosen.id === 'rescore' ? recheckCounts : chosen.label }} finalFocus={anchor ?? trigger} onDone={onStarted} onClose={() => setChosen(null)} />}
         </>
     );
 }

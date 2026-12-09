@@ -219,7 +219,8 @@ const actions = {
         if (b.sweepRoles != null && !(Number.isInteger(b.sweepRoles) && b.sweepRoles >= 1 && b.sweepRoles <= 30)) return bad('bad sweepRoles');
         if (b.workflow === SWEEP) { await gh.dispatch('sweep.yml', {}); return json(202, { ok: true }); }
         if (b.workflow === TUNE) { await gh.dispatch('tune.yml', {}); return json(202, { ok: true }); }
-        if (b.workflow === RESCORE) { await gh.dispatch('rescore.yml', {}); return json(202, { ok: true }); }
+        if (b.scope != null && !(b.workflow === RESCORE && b.scope === 'wide')) return bad('bad scope');
+        if (b.workflow === RESCORE) { await gh.dispatch('rescore.yml', b.scope === 'wide' ? { scope: 'wide' } : {}); return json(202, { ok: true }); }
         if (b.workflow === FIND_BOARDS) { await gh.dispatch('find-boards.yml', {}); return json(202, { ok: true }); }
         if (b.workflow === TRIAGE) { await gh.dispatch('triage.yml', {}); return json(202, { ok: true }); }
         if (b.workflow === RESOLVE) { await gh.dispatch('resolve-links.yml', {}); return json(202, { ok: true }); }

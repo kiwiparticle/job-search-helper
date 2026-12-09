@@ -87,6 +87,15 @@ test('run dispatches search with the workflow', async () => {
     assert.deepEqual(gh.calls.dispatches, [{ workflow: 'search.yml', inputs: { workflow: 'culture' } }]);
 });
 
+test('Re-check dispatches rescore; scope wide only fits it', async () => {
+    const gh = fakeGithub({});
+    await handleAction({ type: 'run', workflow: 'rescore' }, deps(gh));
+    await handleAction({ type: 'run', workflow: 'rescore', scope: 'wide' }, deps(gh));
+    assert.deepEqual(gh.calls.dispatches, [{ workflow: 'rescore.yml', inputs: {} }, { workflow: 'rescore.yml', inputs: { scope: 'wide' } }]);
+    assert.equal((await handleAction({ type: 'run', workflow: 'rescore', scope: 'all' }, deps(gh))).status, 400);
+    assert.equal((await handleAction({ type: 'run', workflow: 'daily', scope: 'wide' }, deps(gh))).status, 400);
+});
+
 test('a vertical run may carry a topic; other workflows and bad topics are refused', async () => {
     const gh = fakeGithub({});
     const res = await handleAction({ type: 'run', workflow: 'vertical', topic: '  K-12 and ed-tech vendors ' }, deps(gh));

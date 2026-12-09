@@ -25,6 +25,28 @@ test('pickJobs takes saved, applying and flagged jobs with a posting, not ruled 
     assert.deepEqual(out.companies[0].notes, ['likes it', 'Senior Engineer s1: async']);
 });
 
+test('pickJobs wide adds open leads and near misses, saved first, and skips what this round already did', () => {
+    const cs = [co('a', { jobs: { ...saved('s1'), k1: { state: 'skipped', leadKey: 'k1' } } }), co('b', { stance: 'Ruled out' })];
+    const pass = (id, fit, over = {}) => post(id, { modelSays: 'pass', wasLead: false, fit, ...over });
+    const ps = [
+        pass('n2', 2), pass('n3', 3), post('l1', { wasLead: true }), post('s1'),
+        pass('n1', 1), pass('k1', 3), pass('g1', 3, { goneAt: '2026-12-01' }), pass('f1', 3, { filteredBy: 6 }), pass('r1', 3, { companyKey: 'b' }),
+        pass('done', 3, { rescore: { at: '2026-12-10T10:00:00Z' } }),
+    ];
+    assert.deepEqual(pickJobs(cs, ps).jobs.map((j) => j.postingId), ['s1']);
+    const wide = pickJobs(cs, ps, { wide: true, since: '2026-12-10T09:00:00Z' });
+    assert.deepEqual(wide.jobs.map((j) => j.postingId), ['s1', 'l1', 'n3', 'n2']);
+    assert.equal(wide.left, 0);
+});
+
+test('applyRescore makes a near miss that now scores 4+ a lead', () => {
+    const p = post('n3', { modelSays: 'pass', wasLead: false, fit: 3 });
+    const up = applyRescore(p, co('a'), { fit: 4, why: 'size no longer counts' }, null, { by: 'claude', at: 'T' });
+    assert.deepEqual([up.posting.modelSays, up.posting.wasLead, up.promoted, up.event], ['lead', true, true, 'Re-check: Senior Engineer n3: fit 3→4, now a lead']);
+    const stay = applyRescore(p, co('a'), { fit: 3, why: '' }, null, { by: 'claude', at: 'T' });
+    assert.deepEqual([stay.posting.modelSays, stay.promoted], ['pass', undefined]);
+});
+
 test('cleanRescore keeps known ids and valid scores', () => {
     const ctx = { jobs: [{ postingId: 'p1', companyKey: 'a' }, { postingId: 'p2', companyKey: 'a' }], companies: [{ key: 'a' }, { key: 'b' }] };
     const out = cleanRescore({
@@ -89,7 +111,7 @@ test('finishRescore writes once per run and syncs the fingerprint text', async (
         companies: [{ key: 'a', fingerprint: 4, fingerprintText: '4/5; async team' }],
     }));
     const r = await finishRescore(db, dir, dir, { at: 'T1', model: 'claude' });
-    assert.deepEqual(r, { changed: 2, unchanged: 0, rewritten: 1, skipped: 0, dropped: 1 });
+    assert.deepEqual(r, { changed: 2, unchanged: 0, rewritten: 1, skipped: 0, dropped: 1, promoted: 0, summary: '2 jobs · 2 changed' });
     const again = await finishRescore(db, dir, dir, { at: 'T1', model: 'claude' });
     assert.deepEqual(again, r);
     const p1 = (await loadSome(db, 'postings', ['p1'])).get('p1');

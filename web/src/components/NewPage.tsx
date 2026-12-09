@@ -102,20 +102,21 @@ function SavedBlock({ group, company, byId, selId, select }: { group: SavedGroup
     );
 }
 
-// Confirms first: a re-check spends one Claude run.
-function RecheckButton({ count, running }: { count: number; running: boolean }) {
+// Confirms first: a re-check spends Claude runs. All also covers open leads and near misses, 100 a run.
+function RecheckButton({ count, wideCount, running }: { count: number; wideCount: number; running: boolean }) {
     const act = useAct();
     const [open, setOpen] = useState(false);
     if (running) return <Button disabled>Re-checking…</Button>;
     return (
         <Popover.Root open={open} onOpenChange={setOpen}>
-            <Popover.Trigger className="menu-trigger">Re-check saved…</Popover.Trigger>
+            <Popover.Trigger className="menu-trigger">Re-check…</Popover.Trigger>
             <Popover.Portal>
                 <Popover.Positioner className="pop-pos" sideOffset={6} align="end">
-                    <Popover.Popup className="menu rescore-confirm" aria-label="Re-check saved jobs">
-                        <span className="small">Re-score {count} saved, applying and flagged jobs against today's rules? One Claude run, no web searches.</span>
+                    <Popover.Popup className="menu rescore-confirm" aria-label="Re-check jobs">
+                        <span className="small">Re-score jobs against today's rules, with no web searches. Saved: your {count} saved, applying and flagged jobs, one Claude run. All: also {wideCount - count} open leads and near misses, one run per 100; a near miss that now scores 4+ shows up in New.</span>
                         <div className="row">
-                            <ActionButton action={() => act({ type: 'run', workflow: 'rescore' }, 'Re-check started. Scores update when it finishes.').then((ok) => { if (ok) setOpen(false); })}>Re-check</ActionButton>
+                            <ActionButton action={() => act({ type: 'run', workflow: 'rescore' }, 'Re-check started. Scores update when it finishes.').then((ok) => { if (ok) setOpen(false); })}>Re-check saved ({count})</ActionButton>
+                            <ActionButton action={() => act({ type: 'run', workflow: 'rescore', scope: 'wide' }, 'Re-checking all jobs, 100 at a time. Scores update as each batch finishes.').then((ok) => { if (ok) setOpen(false); })}>Re-check all ({wideCount})</ActionButton>
                             <button type="button" onClick={() => setOpen(false)}>Cancel</button>
                         </div>
                     </Popover.Popup>
@@ -143,6 +144,7 @@ export function NewPage() {
     const judging = active.find((r) => r.title?.startsWith('search tracked'));
     const rechecking = active.some((r) => r.title === 'rescore');
     const recheckCount = useMemo(() => rescoreCount(companies, postings), [companies, postings]);
+    const recheckAll = useMemo(() => rescoreCount(companies, postings, { wide: true }), [companies, postings]);
     const [params, setParams] = useSearchParams();
     const detail = useRef<HTMLDivElement>(null);
     const bringDetail = useRef(false);
@@ -296,7 +298,7 @@ export function NewPage() {
                         })}
                         {shown.length > 0 && (
                             <Fold className="group" defaultOpen heading="h2" label="Saved" title={<>Saved<span className="n">{shown.reduce((n, { group }) => n + group.roles.length, 0)}</span></>}
-                                aside={<RecheckButton count={recheckCount} running={rechecking} />}>
+                                aside={<RecheckButton count={recheckCount} wideCount={recheckAll} running={rechecking} />}>
                                 <p className="small muted group-why">Companies by their best saved role.</p>
                                 {shown.map(({ group, company }) => <SavedBlock key={group.key} group={group} company={company} byId={byId} selId={selId} select={select} />)}
                             </Fold>

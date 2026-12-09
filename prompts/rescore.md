@@ -1,4 +1,4 @@
-You are {{MODEL}}, re-scoring the owner's saved, applying and flagged jobs against today's rules. The rules may have changed since these jobs were scored.
+You are {{MODEL}}, re-scoring the owner's jobs against today's rules: saved, applying and flagged jobs, and on a Re-check all also open leads and near misses (`posting.modelSays` is `lead` or `pass`). The rules may have changed since these jobs were scored. Score each one fresh by the rubric; a near miss can rise.
 
 Read `{{OUT}}/context.json`. `jobs` lists the jobs: `{ postingId, companyKey, role, fit, posting }` (`fit` is the current score or null). `companies` lists their companies: `{ key, name, fingerprint, culture, domain, size, founded, funding, stability, verdict, notes }`. `notes` are the owner's own words, newest last; weigh them.
 

@@ -3,7 +3,11 @@ name: rescore
 run-name: rescore
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      scope: { type: string, default: 'saved', description: 'saved, or wide (Re-check all: also open leads and near misses, in batches)' }
+      since: { type: string, default: '', description: 'Re-check all: when the first batch started (set by the chain)' }
+      batches: { type: string, default: '9', description: 'Re-check all: how many more batches may follow' }
 
 concurrency: { group: rescore, cancel-in-progress: false }
 
@@ -22,6 +26,7 @@ jobs:
       model: ${{ steps.p.outputs.model }}
       count: ${{ steps.p.outputs.count }}
       at: ${{ steps.p.outputs.at }}
+      since: ${{ steps.p.outputs.since }}
     env:
       GIT_CONFIG_COUNT: '2'
       GIT_CONFIG_KEY_0: core.hooksPath
@@ -42,6 +47,8 @@ jobs:
         name: Prepare
         env:
           GH_TOKEN: ${{ github.token }}
+          RESCORE_SCOPE: ${{ inputs.scope }}
+          SINCE_INPUT: ${{ inputs.since }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
@@ -50,6 +57,9 @@ jobs:
           at=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
           [ -n "$at" ] || { echo "no run creation time"; exit 1; }
           echo "at=$at" >> "$GITHUB_OUTPUT"
+          # A Re-check all round skips jobs it already re-scored since its first batch.
+          export RESCORE_SINCE="${SINCE_INPUT:-$at}"
+          echo "since=$RESCORE_SINCE" >> "$GITHUB_OUTPUT"
           node bin/rescore-prepare.js "$RUNNER_TEMP/ctx" >> "$GITHUB_OUTPUT"
       - name: Check model
         env:
@@ -98,7 +108,7 @@ jobs:
       !cancelled() && vars.JOB_SEARCH_ENABLED == 'true' && (needs.prepare.result == 'success' && needs.model.result == 'success')
     runs-on: self-hosted
     timeout-minutes: 15
-    permissions: { contents: read }
+    permissions: { contents: read, actions: write }
     env:
       GIT_CONFIG_COUNT: '2'
       GIT_CONFIG_KEY_0: core.hooksPath
@@ -120,7 +130,8 @@ jobs:
         with: { name: rescore-ctx, path: '${{ runner.temp }}/ctx' }
       - uses: actions/download-artifact@v8
         with: { name: rescore-out, path: '${{ runner.temp }}/raw' }
-      - name: Save scores
+      - id: s
+        name: Save scores
         env:
           RESCORE_AT: ${{ needs.prepare.outputs.at }}
           MODEL: ${{ needs.prepare.outputs.model }}
@@ -129,4 +140,13 @@ jobs:
           D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
         run: |
           /usr/bin/env -i /bin/bash bin/collect-output.sh "$RUNNER_TEMP/raw" "$RUNNER_TEMP/fin" rescore.json status.txt || true
-          node bin/rescore-finish.js "$RUNNER_TEMP/fin" "$RUNNER_TEMP/ctx"
+          node bin/rescore-finish.js "$RUNNER_TEMP/fin" "$RUNNER_TEMP/ctx" >> "$GITHUB_OUTPUT"
+      - name: Next batch
+        if: inputs.scope == 'wide' && steps.s.outputs.next == '1' && inputs.batches != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SINCE: ${{ needs.prepare.outputs.since }}
+          BATCHES: ${{ inputs.batches }}
+        run: |
+          gh workflow run rescore.yml -f scope=wide -f since="$SINCE" -f batches="$((BATCHES - 1))"

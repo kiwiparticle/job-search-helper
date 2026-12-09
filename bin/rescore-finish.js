@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // rescore.yml finish: saves the model's re-scores (lib/rescore.js finishRescore). env RESCORE_AT names the run, MODEL is who scored.
+// Prints next=1 for $GITHUB_OUTPUT when a Re-check all batch saved scores and jobs are left for another batch; the summary goes to stderr.
 import { finishRescore } from '../lib/rescore.js';
 import { fromEnv } from './d1rest.js';
 
 const [dir, ctxDir] = process.argv.slice(2);
-const { RESCORE_AT: at, MODEL: model } = process.env;
+const { RESCORE_AT: at, MODEL: model, GITHUB_RUN_ID: ghRun } = process.env;
 if (!dir || !ctxDir || !at || !model) { console.error('usage: RESCORE_AT=<iso> MODEL=<id> rescore-finish.js <out dir> <context dir>'); process.exit(2); }
 try {
-    const r = await finishRescore(fromEnv(), dir, ctxDir, { at, model });
-    console.log(`${r.changed} changed, ${r.unchanged} unchanged, ${r.rewritten} fingerprints rewritten, ${r.skipped} skipped, ${r.dropped} dropped`);
+    const r = await finishRescore(fromEnv(), dir, ctxDir, { at, model, ghRun });
+    console.error(`${r.changed} changed, ${r.unchanged} unchanged, ${r.rewritten} fingerprints rewritten, ${r.skipped} skipped, ${r.dropped} dropped`);
+    console.log(`next=${r.left > 0 && r.changed + r.unchanged > 0 ? 1 : 0}`);
 } catch (e) { console.error(e.message); process.exit(1); }

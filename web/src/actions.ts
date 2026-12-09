@@ -155,14 +155,18 @@ export const RUN_SEARCH: ActionDef = {
 // Re-check from Searches: the same confirm as Saved's button, with the count (`workflowLabel`).
 export const RECHECK: ActionDef = {
     id: 'recheck',
-    label: 'Re-check saved jobs',
-    tip: 'Re-score saved, applying and flagged jobs against today\'s rules.',
+    label: 'Re-check jobs',
+    tip: 'Re-score jobs against today\'s rules.',
     items: [],
-    title: (c) => `Re-score ${c.workflowLabel} saved, applying and flagged jobs against today's rules? One Claude run, no web searches.`,
+    // workflowLabel carries both counts, e.g. "34 saved · 305 in all".
+    title: (c) => `Re-score jobs against today's rules (${c.workflowLabel})? No web searches.`,
     submit: 'Re-check',
-    params: [],
-    body: () => ({ type: 'run', workflow: 'rescore' }),
-    done: () => 'Re-check started. Scores update when it finishes.',
+    params: [{ kind: 'choice', name: 'scope', label: 'Which jobs', default: 'saved', options: [
+        { value: 'saved', label: 'Saved, applying and flagged (one run)' },
+        { value: 'wide', label: 'All: also open leads and near misses (a run per 100)' },
+    ] }],
+    body: (_c, v) => ({ type: 'run', workflow: 'rescore', ...(v.scope === 'wide' && { scope: 'wide' }) }),
+    done: (_c, v) => (v.scope === 'wide' ? 'Re-checking all jobs, 100 at a time. Scores update as each batch finishes.' : 'Re-check started. Scores update when it finishes.'),
 };
 
 // A search that follows what the owner typed (the Directed page). The page's own box starts it with the default models.
