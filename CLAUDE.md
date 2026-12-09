@@ -223,8 +223,8 @@ sudo ~/actions-runner/svc.sh status|start|stop   # each runner folder has its ow
 - **Browser caching:** `web/public/_headers` sets `no-cache` on HTML, long cache only on hashed assets.
 - **The top bar is `white-space: nowrap`** (`.bar-in`), and `StatusBar` cards render inside it: anything there that should wrap sets `white-space: normal`.
 - **`style.css` reuses short class names** (`.running`, `.dot`, `.status`): give a new element a prefixed class (`bar-dot-running`), not a second generic one.
-- **Names differing by a suffix** (Acme / Acme PBC) don't match by script; use Merge companies. A possible-duplicate check (prefix match) was removed 2026-12-10 after 61 flags and no real duplicate.
-- **`SUFFIXES` in `lib/keys.js` builds company row keys,** and page actions look rows up by `companyKey(name)`. Changing the list re-keys existing companies (dropping 'health' would move 37 of the owner's): it needs a re-key of companies and their postings in the same change.
+- **Names differing by a suffix** (Acme / Acme PBC) don't match by script; use Merge companies. A possible-duplicate check (prefix match) was removed 2026-12-10: it flagged only different companies.
+- **`SUFFIXES` in `lib/keys.js` builds company row keys,** and page actions look rows up by `companyKey(name)`. Changing the list re-keys existing companies: it needs a re-key of companies and their postings in the same change.
 - **Test files define helpers between tests.** Deleting a test block can take a helper with it. Grep for the helper after removing tests.
 - **Prompt injection:** model CLIs read untrusted pages on the owner's machine and logins.
 
