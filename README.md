@@ -74,7 +74,7 @@ Out of the box, three things run on their own:
 
 - **Daily search** (Mon, Wed, Fri): looks for new jobs
 - **Tracked search** (every day): re-checks companies you're following and their job boards
-- **Board sweep** (twice a day): grabs new roles straight from companies' job boards. No AI, just a script.
+- **Board sweep** (twice a day): grabs new roles straight from companies' job boards and from remote-job boards (Remote OK, Himalayas, We Work Remotely, Remotive, Jobicy, Working Nomads, HN Who is hiring). No AI, just a script.
 
 Add more to `data/schedule.json`, or start any of these from the page's Searches menu:
 
