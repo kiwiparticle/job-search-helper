@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { CompanyLink } from './CompanyLink';
+import { GENERAL } from '../../../lib/ask.js';
 import { describeRun, useActivity, useCompanies, usePostings, useRuns, type ActivityRun } from '../data';
 import type { RunSummary } from '../model';
 import { runModelsText, useModels } from '../models';
@@ -26,7 +27,7 @@ export function RunLabel({ title, fallback }: { title?: string; fallback?: strin
     const posting = company && d.role ? postings.find((p) => p.companyKey === company.key && p.role.toLowerCase() === d.role!.toLowerCase()) : undefined;
     return (
         <>
-            {d.what}: {company ? <CompanyLink company={company}><strong>{d.company}</strong></CompanyLink> : <strong>{d.company}</strong>}
+            {d.what}: {company ? <CompanyLink company={company}><strong>{d.company}</strong></CompanyLink> : d.company === GENERAL ? <Link to="/ask"><strong>general</strong></Link> : <strong>{d.company}</strong>}
             {d.role && <> | {posting ? <Link to={`/jobs/${posting.id}`}>{d.role}</Link> : d.role}</>}
         </>
     );

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { formatDuration } from '../format';
 import { ExtLink, Pay, RichText } from '../text';
 import { ToastProvider } from '../toast';
-import { AskPanel } from './AskPanel';
+import { AskPage, AskPanel } from './AskPanel';
 import { company, posting } from '../test-fixtures';
 import { CompanyTags, JobTags, PostedNote } from './Tags';
 import { Notes } from './Notes';
@@ -83,6 +83,14 @@ describe('AskPanel', () => {
         await screen.findByText(/No questions about Ostrander yet/);
         expect(screen.queryByRole('button', { name: /Conversation/ })).toBeNull();
         expect(screen.getByRole('button', { name: 'Ask a question' })).toBeInTheDocument();
+    });
+
+    test('the Ask page asks on the general thread', async () => {
+        wrap(<AskPage />);
+        await screen.findByText(/No questions about the search yet/);
+        await typeQuestion(await openAsk(), 'Where should I focus?');
+        expect(await screen.findByText(/Asked both models/)).toBeInTheDocument();
+        expect(posts).toEqual([{ type: 'ask', company: '*', model: 'both', question: 'Where should I focus?' }]);
     });
 
     test('has no inline textarea; the dialog asks with Both by default', async () => {

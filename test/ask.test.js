@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { threadPath, appendAskMany, contextMessages } from '../lib/ask.js';
+import { threadPath, appendAskMany, contextMessages, GENERAL } from '../lib/ask.js';
 import { prepareAsk, finishAskMany, findLead } from '../lib/askRun.js';
 import { blankCompany } from '../lib/companies.js';
 import { writeRows, loadAll } from '../lib/store.js';
@@ -74,6 +74,21 @@ test('prepare gives the record without events, slim postings and the newest writ
     assert.equal(ctx.row.events, undefined);
     assert.deepEqual(ctx.postings.map((p) => p.role), ['Newest posting']);
     assert.equal(ctx.lead.role, 'Staff Product Engineer');
+});
+
+test('a general ask: own thread file, the pipeline as context, and a patch proposes nothing', async () => {
+    assert.equal(threadPath(GENERAL), 'asks/_general.json');
+    const { db, r } = await setup({ jobs: { b: { state: 'saved', role: 'Newest posting', leadKey: 'k', at: '' } } });
+    const dir = join(r, '.ask');
+    await prepareAsk(db, r, dir, { company: GENERAL, question: 'Where should I focus?' });
+    const ctx = JSON.parse(readFileSync(join(dir, 'context.json'), 'utf8'));
+    assert.deepEqual(ctx.pipeline, [{ company: NAME, stance: 'Watching', fingerprint: '', jobs: [{ role: 'Newest posting', state: 'saved' }], applications: [] }]);
+    assert.equal(ctx.row, undefined);
+    answer(dir, 'Focus here.', { company: NAME, stance: 'Dormant' });
+    const t = await finishAskMany(db, r, [{ askDir: dir, model: 'claude' }], { at: 'T1' });
+    assert.equal(t.messages.length, 2);
+    assert.equal((await record(db)).proposals?.length ?? 0, 0);
+    assert.ok(readFileSync(join(r, 'asks', '_general.json'), 'utf8').includes('Focus here.'));
 });
 
 test('a reply with a proposal lands on the company with base; the thread has no status', async () => {

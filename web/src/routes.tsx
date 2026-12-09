@@ -4,6 +4,7 @@ import { AppShell } from './components/AppBar';
 import { StatusPage } from './components/StatusPage';
 import { SettingsPage } from './components/SettingsPage';
 import { MasterPage } from './components/MasterPage';
+import { AskPage } from './components/AskPanel';
 import { DocPreview, KitPage, KitsPage } from './components/Kits';
 import { ApplicationsPage, CompaniesPage, CompanyPage, JobPage, JobsPage, NewPage, PassedPage, RunPage, RunsPage, DirectedPage } from './components/Pages';
 
@@ -38,6 +39,7 @@ export const routes = [{
         { path: '/runs/:run', element: <RunPage /> },
         { path: '/status', element: <StatusPage /> },
         { path: '/master', element: <MasterPage /> },
+        { path: '/ask', element: <AskPage /> },
         { path: '/settings', element: <SettingsPage /> },
         { path: '/kits', element: <KitsPage /> },
         { path: '/kits/:name', element: <KitPage /> },

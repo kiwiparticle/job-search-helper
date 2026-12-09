@@ -81,12 +81,15 @@ jobs:
       - name: Answer
         env:
           MODELS: ${{ needs.prepare.outputs.models }}
+          COMPANY: ${{ inputs.company }}
         # One step: what the model writes to GITHUB_ENV or GITHUB_PATH only takes effect after it ends.
         run: |
           # Wrapped so bash has parsed the whole step before the model starts; the step script sits in a folder the model can write.
           answer_main() {
           cp bin/collect-output.sh "$RUNNER_TEMP/collect-output.sh"; chmod 555 "$RUNNER_TEMP/collect-output.sh"
-          for m in $MODELS; do bin/run-model.sh "$m" prompts/ask.md "$RUNNER_TEMP/ctx/$m" & done
+          # * is the general thread (lib/ask.js GENERAL): questions about the whole search, not one company.
+          prompt=prompts/ask.md; [ "$COMPANY" = '*' ] && prompt=prompts/ask-general.md
+          for m in $MODELS; do bin/run-model.sh "$m" "$prompt" "$RUNNER_TEMP/ctx/$m" & done
           wait
           for m in $MODELS; do
             /usr/bin/env -i /bin/bash "$RUNNER_TEMP/collect-output.sh" "$RUNNER_TEMP/ctx/$m" "$RUNNER_TEMP/out/$m" answer.md ledger-patch.json status.txt || true
