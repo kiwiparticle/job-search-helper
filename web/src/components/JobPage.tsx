@@ -210,8 +210,8 @@ function JobTab({ posting, lead, pending }: { posting?: Posting; lead?: RunLead;
 
 // The company under the job title, in the order that helps the decision. A row with no value is left out.
 function CompanyFacts({ company }: { company: Company }) {
-    // Size, age and funding keep their "unverified" marking (FactText), joined by dots.
-    const size = [company.size, companyAge(company.founded), company.funding].filter(Boolean);
+    // Age, size and funding keep their "unverified" marking (FactText), joined by dots.
+    const size = [companyAge(company.founded), company.size, company.funding].filter(Boolean);
     const rows: [string, ReactNode][] = [
         ['Fingerprint', company.fingerprint && <RichText text={company.fingerprint} />],
         ['Culture', company.culture && <RichText text={company.culture} />],

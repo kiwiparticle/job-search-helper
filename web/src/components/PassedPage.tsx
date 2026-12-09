@@ -4,9 +4,9 @@ import { Link, useSearchParams } from 'react-router';
 import { getJson } from '../api';
 import { opinionsOf, useModels } from '../models';
 import { useAct, useFloor, usePassed } from '../data';
-import { belowFloor, dayText, shortPay } from '../format';
+import { belowFloor, dayText } from '../format';
 import type { Company, Posting, Report } from '../model';
-import { PostingLink, RichText } from '../text';
+import { PostingLink, RichText, Pay } from '../text';
 import { CompanyLink } from './CompanyLink';
 import { Decide } from './Decide';
 import { ReviewJobButton } from './ReviewJobButton';
@@ -98,7 +98,7 @@ export function PassedPage() {
                             {jobs.map(({ p, company }) => (
                                 <tr key={p.id}>
                                     <td className="job-cell"><Link to={`/jobs/${p.id}`}><strong>{p.role}</strong></Link> <PostingLink url={p.url} /><div className="co muted"><CompanyLink company={company} /><PostedNote posting={p} /></div><div className="meta">{says(p)}</div></td>
-                                    <td className={belowFloor(p, floor) ? 'small nowrap low' : 'small nowrap'}>{shortPay(p)}</td>
+                                    <td className={belowFloor(p, floor) ? 'small nowrap low' : 'small nowrap'}><Pay posting={p} /></td>
                                     <td className="small">{p.filteredBy != null ? <><span className="tag">Filtered</span> {p.filterReason}</> : p.triage?.keep === false ? <><span className="tag">Triaged out</span> {p.triage.reason}</> : <RichText text={reasonOf(p)} />}</td>
                                     <td>
                                         <div className="actions row-actions"><ActionButton title="Keep this job on your list despite the models." action={() => act({ type: 'saveJob', company: company.name, postingId: p.id, leadKey: p.leadKey, role: p.role, url: p.url }, `Saved ${p.role}.`)}>Save</ActionButton><ReviewJobButton company={company.name} role={p.role} url={p.url} />

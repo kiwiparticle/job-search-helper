@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { safeHref } from '../../lib/safe.js';
+import { shortPay } from './format';
 
 export function ExtLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
     return <a href={safeHref(href) ?? undefined} className={className ? `ext ${className}` : 'ext'} target="_blank" rel="noopener noreferrer">{children} ↗</a>;
@@ -29,4 +30,10 @@ export function RichText({ text }: { text?: string }) {
     }
     out.push(s.slice(last));
     return <>{out}</>;
+}
+
+// A list row's pay; an unverified estimate ("Est. ...") is set in italics so it doesn't pass for posted pay.
+export function Pay({ posting }: { posting: { pay: string; payEstimate?: unknown } }) {
+    const text = shortPay(posting);
+    return text.startsWith('Est.') ? <span className="pay-est">{text}</span> : <>{text}</>;
 }

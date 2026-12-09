@@ -14,7 +14,7 @@ export const OutstandingMark = () => <span className="co-star" role="img" aria-l
 export function CompanyLink({ company, className, children, plain }: { company: Company; className?: string; children?: ReactNode; plain?: boolean }) {
     const age = companyAge(company.founded);
     const score = fingerprintScore(company.fingerprint);
-    const facts = [company.size, age].filter(Boolean).join(' · ');
+    const facts = [age, company.size].filter(Boolean).join(' · ');
     return (
         <PreviewCard.Root>
             <PreviewCard.Trigger render={plain ? <span className={className} /> : <Link className={className} to={`/companies/${company.key}`} />}>{children ?? company.name}{isOutstanding(company) && <OutstandingMark />}</PreviewCard.Trigger>

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { formatDuration } from '../format';
-import { ExtLink, RichText } from '../text';
+import { ExtLink, Pay, RichText } from '../text';
 import { ToastProvider } from '../toast';
 import { AskPanel } from './AskPanel';
 import { company, posting } from '../test-fixtures';
@@ -406,4 +406,10 @@ describe('ApplyButton', () => {
         wrap(<ApplyButton company={company({ name: 'Acme' })} job={{ ...job, url: undefined }} />);
         expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
     });
+});
+
+test('an estimated pay is set apart (pay-est); posted pay is plain', () => {
+    const { container } = render(<><Pay posting={{ pay: '', payEstimate: { range: '$150k–$180k' } }} />|<Pay posting={{ pay: '$160k–$190k' }} /></>);
+    expect(container.querySelector('.pay-est')).toHaveTextContent('Est. $150k–$180k');
+    expect(container.querySelectorAll('.pay-est')).toHaveLength(1);
 });

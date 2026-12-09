@@ -1,8 +1,9 @@
+import { Pay } from '../text';
 import { CompanyLink, OutstandingMark } from './CompanyLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { notesOf } from '../../../lib/notes.js';
-import { belowFloor, dayText, FIT_LABEL, fitIndex, fingerprintScore, isOutstanding, rowStamp, shortPay, utcClock } from '../format';
+import { belowFloor, dayText, FIT_LABEL, fitIndex, fingerprintScore, isOutstanding, rowStamp, utcClock } from '../format';
 import { rescoreCount } from '../../../lib/newQueue.js';
 import { JUDGE_ROLES } from '../actions';
 import { OpenAction } from './OpenAction';
@@ -91,7 +92,7 @@ function SavedBlock({ group, company, byId, selId, select }: { group: SavedGroup
                                 <span className="q-line">
                                     <span className="q-role">{r.role}{r.flagged && ' ⚑'}</span>
                                     <span className={`small nowrap ${r.move === 'up' ? 'saved-up' : r.move === 'down' ? 'saved-down' : 'saved-fit'}`}>{r.fit == null ? 'fit —' : `fit ${r.fit}`}{r.move === 'up' ? ' ↑' : r.move === 'down' ? ' ↓' : ''}</span>
-                                    <span className={posting && belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}>{r.gone ? 'taken down' : posting ? shortPay(posting) : '—'}</span>
+                                    <span className={posting && belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}>{r.gone ? 'taken down' : posting ? <Pay posting={posting} /> : '—'}</span>
                                 </span>
                             </button>
                         </li>
@@ -234,7 +235,7 @@ export function NewPage() {
                     <span className="q-line"><CompanyLink plain className="q-co" company={company} /><span className="muted small nowrap">{rowStamp(posting?.firstRun)}</span></span>
                     <span className="q-line">
                         <span className="q-role">{posting ? posting.role : company.domain || company.facts.match(/^.*?[.!?](?=\s|$)/)?.[0] || company.facts || 'New company'}</span>
-                        {posting && <span className={belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}>{shortPay(posting)}</span>}
+                        {posting && <span className={belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}><Pay posting={posting} /></span>}
                     </span>
                     {found.item.watched && <span className="q-line"><span className="q-role muted small">New at a flagged company{posting?.modelSays === 'lead' ? ': lead' : posting?.modelSays === 'pass' ? ': passed' : ': not judged yet'}</span></span>}
                     {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-line"><span className="q-role muted small">Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span></span>}

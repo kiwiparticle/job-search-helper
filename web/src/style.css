@@ -274,6 +274,8 @@ main.shell { padding-block: var(--s4) 64px; padding-left: max(24px, env(safe-are
 .queue li.unread .q-co::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--action); margin-right: var(--s2); vertical-align: middle; }
 .q-role { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .low { color: var(--amber); }
+/* Unverified pay estimate: italic and quieter than posted pay. */
+.pay-est { font-style: italic; color: var(--muted); }
 .why { font-size: 13px; font-weight: 700; width: fit-content; padding: 0 var(--s2); border-radius: 4px; background: var(--control); }
 .why.lead { background: color-mix(in srgb, var(--ok) 18%, var(--ground)); color: var(--ok); }
 .why.gone { background: color-mix(in srgb, var(--bad) 18%, var(--ground)); color: var(--bad); }

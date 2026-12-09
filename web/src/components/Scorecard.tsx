@@ -68,7 +68,7 @@ export function Scorecard({ posting, lead, pending }: { posting: Posting; lead?:
         <div className="scorecard">
             <div className="sc-cell">
                 <span className="sc-label">Pay{r?.estimate && <> <span>est.</span></>}</span>
-                <span className="sc-big">{r ? (r.min === r.max ? `$${k(r.min)}k` : `$${k(r.min)}–${k(r.max)}k`) : shortPay(posting)}</span>
+                <span className={(r ? r.estimate : shortPay(posting).startsWith('Est.')) ? 'sc-big pay-est' : 'sc-big'}>{r ? (r.min === r.max ? `$${k(r.min)}k` : `$${k(r.min)}–${k(r.max)}k`) : shortPay(posting)}</span>
                 {r && !r.estimate && <PayBar min={r.min} max={r.max} floor={floor} />}
             </div>
             <div className="sc-cell">

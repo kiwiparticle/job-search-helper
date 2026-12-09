@@ -6,10 +6,10 @@ import { useId, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { safeHref } from '../../../lib/safe.js';
 import { applicationFor, jobEntry } from '../../../lib/tags.js';
-import { belowFloor, companyAge, isOutstanding, hasRecentAwards, shortPay } from '../format';
+import { belowFloor, companyAge, isOutstanding, hasRecentAwards } from '../format';
 import { useAct, useChecking, useCompanies, useFloor, useHistory, useKits, usePostings, useWorking } from '../data';
 import type { Company, Posting, Stance } from '../model';
-import { ExtLink, PostingLink, RichText } from '../text';
+import { ExtLink, PostingLink, RichText, Pay } from '../text';
 import { ActionButton } from '../toast';
 import { AppCard } from './ApplicationsPage';
 import { AskPanel } from './AskPanel';
@@ -167,7 +167,7 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
         return p.posted === 'no' ? 'Gone' : e?.state === 'skipped' ? 'Skipped' : e?.state === 'saved' ? 'Saved' : e?.state === 'applying' ? 'Applying' : p.wasLead ? 'Lead' : 'Seen';
     };
     const fill = (label: string, className?: string) => <OpenAction def={FILL_FACTS} ctx={{ company: company.name }} className={className} busyText="Looking up…">{label}</OpenAction>;
-    const facts = [company.size, companyAge(company.founded), company.funding].filter((f): f is string => Boolean(f));
+    const facts = [companyAge(company.founded), company.size, company.funding].filter((f): f is string => Boolean(f));
 
     // Culture, stability and facts: in the left column on the page, after the pane's own size and links rows.
     const factRows = <>
@@ -202,7 +202,7 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
         const bareSkipped = bare.filter(([, j]) => j.state === 'skipped');
         const skippedCount = skippedPostings.length + bareSkipped.length;
         // A row like the Jobs table: the role opens the job page, which has Skip and Review. Pay is amber under the floor.
-        const meta = (p: Posting, text?: string) => <span className="muted small"><span className={belowFloor(p, floor) ? 'low' : undefined}>{shortPay(p)}</span>{text && <> · {text}</>}</span>;
+        const meta = (p: Posting, text?: string) => <span className="muted small"><span className={belowFloor(p, floor) ? 'low' : undefined}><Pay posting={p} /></span>{text && <> · {text}</>}</span>;
         return <>
             <div className="section">
                 <div className="group-head"><h3>Jobs<span className="count-chip">{current.length + bareCurrent.length}</span></h3>
@@ -264,8 +264,8 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
             <Notes company={company} />
             <dl className="overview">
                 {company.domain && <div className="wide"><dt>What they do</dt><dd><RichText text={company.domain} /></dd></div>}
-                <div><dt>Size</dt><dd>{company.size || <span className="muted">not recorded {fill('Fill in company facts')}</span>}</dd></div>
                 <div><dt>Age</dt><dd>{companyAge(company.founded) || <span className="muted">not recorded{company.size && <> {fill('Fill in')}</>}</span>}</dd></div>
+                <div><dt>Size</dt><dd>{company.size || <span className="muted">not recorded {fill('Fill in company facts')}</span>}</dd></div>
                 {company.funding && <div><dt>Funding</dt><dd>{company.funding}</dd></div>}
                 <div><dt>Last checked</dt><dd>{company.lastChecked || 'never'}</dd></div>
                 {(careers || jobsBoard) && <div><dt>Links</dt><dd>

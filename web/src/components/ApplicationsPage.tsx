@@ -2,10 +2,10 @@ import { Menu } from '@base-ui/react/menu';
 import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAct, useChecking, useCompanies, useFloor, usePostings } from '../data';
-import { belowFloor, dayText, shortPay } from '../format';
+import { belowFloor, dayText } from '../format';
 import type { Application, Company, Outcome, Posting } from '../model';
 import { daysBetween, localToday, needsFollowUp } from '../pipeline';
-import { PostingLink } from '../text';
+import { PostingLink, Pay } from '../text';
 import { ActionButton } from '../toast';
 import { FollowUpButton } from './FollowUp';
 import { CompanyLink } from './CompanyLink';
@@ -97,7 +97,7 @@ export function AppCard({ row, posting, today = localToday(), onCompany }: { row
             </div>
             {!onCompany && <div>{name} <PostingLink url={app.url} /></div>}
             <div className="small muted">applied {app.approx && 'about '}{dayText(app.appliedOn)}</div>
-            {posting && <div className={belowFloor(posting, floor) ? 'small low' : 'small'}>{shortPay(posting)}</div>}
+            {posting && <div className={belowFloor(posting, floor) ? 'small low' : 'small'}><Pay posting={posting} /></div>}
             {posting?.posted === 'no' && <div className="small muted">No longer posted</div>}
             {isOpen ? (
                 <div className="small"><NextStep app={app} today={today} /></div>
