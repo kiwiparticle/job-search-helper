@@ -22,7 +22,7 @@ const cartwheel = { company: 'Cartwheel Engine', role: 'Staff Software Engineer'
 
 test('Lanternby and Lanternby Software are one company', () => assert.ok(sameCompany('Lanternby', 'Lanternby Software')));
 test('alias form matches either side', () => assert.ok(sameCompany('Initech / Globex', 'Globex')));
-test('different companies do not match', () => assert.ok(!sameCompany('Relevant Healthcare', 'Lanternby Software')));
+test('different companies do not match', () => assert.ok(!sameCompany('Ferncrest Healthcare', 'Lanternby Software')));
 test('companyKey ignores case and punctuation', () => assert.equal(companyKey('Classgrove.world'), companyKey('CLASSGROVE WORLD')));
 test('leadKey ignores role punctuation', () => assert.equal(
     leadKey('Brindle Health', 'Senior Software Engineer, Full-Stack'),
