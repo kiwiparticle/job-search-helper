@@ -45,7 +45,13 @@ case $runner in
     # Runs from the repo so Claude picks up this repo's context, not the caller's. A registry `model` (sonnet, opus) picks the model.
     # NO_WEB=1 (re-check, follow-up): no web tools at all, so a run that should read only its files can't fetch a page.
     web="WebSearch,WebFetch,"; [ "${NO_WEB:-}" = 1 ] && web=""
-    printf '%s' "$prompt" | (cd "$repo" && timeout 50m claude -p ${mname:+--model "$mname"} \
+    # Lean run: the prompt and instructions file are the whole brief. --setting-sources project drops the owner's
+    # user hooks, plugins and output style; no MCP servers; no dev CLAUDE.md or auto-memory (DISABLE_* env).
+    # Auto-compact at CLAUDE_COMPACT_WINDOW tokens (140k) so a long search stops re-reading 250k+ on every call;
+    # candidates are saved one file each as they're screened (merged below), so a compaction loses none.
+    printf '%s' "$prompt" | (cd "$repo" && CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 \
+      CLAUDE_CODE_AUTO_COMPACT_WINDOW=${CLAUDE_COMPACT_WINDOW:-140000} \
+      timeout 50m claude -p ${mname:+--model "$mname"} --effort medium --setting-sources project --strict-mcp-config \
       --allowedTools "${web}Read,Write,Edit,Bash(grep:*),Bash(ls:*),Bash($repo/bin/page-count.sh:*)" \
       ${NO_WEB:+--disallowedTools "WebSearch,WebFetch"} \
       --add-dir "$out") >"$log" 2>&1
@@ -84,6 +90,9 @@ case $runner in
     rc=$? ;;
   *) echo "unsupported runner $runner for $model" >&2; echo failed >"$status"; echo "unsupported runner $runner" >"$reason"; exit 0 ;;
 esac
+
+# Candidates saved one per file (prompts/search.md) become candidates.json, strongest first.
+compgen -G "$out/candidates/*.json" >/dev/null && node "$repo/bin/merge-candidates.js" "$out"
 
 # agy's own unauthenticated error; added for agy only so the other runners' mapping is unchanged.
 auth_extra=; [ "$runner" = agy ] && auth_extra='|authentication required'

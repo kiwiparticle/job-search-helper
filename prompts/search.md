@@ -25,12 +25,19 @@ Another model may run the same search on its own. Search broadly and independent
 
 **Fresh angles.** `recentQueries` is what earlier runs already searched. Most of today's searches should be new: other role words, other stacks, other ATS domains, other niche boards, other verticals or sub-niches, other phrasings. Repeat an old query only when it is the obvious daily one (a core role search) and say so. Keep going until new searches stop turning up companies you haven't seen in `{{COMPANY_STATE}}`; a short run with few searches is not a finished run.
 
+**Work efficiently.** Every step you take re-reads everything before it, so a lean run finds more before it runs out.
+- Read `{{INSTRUCTIONS_FILE}}` and `{{CONTEXT_FILE}}` once. Don't reread them; grep them for a rule you need to recheck.
+- Decide from search results first. Open a page only when it can change a verdict: the posting itself, a careers page, one culture source.
+- Drop a company the moment it hits a Hard Skip. Don't keep researching it.
+- One search per idea. If a query turns up nothing new, change the angle, don't rephrase it.
+- Your context may be summarized mid-run. That's why each candidate goes to its own file as soon as it's done (see 2): after a summary, `ls {{OUT}}/candidates/` tells you what you've finished.
+
 **Writing style.** The owner skims what you write, so make it easy to read. Use plain, casual language, like telling a friend: short sentences, everyday words, the point first. Spell out acronyms and jargon (say "federal security compliance", not "FedRAMP"). Common abbreviations are fine. Don't write funding round names (Series C) or raise amounts. Say what they mean instead: who owns it, only when it matters (bootstrapped, employee-owned, private-equity-owned, owned by a parent), and its money health (profitable, losing money, layoffs, hiring freeze). Round headcounts ("about 270 people"). Give a date only when it matters. Drop the Independent / Company claim / Inference labels and quoted fragments; say it in the sentence ("reviews suggest", "the company says", "Glassdoor gives it 4.0 out of 5, 3.9 for work-life balance"). Keep every fact exact: ratings, pay, posting dates and "unverified" never get fuzzy. Cite a source as a short Markdown link, like `[Built In](https://builtin.com/company/acme)`, never a bare URL. This overrides any labeling or quoting rule in the instructions.
 
-Write exactly five files into `{{OUT}}/`. Don't create or change any other file. Never edit `data/`, `history.md` or `instructions.md`.
+Write these five outputs into `{{OUT}}/`: `report.md`, the `candidates/` folder, `ledger-patch.json`, `coverage.json` and `pending.json`. Don't create or change any other file. Never edit `data/`, `history.md` or `instructions.md`.
 
 1. `{{OUT}}/report.md`: your report in the instructions' "Output" and "Reporting filter" format. For `daily`, `vertical` and `culture`, end it with a `## Queries` section: one line per search you ran (the query text, or the board or list you opened), nothing else. The next run reads it to pick different angles.
-2. `{{OUT}}/candidates.json`: a JSON array. Add one object per company or role you meaningfully screened, near misses included. Leave out raw discoveries you never opened. **At most 40 candidates.** The script keeps the first 40 and lists the rest as dropped, so put the strongest first. Each object:
+2. `{{OUT}}/candidates/`: one file per company or role you meaningfully screened, near misses included, written **as soon as you finish screening it**, not at the end. Name it after the company, for example `{{OUT}}/candidates/cartwheel-engine.json`; add the role for a second role at one company. Each file holds one JSON object. Leave out raw discoveries you never opened. **At most 40 candidates.** The script builds `candidates.json` from these files, highest `fit` first, and drops any past 40. Each object:
    ```json
    {
      "kind": "role",
@@ -95,7 +102,7 @@ Write exactly five files into `{{OUT}}/`. Don't create or change any other file.
    ]
    ```
 
-"Nothing new" is a valid result. Then write `[]`.
+"Nothing new" is a valid result. Then write no candidate files and write `[]` to `{{OUT}}/candidates.json`.
 
 Clarifications confirmed by the owner:
 - A posted range whose top reaches {{PROFILE_PAY_FLOOR}} passes pay screening. Do not estimate the owner's negotiating leverage. Missing pay stays unknown.

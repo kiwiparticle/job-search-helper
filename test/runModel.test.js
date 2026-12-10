@@ -29,7 +29,7 @@ function setup(t, { opencode = 'echo ok', swap = 'exit 0', agy = 'echo ok' } = {
     mkdirSync(join(root, 'data'));
     mkdirSync(join(root, 'stubs'));
     cpSync(join(src, 'lib'), join(root, 'lib'), { recursive: true });
-    for (const f of ['run-model.sh', 'model-info.js', 'opencode-config.js', 'agy-policy.js', 'agy-run.sh', 'fill-prompt.js']) cpSync(join(src, 'bin', f), join(root, 'bin', f));
+    for (const f of ['run-model.sh', 'merge-candidates.js', 'model-info.js', 'opencode-config.js', 'agy-policy.js', 'agy-run.sh', 'fill-prompt.js']) cpSync(join(src, 'bin', f), join(root, 'bin', f));
     writeFileSync(join(root, 'data/models.json'), JSON.stringify(models));
     writeFileSync(join(root, 'data/profile.json'), JSON.stringify({ who: 'a tester' }));
     writeFileSync(join(root, 'prompt.md'), 'hello {{OUT}}');
