@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 
 import { getJson } from '../api';
 import { opinionsOf, useModels } from '../models';
-import { useAct, useFloor, usePassed } from '../data';
+import { isSweepRun, useAct, useFloor, usePassed } from '../data';
 import { belowFloor, dayText } from '../format';
 import type { Company, Posting, Report } from '../model';
 import { PostingLink, RichText, Pay } from '../text';
@@ -26,7 +26,7 @@ export function PassedPage() {
 
     // The reason lives only in the run reports (postings are slim), so read the runs that judged the shown jobs.
     // `runs` lists the search runs that judged it; a sweep rewrites lastRun daily and has no report, so sweep names are left out.
-    const judgedIn = (p: Posting) => [...new Set([...(p.runs ?? []).slice(-2).reverse(), p.lastRun, p.firstRun])].filter((r) => r && !r.includes('-sweep-'));
+    const judgedIn = (p: Posting) => [...new Set([...(p.runs ?? []).slice(-2).reverse(), p.lastRun, p.firstRun])].filter((r) => r && !isSweepRun(r));
     const runs = [...new Set(postings.filter((p) => p.modelSays === 'pass').flatMap(judgedIn))];
     const reports = useQueries({ queries: tab === 'jobs' ? runs.map((run) => ({ queryKey: ['report', run], queryFn: () => getJson<Report>(`runs/${run}/report.json`), staleTime: Infinity, retry: false })) : [] });
     const byRun = new Map(runs.map((run, i) => [run, reports[i]?.data]));

@@ -92,8 +92,11 @@ export const useRuns = () =>
         },
     });
 
+// Board sweeps stamp postings with a run id but write no report.
+export const isSweepRun = (run?: string) => Boolean(run?.includes('-sweep-'));
+
 export const useReport = (run: string | undefined) =>
-    useQuery({ queryKey: ['report', run], queryFn: () => getJson<Report>(`runs/${run}/report.json`), enabled: Boolean(run) });
+    useQuery({ queryKey: ['report', run], queryFn: () => (isSweepRun(run) ? null : getJson<Report>(`runs/${run}/report.json`)), enabled: Boolean(run) });
 
 // Lines the migration could not file under a company. The file doesn't exist before cutover: that is just "nothing".
 export const useUnfiled = () =>

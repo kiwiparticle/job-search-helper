@@ -6,7 +6,7 @@ import { applicationFor, appliedTo, companyOf, jobEntry } from '../../../lib/tag
 import { NextStep, StageControls } from './ApplicationsPage';
 import { companyAge } from '../format';
 import { mergedChecks, Scorecard } from './Scorecard';
-import { useAct, useActiveRuns, useCompanies, useKits, usePostings, useReport } from '../data';
+import { isSweepRun, useAct, useActiveRuns, useCompanies, useKits, usePostings, useReport } from '../data';
 import { FlagButton } from './FlagButton';
 import { Decide } from './Decide';
 import { ReviewJobButton } from './ReviewJobButton';
@@ -141,14 +141,18 @@ export function JobActions({ company, job, review, openLink }: { company: Compan
 }
 
 // A passed job's write-up sits under nearMisses, a lead's under leads.
-const findLead = (report: { leads?: RunLead[]; nearMisses?: RunLead[] } | undefined, key?: string) =>
+const findLead = (report: { leads?: RunLead[]; nearMisses?: RunLead[] } | null | undefined, key?: string) =>
     [...(report?.leads ?? []), ...(report?.nearMisses ?? [])].find((l) => l.key === key);
 
 // The write-up lives in the run's report, so it loads on its own and is found by lead key.
+// A sweep rewrites lastRun but writes no report, so read the newest search run.
+const writeUpRun = (posting?: Posting) => posting && [posting.lastRun, ...(posting.runs ?? []).toReversed(), posting.firstRun].find((r) => r && !isSweepRun(r));
+
 export function useWriteUp(posting?: Posting) {
-    const { data: report, isPending, isError } = useReport(posting?.lastRun);
+    const run = writeUpRun(posting);
+    const { data: report, isPending, isError } = useReport(run);
     // No run yet (a job the owner added): the query is disabled and would read as pending forever.
-    return { pending: Boolean(posting?.lastRun) && isPending, lead: isError ? undefined : findLead(report, posting?.leadKey) };
+    return { pending: Boolean(run) && isPending, lead: isError ? undefined : findLead(report, posting?.leadKey) };
 }
 
 function Verdicts({ lead }: { lead: RunLead }) {
@@ -179,12 +183,12 @@ function EarlierReview({ run, leadKey }: { run: string; leadKey: string }) {
 function useJobHistory(company: Company, posting?: Posting, entry?: JobEntry) {
     const postings = (usePostings().data ?? []).filter((p) => p.companyKey === company.key);
     const line = (text: ReactNode, date: string) => <><div className="timeline-text">{typeof text === 'string' ? <RichText text={text} /> : text}</div><span className="muted small">{date}</span></>;
-    const earlier = posting ? [...new Set([posting.firstRun, ...(posting.runs ?? [])])].filter((r) => r && r !== posting.lastRun) : [];
+    const earlier = posting ? [...new Set([posting.firstRun, ...(posting.runs ?? [])])].filter((r) => r && r !== writeUpRun(posting) && !isSweepRun(r)) : [];
     const rows: { date: string; node: ReactNode }[] = [
         ...(entry?.reasons ?? []).map((r) => ({ date: r.at, node: line(`${r.state === 'skipped' ? 'Skipped' : 'Saved'}: ${r.reason}`, r.at) })),
         ...useTimelineRows(company, postings).map((r) => ({ date: r.date, node: line(r.text, r.date) })),
         ...earlier.map((r) => ({ date: dateOf(r), node: line(<EarlierReview run={r} leadKey={posting!.leadKey} />, dateOf(r)) })),
-        ...(posting?.firstRun ? [{ date: dateOf(posting.firstRun), node: line(<>Found in run <Link to={`/runs/${posting.firstRun}`}>{posting.firstRun}</Link></>, dateOf(posting.firstRun)) }] : []),
+        ...(posting?.firstRun ? [{ date: dateOf(posting.firstRun), node: line(isSweepRun(posting.firstRun) ? `Found by board sweep ${posting.firstRun}` : <>Found in run <Link to={`/runs/${posting.firstRun}`}>{posting.firstRun}</Link></>, dateOf(posting.firstRun)) }] : []),
     ];
     return rows.sort((a, b) => b.date.localeCompare(a.date));
 }
@@ -192,7 +196,7 @@ function useJobHistory(company: Company, posting?: Posting, entry?: JobEntry) {
 function JobTab({ posting, lead, pending }: { posting?: Posting; lead?: RunLead; pending: boolean }) {
     if (!posting) return <p className="muted">Waiting for the next posting check.</p>;
     if (pending) return <p className="muted small">Loading the write-up…</p>;
-    if (!lead) return <p className="muted small">{posting.lastRun ? 'No write-up saved for this job.' : 'The models haven\'t reviewed this job yet. No write-up exists.'}</p>;
+    if (!lead) return <p className="muted small">{writeUpRun(posting) ? 'No write-up saved for this job.' : 'The models haven\'t reviewed this job yet. No write-up exists.'}</p>;
     return (
         <div className="job-cols">
             <div>
