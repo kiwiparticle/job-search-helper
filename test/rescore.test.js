@@ -62,6 +62,16 @@ test('cleanRescore keeps known ids and valid scores', () => {
     assert.deepEqual([...mismatch.companies], [['a', { fingerprint: 4, text: null }], ['b', { fingerprint: null, text: 'Unscored — thin evidence' }]]);
 });
 
+test('a pace failure survives re-scoring without becoming thin evidence', () => {
+    const company = co('a', { fingerprint: '4/5; friendly team' });
+    const ctx = { jobs: [], companies: [{ key: 'a' }] };
+    const result = cleanRescore({ companies: [{ key: 'a', fingerprint: null, fingerprintText: 'Pace fail; repeated engineer accounts of weekend work' }] }, ctx);
+    const updated = applyFingerprint(company, result.companies.get('a'), company.fingerprint, { at: '2026-12-10' });
+    assert.equal(updated.company.fingerprint, 'Pace fail; repeated engineer accounts of weekend work');
+    const contradictory = cleanRescore({ companies: [{ key: 'a', fingerprint: 4, fingerprintText: 'Pace fail; weekend work' }] }, ctx);
+    assert.equal(contradictory.companies.get('a').text, null);
+});
+
 test('applyRescore writes fit, rescore and an event naming what moved', () => {
     const p = post('p1', { fit: 3 });
     const c = co('a', { fingerprint: '2/5; thin' });
