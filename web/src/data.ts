@@ -268,14 +268,14 @@ export function usePassed() {
 
 export type ActiveRun = { workflow: string; title?: string; status: string; step?: string | null; startedAt?: string; url?: string };
 
-// What is running on GitHub right now. Polls every 20s while anything is; an action refreshes it
+// What is running on GitHub right now. Polls every minute while anything is; an action refreshes it
 // (four times, because GitHub takes a moment to list a new run), and finished work reloads the data.
 export function useActiveRuns(): ActiveRun[] {
     const client = useQueryClient();
     const { data = [] } = useQuery({
         queryKey: ['status'],
         queryFn: async () => (await getApi<{ runs: ActiveRun[] }>('/api/status')).runs ?? [],
-        refetchInterval: (q) => (q.state.data?.length ? 20000 : false),
+        refetchInterval: (q) => (q.state.data?.length ? 60000 : false),
     });
     // Any run that left the list finished: reload what it may have written, kits included.
     const ids = data.map((r) => r.url ?? `${r.workflow} ${r.title ?? ''}`).join('\n');
@@ -312,9 +312,9 @@ export function useWorking(company: string, role?: string, strict?: boolean): st
 
 export type ActivityRun = { id: number; workflow: string; title?: string; status: string; conclusion: string | null; createdAt: string; startedAt?: string; updatedAt: string; url: string; summary?: string };
 
-// Recent runs, every state. Polls every 20s by default; the bar's Status link asks every 5 minutes.
+// Recent runs, every state. Polls every minute by default; the bar's Status link asks every 5 minutes.
 // Observers share the query, so the shortest interval mounted wins.
-export const useActivity = (interval = 20000) =>
+export const useActivity = (interval = 60000) =>
     useQuery({
         queryKey: ['activity'],
         queryFn: async () => (await getApi<{ runs: ActivityRun[] }>('/api/activity')).runs,

@@ -30,7 +30,7 @@ type Row = (typeof WORKFLOWS)[number];
 // The workflow name /api/activity reports for the script rows (the workflow file's `name:`).
 const ACTIVITY_NAME: Record<string, string> = { sweep: 'sweep', resolve: 'resolve-links', tune: 'tune', triage: 'triage', rescore: 'rescore', 'find-boards': 'find-boards' };
 
-// The rows live inside the popup so the 20s activity poll only runs while the panel is open.
+// The rows live inside the popup so the activity poll only runs while the panel is open.
 function Rows({ onRun, onOther, onNav }: { onRun: (row: Row) => void; onOther: (row: Row) => void; onNav: () => void }) {
     const { data: runs = [] } = useRuns();
     const { data: activity = [] } = useActivity();
