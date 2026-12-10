@@ -27,7 +27,7 @@ print(jobs.workday_spec('acme.wd5.myworkdayjobs.com/acme/External'))
 `;
 
 test('jobs.py parses boards and Workday specs', () => {
-    const out = execFileSync('python3', ['-I', '-c', py], { encoding: 'utf8' }).split('\n');
+    const out = execFileSync('python3', ['-I', '-B', '-c', py], { encoding: 'utf8' }).split('\n');
     assert.equal(out[0], 'gh:acme total=2 eng=1');
     assert.equal(out[1], '   Senior Frontend Engineer | Remote US | no pay listed | 2026-12-01 | https://gh/1');
     assert.equal(out[2], 'ashby:acme total=1 eng=1');
