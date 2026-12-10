@@ -252,7 +252,7 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
             {gone && (
                 <div className="gone-box" role="status">
                     <span><strong>This posting was taken down.</strong> {posting.postedCheckedAt && <span className="muted small">Found missing on the {posting.postedCheckedAt.slice(0, 10)} check.</span>}</span>
-                    <ActionButton title="Acknowledge that this posting was taken down and clear it from New." className="primary" action={() => act({ type: 'markSeen', seen: [{ company: company.name, postingId: job.id, goneAt: posting.goneAt }] }, 'Marked seen.')}>Mark seen</ActionButton>
+                    <ActionButton title="Acknowledge that this posting was taken down and clear it from New." className="primary" action={() => act({ type: 'markSeen', seen: [{ company: company.name, postingId: job.id, leadKey: posting.leadKey, goneAt: posting.goneAt }] }, 'Marked seen.')}>Mark seen</ActionButton>
                 </div>
             )}
             {posting && <Scorecard posting={posting} lead={lead} pending={pending} />}

@@ -218,7 +218,7 @@ test('Mark all seen sends one markSeen with every posting', async () => {
     fixture();
     wrap(<NewPage />);
     await userEvent.click(await screen.findByRole('button', { name: 'Mark all seen' }));
-    expect(posts).toEqual([{ type: 'markSeen', seen: [{ company: 'Gone Co', postingId: 'g1', goneAt: '2026-11-15' }, { company: 'Gone Co', postingId: 'g2', goneAt: '2026-11-14' }] }]);
+    expect(posts).toEqual([{ type: 'markSeen', seen: [{ company: 'Gone Co', postingId: 'g1', leadKey: 'g', goneAt: '2026-11-15' }, { company: 'Gone Co', postingId: 'g2', leadKey: 'g2', goneAt: '2026-11-14' }] }]);
 });
 
 test('Mark seen in a gone posting\'s pane sends just that posting', async () => {
@@ -229,7 +229,7 @@ test('Mark seen in a gone posting\'s pane sends just that posting', async () => 
     await userEvent.click(within(li).getByRole('button'));
     const detail = document.querySelector('.split-detail') as HTMLElement;
     await userEvent.click(await within(detail).findByRole('button', { name: 'Mark seen' }));
-    expect(posts).toEqual([{ type: 'markSeen', seen: [{ company: 'Gone Co', postingId: 'g2', goneAt: '2026-11-14' }] }]);
+    expect(posts).toEqual([{ type: 'markSeen', seen: [{ company: 'Gone Co', postingId: 'g2', leadKey: 'g2', goneAt: '2026-11-14' }] }]);
 });
 
 test('New: empty, loading and error states differ', async () => {

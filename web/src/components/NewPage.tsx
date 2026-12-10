@@ -46,7 +46,7 @@ type Found ={ item: NewItem; id: string; company: Company; posting?: Posting };
 // New leads by the model's fit score, best first, every bucket open. Leads from before the score come last.
 const fitRank = (found: Found) => fitIndex(found.posting?.fit);
 
-const goneEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, goneAt: posting!.goneAt });
+const goneEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, goneAt: posting!.goneAt });
 
 function LeadBuckets({ group, row }: { group: Found[]; row: (found: Found) => React.ReactNode }) {
     if (group.every((f) => f.posting?.fit == null)) return <ul className="queue">{group.map(row)}</ul>;

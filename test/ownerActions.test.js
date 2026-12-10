@@ -120,6 +120,12 @@ test('markSeen sets seenGone on matching jobs and applications', () => {
     assert.equal(c.events.length, 1);
 });
 
+test('markSeen finds a saved job filed under another posting id by its leadKey', () => {
+    const c = co({ jobs: { 'ashby:old': { state: 'saved', role: 'R', leadKey: 'x::r' } } });
+    A.markSeen(c, { postingIds: ['ashby:new'], goneAtById: { 'ashby:new': '2026-12-10' }, leadKeyById: { 'ashby:new': 'x::r' }, today });
+    assert.equal(c.jobs['ashby:old'].seenGone, '2026-12-10');
+});
+
 const proposal = () => ({ id: 'p1', by: 'claude', at: today, text: 't', base: { reason: 'old' }, changes: { reason: 'new' } });
 
 test('applyProposal applies with the base check; dismissProposal just removes', () => {

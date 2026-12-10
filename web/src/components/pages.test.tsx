@@ -274,7 +274,7 @@ test('a gone posting shows the banner and Mark seen sends the new markSeen shape
     wrap(<JobPanel company={company()} posting={posting({ posted: 'no', goneAt: '2026-11-15' })} />);
     expect(screen.getByText('This posting was taken down.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Mark seen' }));
-    expect(posts).toEqual([{ type: 'markSeen', seen: [{ company: 'X Corp', postingId: 'p1', goneAt: '2026-11-15' }] }]);
+    expect(posts).toEqual([{ type: 'markSeen', seen: [{ company: 'X Corp', postingId: 'p1', leadKey: 'k', goneAt: '2026-11-15' }] }]);
 });
 
 test('Mark applied sends an applicationId and the job postingId, leadKey, role and url', async () => {
