@@ -306,7 +306,7 @@ test('Jobs lists rows with the company under the role, and the Saved chips filte
     expect(within(jobCell).getByText('Open Co')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Co' })).toHaveAttribute('href', '/companies/open'); // company page with the hover card, not the website
     expect(screen.queryByText('Job', { selector: '.kind' })).toBeNull();
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Job', 'Pay ↓', 'Fit', 'Fingerprint', 'Status', 'Added']);
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Job', 'Pay ↓', 'Fit', 'Fingerprint', 'Status', 'Added', 'Actions']);
     expect(screen.getByRole('button', { name: /^All\s*2$/ })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Jobs' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Both models liked' })).toBeNull();

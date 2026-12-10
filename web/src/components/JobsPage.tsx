@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useFloor, useJobs, useKits } from '../data';
 import { belowFloor, fingerprintScore, payRange, rowStamp, scoreColor, weakEvidence } from '../format';
 import { Tip } from './ui';
+import { Decide } from './Decide';
 import { PostingLink, Pay } from '../text';
 import { Chip, JobTags, LinkRow, PostedNote } from './Tags';
 import { applicationFor } from '../../../lib/tags.js';
@@ -62,7 +63,7 @@ export function JobsPage() {
                 : shown.length === 0 ? <p className="empty">No jobs match this filter.</p> : (
                     <div className="table-box">
                         <table className="list">
-                            <thead><tr><th scope="col">Job</th>{SORTS.map(([id, label]) => head(id, label))}</tr></thead>
+                            <thead><tr><th scope="col">Job</th>{SORTS.map(([id, label]) => head(id, label))}<th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                             <tbody>
                                 {shown.map(({ company, posting: p }) => (
                                     <LinkRow key={p.id} to={`/jobs/${p.id}`}>
@@ -72,6 +73,10 @@ export function JobsPage() {
                                         <td className="small"><Fingerprint text={company.fingerprint} /></td>
                                         <td className="small"><JobTags company={company} posting={p} kits={kits} /></td>
                                         <td className="small nowrap muted">{rowStamp(p.firstRun)}</td>
+                                        {/* stopPropagation: popover clicks bubble through the portal to the row and would open the job. */}
+                                        <td className="nowrap" onClick={(e) => e.stopPropagation()}>
+                                            <Decide kind="skip" body={{ company: company.name, postingId: p.id, leadKey: p.leadKey, role: p.role, url: p.url }} done={`Skipped ${p.role} at ${company.name}.`} title="Hide this one role. The company stays tracked.">Skip</Decide>
+                                        </td>
                                     </LinkRow>
                                 ))}
                             </tbody>
