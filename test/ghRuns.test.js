@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHmac } from 'node:crypto';
 import { sqliteD1 } from './sqliteD1.js';
-import { handleHook, statusFromDb, activityFromDb } from '../functions/lib/ghRuns.js';
+import { handleHook, statusFromDb, activityFromDb, noteDispatch, dispatchTitle } from '../functions/lib/ghRuns.js';
 
 const SECRET = 's3cret';
 const db = async () => { const d = sqliteD1(); await d.exec(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8')); return d; };
@@ -50,4 +50,18 @@ test('hook: a successful schedule tick is dropped; an empty table seeds once fro
     assert.deepEqual((await (await activityFromDb({ db: d, gh })).json()).runs.map((r) => r.id), [7]);
     await activityFromDb({ db: d, gh });
     assert.equal(calls, 1);
+});
+
+test('dispatch: Status names the company while GitHub still titles the run "fill"', async () => {
+    const d = await db();
+    assert.equal(dispatchTitle('kit-add.yml', { company: 'Acme', role: 'Staff' }), 'piece Acme | Staff');
+    assert.equal(dispatchTitle('search.yml', { workflow: 'job', job_company: 'Acme', job_role: 'Staff' }), 'job Acme | Staff');
+    assert.equal(dispatchTitle('sweep.yml', {}), null);
+    await noteDispatch(d, 'fill.yml', { company: 'Acme', at: 'x' }, { workflow_run_id: 9, html_url: 'https://gh/9' });
+    const titles = async () => (await (await activityFromDb({ db: d })).json()).runs.map((r) => [r.title, r.status]);
+    assert.deepEqual(await titles(), [['fill Acme', 'queued']]);
+    await send(d, 'workflow_run', run(9, 'queued', { name: 'fill', display_title: 'fill' }));
+    assert.deepEqual(await titles(), [['fill Acme', 'queued']]);
+    await send(d, 'workflow_run', run(9, 'in_progress', { name: 'fill', display_title: 'fill Acme Corp', updated_at: new Date(Date.now() + 1000).toISOString() }));
+    assert.deepEqual(await titles(), [['fill Acme Corp', 'in_progress']]);
 });

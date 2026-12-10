@@ -6,7 +6,8 @@ const utf8ToB64 = (text) => {
 };
 const b64ToUtf8 = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\n/g, '')), (c) => c.charCodeAt(0)));
 
-export function makeGithub({ token, repo, fetchImpl = fetch }) {
+// onDispatch(workflow, inputs, run) hears each dispatch with GitHub's { workflow_run_id, html_url }.
+export function makeGithub({ token, repo, fetchImpl = fetch, onDispatch }) {
     const api = (path, init = {}) => fetchImpl(`https://api.github.com/repos/${repo}${path}`, {
         ...init,
         headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'job-search-board', 'x-github-api-version': '2022-11-28', ...(init.headers ?? {}) },
@@ -73,8 +74,10 @@ export function makeGithub({ token, repo, fetchImpl = fetch }) {
             return res.json();
         },
         async dispatch(workflow, inputs) {
-            const res = await api(`/actions/workflows/${workflow}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: 'main', inputs }) });
+            const res = await api(`/actions/workflows/${workflow}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: 'main', inputs, return_run_details: true }) });
             if (!res.ok) await fail(res);
+            // The run already started, so a failed note must not fail the action.
+            if (onDispatch && res.status === 200) await onDispatch(workflow, inputs, await res.json()).catch(() => {});
         },
     };
 }

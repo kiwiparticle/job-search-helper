@@ -28,10 +28,34 @@ const record = (r, workflow = r.name) => ({
 });
 
 // Upsert keeps `step`, and an older run event never overwrites a newer one (deliveries can arrive out of order).
+// Until GitHub works out a run's run-name it titles the run with the bare workflow name ("fill"); then the
+// title noted at dispatch ("fill Acme") stays.
 const putRun = (db, r, workflow) => db.prepare(`INSERT INTO gh_runs (id, updated, seen, active, data) VALUES (?1, ?2, ?2, ?3, ?4)
-    ON CONFLICT(id) DO UPDATE SET data = json_patch(gh_runs.data, excluded.data), updated = excluded.updated,
+    ON CONFLICT(id) DO UPDATE SET data = json_set(json_patch(gh_runs.data, excluded.data), '$.title',
+            CASE WHEN json_extract(excluded.data, '$.title') = json_extract(excluded.data, '$.workflow') THEN coalesce(json_extract(gh_runs.data, '$.title'), json_extract(excluded.data, '$.title'))
+            ELSE json_extract(excluded.data, '$.title') END),
+        updated = excluded.updated,
         seen = max(gh_runs.seen, excluded.seen), active = excluded.active
     WHERE excluded.updated >= gh_runs.updated`).bind(r.id, r.updated_at, r.status === 'completed' ? 0 : 1, JSON.stringify(record(r, workflow)));
+
+// The run-name a dispatch will get, for the workflows about one company (and role). Mirrors their `run-name:`.
+const PREFIX = { 'fill.yml': 'fill', 'ask.yml': 'ask', 'kit.yml': 'kit', 'kit-review.yml': 'review', 'kit-revise.yml': 'revise', 'kit-add.yml': 'piece', 'followup.yml': 'followup' };
+export function dispatchTitle(workflow, i) {
+    if (workflow === 'search.yml' && i.workflow === 'job') return `job ${i.job_company} | ${i.job_role}`;
+    const p = PREFIX[workflow];
+    return p && i.company ? `${p} ${i.company}${i.role ? ` | ${i.role}` : ''}` : null;
+}
+
+// A row for a run just dispatched, so Status names its company while GitHub still calls it "fill".
+// `updated` is empty, so every webhook event for the run replaces the rest.
+export async function noteDispatch(db, workflow, inputs, run) {
+    const title = dispatchTitle(workflow, inputs);
+    if (!title || !run?.workflow_run_id) return;
+    const at = new Date().toISOString();
+    const data = { id: run.workflow_run_id, workflow: workflow.replace(/\.yml$/, ''), title, status: 'queued', conclusion: null, createdAt: at, updatedAt: at, url: run.html_url };
+    await db.prepare(`INSERT INTO gh_runs (id, updated, seen, active, data) VALUES (?1, '', ?2, 1, ?3)
+        ON CONFLICT(id) DO UPDATE SET data = json_set(gh_runs.data, '$.title', ?4)`).bind(data.id, at, JSON.stringify(data), title).run();
+}
 
 export async function handleHook(request, { db, secret }) {
     if (!secret) return new Response('Not found', { status: 404 });
