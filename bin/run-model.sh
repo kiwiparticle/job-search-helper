@@ -49,7 +49,8 @@ case $runner in
     # user hooks, plugins and output style; no MCP servers; no dev CLAUDE.md or auto-memory (DISABLE_* env).
     # Auto-compact at CLAUDE_COMPACT_WINDOW tokens (140k) so a long search stops re-reading 250k+ on every call;
     # candidates are saved one file each as they're screened (merged below), so a compaction loses none.
-    printf '%s' "$prompt" | (cd "$repo" && CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 \
+    # Page fetches run in web-fetch subagents; on Haiku they cost a fraction (they were ~half a Sonnet search's usage).
+    printf '%s' "$prompt" | (cd "$repo" && CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CODE_SUBAGENT_MODEL=${CLAUDE_SUBAGENT_MODEL:-haiku} \
       CLAUDE_CODE_AUTO_COMPACT_WINDOW=${CLAUDE_COMPACT_WINDOW:-140000} \
       timeout 50m claude -p ${mname:+--model "$mname"} --effort medium --setting-sources project --strict-mcp-config \
       --allowedTools "${web}Read,Write,Edit,Bash(grep:*),Bash(ls:*),Bash($repo/bin/page-count.sh:*)" \

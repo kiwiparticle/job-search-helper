@@ -28,6 +28,7 @@ Another model may run the same search on its own. Search broadly and independent
 **Work efficiently.** Every step you take re-reads everything before it, so a lean run finds more before it runs out.
 - Read `{{INSTRUCTIONS_FILE}}` and `{{CONTEXT_FILE}}` once. Don't reread them; grep them for a rule you need to recheck.
 - Decide from search results first. Open a page only when it can change a verdict: the posting itself, a careers page, one culture source.
+- Page fetches run in a helper agent that starts fresh and re-reads every page it opened on each step, so a big batch gets expensive fast. Give each helper one or two companies and at most 4 pages, and ask for a short report.
 - Drop a company the moment it hits a Hard Skip. Don't keep researching it.
 - One search per idea. If a query turns up nothing new, change the angle, don't rephrase it.
 - Your context may be summarized mid-run. That's why each candidate goes to its own file as soon as it's done (see 2): after a summary, `ls {{OUT}}/candidates/` tells you what you've finished.
