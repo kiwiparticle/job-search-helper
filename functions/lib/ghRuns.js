@@ -20,17 +20,18 @@ export async function signatureOk(secret, body, header) {
     return diff === 0;
 }
 
-// The page's ActivityRun shape, from a GitHub run object (webhook or REST).
-const record = (r) => ({
-    id: r.id, workflow: r.name, title: r.display_title, status: r.status, conclusion: r.conclusion,
+// The page's ActivityRun shape, from a GitHub run object. REST's `name` is the workflow ("search"); a webhook's
+// is the run name, so the webhook passes its `workflow.name`.
+const record = (r, workflow = r.name) => ({
+    id: r.id, workflow, title: r.display_title, status: r.status, conclusion: r.conclusion,
     createdAt: r.created_at, startedAt: r.run_started_at, updatedAt: r.updated_at, url: r.html_url,
 });
 
 // Upsert keeps `step`, and an older run event never overwrites a newer one (deliveries can arrive out of order).
-const putRun = (db, r) => db.prepare(`INSERT INTO gh_runs (id, updated, seen, active, data) VALUES (?1, ?2, ?2, ?3, ?4)
+const putRun = (db, r, workflow) => db.prepare(`INSERT INTO gh_runs (id, updated, seen, active, data) VALUES (?1, ?2, ?2, ?3, ?4)
     ON CONFLICT(id) DO UPDATE SET data = json_patch(gh_runs.data, excluded.data), updated = excluded.updated,
         seen = max(gh_runs.seen, excluded.seen), active = excluded.active
-    WHERE excluded.updated >= gh_runs.updated`).bind(r.id, r.updated_at, r.status === 'completed' ? 0 : 1, JSON.stringify(record(r)));
+    WHERE excluded.updated >= gh_runs.updated`).bind(r.id, r.updated_at, r.status === 'completed' ? 0 : 1, JSON.stringify(record(r, workflow)));
 
 export async function handleHook(request, { db, secret }) {
     if (!secret) return new Response('Not found', { status: 404 });
@@ -42,8 +43,8 @@ export async function handleHook(request, { db, secret }) {
     if (event === 'workflow_run' && p.workflow_run) {
         const r = p.workflow_run;
         // The hourly schedule tick only matters when it fails.
-        if (r.name === 'schedule' && r.conclusion === 'success') await db.prepare('DELETE FROM gh_runs WHERE id = ?').bind(r.id).run();
-        else await putRun(db, r).run();
+        if ((p.workflow?.name ?? r.name) === 'schedule' && r.conclusion === 'success') await db.prepare('DELETE FROM gh_runs WHERE id = ?').bind(r.id).run();
+        else await putRun(db, r, p.workflow?.name).run();
         if (r.status === 'completed') await db.prepare('DELETE FROM gh_runs WHERE id < (SELECT id FROM gh_runs ORDER BY id DESC LIMIT 1 OFFSET ?)').bind(KEEP).run();
     } else if (event === 'workflow_job' && p.workflow_job) {
         const j = p.workflow_job;
