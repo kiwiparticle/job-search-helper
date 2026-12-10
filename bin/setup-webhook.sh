@@ -15,9 +15,10 @@ secret=$(openssl rand -hex 32)
 printf %s "$secret" | npx wrangler pages secret put GITHUB_WEBHOOK_SECRET
 
 echo "== Pointing $repo's webhook at $url"
-args=(-f name=web -F active=true -f 'events[]=workflow_run' -f 'events[]=workflow_job' -f "config[url]=$url" -f config[content_type]=json -f "config[secret]=$secret")
+# JSON body on stdin: older gh doesn't nest -f config[url]=... (GitHub then says "url cannot be blank").
+body=$(URL="$url" SECRET="$secret" node -e 'console.log(JSON.stringify({ name: "web", active: true, events: ["workflow_run", "workflow_job"], config: { url: process.env.URL, content_type: "json", secret: process.env.SECRET } }))')
 id=$(gh api "repos/$repo/hooks" --jq ".[] | select(.config.url == \"$url\") | .id")
-if [ -n "$id" ]; then gh api -X PATCH "repos/$repo/hooks/$id" "${args[@]}" >/dev/null; else gh api "repos/$repo/hooks" "${args[@]}" >/dev/null; fi
+if [ -n "$id" ]; then printf %s "$body" | gh api -X PATCH "repos/$repo/hooks/$id" --input - >/dev/null; else printf %s "$body" | gh api "repos/$repo/hooks" --input - >/dev/null; fi
 
 echo "== Deploying so the page uses it"
 pnpm run deploy
