@@ -178,3 +178,11 @@ test('a swept role is judged when any searcher kept its link, even if the first 
     assert.equal(r.postings.find((p) => p.id === 'page:abcdef12').modelSays, 'pass');
     assert.equal(r.postings.length, 1);
 });
+
+test('a feed role is judged when the model links the company posting instead of the feed', () => {
+    const swept = { ...go(empty, 'r0', [], [lead({ role: 'Old', url: gh(9) })]), postings: [] };
+    swept.postings.push({ id: 'wwr:e42d8a53', companyKey: swept.companies[0].key, leadKey: 'acme::frontendsoftwareengineer', role: 'Frontend Software Engineer', url: 'https://weworkremotely.com/remote-jobs/acme-frontend-software-engineer', source: 'sweep', feed: 'wwr', modelSays: '', verdicts: {}, lastRun: '2026-12-10-sweep-0600' });
+    const r = go(swept, '2026-12-10-tracked-120000', [], [lead({ key: 'acme::frontendsoftwareengineer', role: 'Frontend Software Engineer', url: 'https://careers.acme.com/jobs/123', kind: 'role', finalVerdict: 'Skip' })]);
+    assert.equal(r.postings.find((p) => p.id === 'wwr:e42d8a53').modelSays, 'pass');
+    assert.equal(r.postings.length, 1);
+});
