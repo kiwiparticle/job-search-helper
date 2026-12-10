@@ -7,6 +7,7 @@ import type { RunSummary } from '../model';
 import { runModelsText, useModels } from '../models';
 import { STATUS_SEEN_KEY, dismissRun, failedSearchers, readDismissed, runsWithFailedSearchers } from '../status';
 import { ExtLink } from '../text';
+import { RecoveryProgress } from './RecoveryProgress';
 
 const ago = (iso: string) => {
     const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -112,6 +113,7 @@ export function StatusPage() {
     return (
         <>
             <div className="head"><h1>Status</h1><p className="muted">Everything started lately, newest first. Updates by itself.</p></div>
+            <RecoveryProgress />
             <div className="status-cols">
                 <div>
                     <Section title="In progress" runs={by('in_progress')} state={() => 'Running'} />

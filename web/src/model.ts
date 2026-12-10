@@ -33,6 +33,7 @@ export type Application = {
 };
 
 // One row of data/postings.jsonl (lib/postingsFile.js blankPosting, plus what the posting check adds).
+export type RecoveryProgressState = { session: string; rules: string; phase: 'reviewing' | 'continuing' | 'complete' | 'paused' | 'failed'; total: number; checked: number; inProgress: number; left: number; recovered: number; sessionRecovered?: number; rejected: number; blocked: number; ready: number; batch: number; updatedAt: string; ghRun?: string | number; message?: string };
 export type Posting = {
     id: string;
     companyKey: string;
@@ -63,6 +64,7 @@ export type Posting = {
     assessment?: unknown;
     questions?: string[];
     update?: { run: string; what: string[] }; // what a search changed on a saved job (lib/postings.js jobChanges)
+    recovery?: { state: string; at: string; rules: string; reason: string; session: string; review?: { by: string; at: string; fit: number; verdict: string; note?: string; checks?: Check[]; assessment?: unknown; overview?: string; questions?: string[] } };
     rescore?: { at: string; by: string; fitFrom: number | null; fitTo: number | null; fingerprintFrom?: number | null; fingerprintTo?: number | null; why: string };
 };
 

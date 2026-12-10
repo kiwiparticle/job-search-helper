@@ -15,6 +15,7 @@ import { FlagButton } from './FlagButton';
 import { KitChip } from './ApplyButton';
 import { JobPanel } from './JobPage';
 import { TuneBox } from './TuneBox';
+import { RecoveryProgress } from './RecoveryProgress';
 import { Button, Fold } from './ui';
 import { Popover } from '@base-ui/react/popover';
 
@@ -249,6 +250,7 @@ export function NewPage() {
                         <span className="q-role">{posting ? posting.role : company.domain || company.facts.match(/^.*?[.!?](?=\s|$)/)?.[0] || company.facts || 'New company'}</span>
                         {posting && <span className={belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}><Pay posting={posting} suffix /></span>}
                     </span>
+                    {posting?.recovery?.state === 'recovered' && <span className="q-line"><span className="tag">Recovered</span><span className="muted small">{posting.recovery.reason}</span></span>}
                     {found.item.watched && <span className="q-line"><span className="q-role muted small">New at a flagged company{posting?.modelSays === 'lead' ? ': lead' : posting?.modelSays === 'pass' ? ': passed' : ': not judged yet'}</span></span>}
                     {found.item.kind === 'updated' && posting?.update && <span className="q-line"><span className="q-role muted small">Saved · {posting.update.what.join(', ')}</span></span>}
                     {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-line"><span className="q-role muted small">{posting.feed ? `via ${posting.feed} · ` : ''}Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span></span>}
@@ -288,10 +290,10 @@ export function NewPage() {
 
     return (
         <>
-            {ids.length === 0 ? <><TuneBox /><p className="empty">{`Nothing is waiting for you.${nextRun === undefined ? '' : ` The next run is at ${utcClock(nextRun)}.`}`}</p></> : (
+            {ids.length === 0 ? <><RecoveryProgress compact /><TuneBox /><p className="empty">{`Nothing is waiting for you.${nextRun === undefined ? '' : ` The next run is at ${utcClock(nextRun)}.`}`}</p></> : (
                 <div className={`split fill${open ? ' split-open' : ''}`}>
                     <div className="split-list" role="region" aria-label="Waiting for you">
-                        <TuneBox />
+                        <RecoveryProgress compact /><TuneBox />
                         {GROUPS.map(([kind, label, why]) => {
                             const group = rows.filter((r) => r.item.kind === kind);
                             if (!group.length) return null;

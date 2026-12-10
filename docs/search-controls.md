@@ -11,3 +11,11 @@ Passed → Worth another look highlights borderline passes without changing any 
 Companies → Needs board check shows missing board links and checks still due under the existing monitoring rules. Verified and model-reported evidence stay distinct; Dormant companies keep monthly sweeps.
 
 No new database table is required. Intake records live in `finished_runs.result.intake`; discovery assignments and coverage live in run context/report JSON. `/api/intake` is protected by the same middleware as the other APIs and reads a bounded single-table range.
+
+## Recover overlooked jobs
+
+Searches → Review and recover → Recover overlooked jobs revisits old model passes, filtered roles, triage drops and unscored passed roles. It does not discover new employers. Scripts check official postings and preserve unknown/blocked cases. A fresh agent assesses at most ten jobs per batch, with a serialized input context capped at 40,000 characters. Each trigger stops after ten recovered roles or thirty batches; another trigger resumes unchecked work under the current rules. Previously blocked checks get a retry after untouched jobs. Owner skips, saved/applying jobs, flags, applications, rule-outs and paused companies are protected.
+
+New and Status show checked/total, in progress, left, recovered this run, blocked and ready for later. Recovered roles are tagged in New and carry their current assessment instead of the old rejection. Extra candidates stay ready behind the ten-role shortlist. Deferred candidates are checked against fresh official evidence before publication. Rules and meaningful evidence changes invalidate cached decisions; routine board timestamps do not.
+
+Recovery runs only when started by the owner. Successful batches chain with a saved session, while a failed model, missing output, failed next-batch launch, exhausted budget or lack of progress leaves a resumable state. Progress polls one indexed finished-run record, with a webhook lookup or GitHub fallback for interrupted batches. There is no new database table. Current no-web model assessment supports Claude and Codex runners; unsupported configured runners fail before recording an active batch. Model contexts identify truncated evidence as incomplete.

@@ -685,3 +685,16 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 /* Back-to-top on narrow screens, bottom left (run cards sit bottom right). */
 .to-top { position: fixed; left: 16px; bottom: 16px; z-index: 20; box-shadow: 0 4px 16px rgb(0 0 0 / 0.4); }
 @media (min-width: 900px) { .to-top { display: none; } }
+
+/* Recovery is one task across many runs; keep its aggregate progress together. */
+.recovery-progress { padding: var(--s4); margin-bottom: var(--s4); border: 1px solid var(--rule-strong); border-radius: 10px; background: var(--surface); }
+.recovery-progress .head { display: grid; gap: var(--s1); margin-bottom: var(--s3); }
+.recovery-progress h2 { font-size: 1rem; margin: 0; }
+.recovery-progress p { margin: var(--s2) 0; }
+.recovery-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); }
+.recovery-count strong { font-size: 1.35rem; }
+.recovery-progress progress { display: block; width: 100%; height: 8px; margin: var(--s2) 0; accent-color: var(--action); }
+.recovery-progress .actions { margin-top: var(--s3); flex-wrap: wrap; }
+.searches-group { padding: var(--s2) var(--s1); margin-top: var(--s2); font-size: .8rem; color: var(--muted); font-weight: 700; }
+
+.searches-group h3 { margin: 0; font-size: inherit; font-weight: inherit; }

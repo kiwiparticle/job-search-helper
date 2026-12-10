@@ -1,6 +1,7 @@
 import { Menu } from '@base-ui/react/menu';
 import { CompanyLink } from './CompanyLink';
 import { Link, useParams } from 'react-router';
+import { recoveredWriteUp } from '../../../lib/recoveredWriteUp.js';
 import { ASSESSMENT_LISTS } from '../../../lib/assessment.js';
 import { applicationFor, appliedTo, companyOf, jobEntry } from '../../../lib/tags.js';
 import { NextStep, StageControls } from './ApplicationsPage';
@@ -152,7 +153,8 @@ export function useWriteUp(posting?: Posting) {
     const run = writeUpRun(posting);
     const { data: report, isPending, isError } = useReport(run);
     // No run yet (a job the owner added): the query is disabled and would read as pending forever.
-    return { pending: Boolean(run) && isPending, lead: isError ? undefined : findLead(report, posting?.leadKey) };
+    const recovery = recoveredWriteUp(posting, report) as RunLead | null;
+    return { pending: !recovery && Boolean(run) && isPending, lead: recovery ?? (isError ? undefined : findLead(report, posting?.leadKey)) };
 }
 
 function Verdicts({ lead }: { lead: RunLead }) {

@@ -181,6 +181,14 @@ export const RECHECK: ActionDef = {
     done: (_c, v) => (v.scope === 'wide' ? 'Re-checking all jobs, 100 at a time. Scores update as each batch finishes.' : 'Re-check started. Scores update when it finishes.'),
 };
 
+export const RECOVER: ActionDef = {
+    id: 'recover', label: 'Recover overlooked jobs', items: [], params: [], submit: 'Start recovery',
+    title: () => 'Recover overlooked jobs?',
+    tip: 'Revisit old model passes and filtered jobs, ten per batch. Stop after ten recoveries or thirty batches. Your own decisions stay protected, and progress is saved for continuation.',
+    body: () => ({ type: 'run', workflow: 'recovery' }),
+    done: () => 'Recovery queued. Follow its progress on New or Status.',
+};
+
 // A search that follows what the owner typed (the Directed page). The page's own box starts it with the default models.
 export const DIRECTED_SEARCH: ActionDef = {
     workflow: 'directed',

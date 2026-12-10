@@ -1,10 +1,10 @@
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
-import { useMemo, useRef, useState, type RefObject } from 'react';
+import { Fragment, useMemo, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { rescoreCount } from '../../../lib/newQueue.js';
-import { RECHECK, RUN_SEARCH } from '../actions';
-import { useAct, useActivity, useCompanies, usePostings, useRuns, useSchedule } from '../data';
+import { RECHECK, RECOVER, RUN_SEARCH } from '../actions';
+import { useAct, useActivity, useCompanies, usePostings, useRuns, useSchedule, useRecoveryStatus } from '../data';
 import { runWhen, scheduleText, whenText } from '../format';
 import { searchSummary, useModels } from '../models';
 import { ActionModal } from './ActionModal';
@@ -25,11 +25,18 @@ export const WORKFLOWS: { id: string; label: string; models: boolean }[] = [
     { id: 'tune', label: 'Tune the search from your reasons', models: false },
     { id: 'triage', label: 'Triage swept roles (after each sweep)', models: false },
     { id: 'rescore', label: 'Re-check jobs', models: false },
+    { id: 'recovery', label: 'Recover overlooked jobs', models: false },
 ];
 type Row = (typeof WORKFLOWS)[number];
 
 // The workflow name /api/activity reports for the script rows (the workflow file's `name:`).
-const ACTIVITY_NAME: Record<string, string> = { sweep: 'sweep', resolve: 'resolve-links', tune: 'tune', triage: 'triage', rescore: 'rescore', 'find-boards': 'find-boards' };
+const ACTIVITY_NAME: Record<string, string> = { sweep: 'sweep', resolve: 'resolve-links', tune: 'tune', triage: 'triage', rescore: 'rescore', 'find-boards': 'find-boards', recovery: 'recovery' };
+
+const SEARCH_GROUPS = [
+    { name: 'Find new opportunities', ids: ['daily', 'culture', 'vertical', 'vertical-preferred'] },
+    { name: 'Review and recover', ids: ['recovery', 'tracked', 'triage', 'rescore'] },
+    { name: 'Maintain sources', ids: ['sweep', 'links', 'resolve', 'find-boards', 'reconcile', 'tune'] },
+];
 
 // The rows live inside the popup so the activity poll only runs while the panel is open.
 function Rows({ onRun, onOther, onNav }: { onRun: (row: Row) => void; onOther: (row: Row) => void; onNav: () => void }) {
@@ -37,9 +44,14 @@ function Rows({ onRun, onOther, onNav }: { onRun: (row: Row) => void; onOther: (
     const { data: activity = [] } = useActivity();
     const { defaults, label } = useModels();
     const schedule = useSchedule();
+    const recovery = useRecoveryStatus();
+    const progress = recovery.data?.progress;
+    const recoveryBusy = recovery.active || ['reviewing', 'continuing'].includes(progress?.phase ?? '');
     return (
         <ul className="searches-list">
-            {WORKFLOWS.map((row) => {
+            {SEARCH_GROUPS.map(group => <Fragment key={group.name}>
+            <li className="searches-group"><h3>{group.name}</h3></li>
+            {group.ids.map(id => WORKFLOWS.find(row => row.id === id)!).map((row) => {
                 const summary = searchSummary(defaults, row.id === 'vertical-preferred' ? 'vertical' : row.id, label);
                 // Both vertical rows run workflow `vertical`; the Preferred one is told apart by its `group`.
                 const lastRun = row.models ? runs.find((r) => (row.id === 'vertical-preferred' ? r.workflow === 'vertical' && r.group === 'Preferred'
@@ -56,15 +68,17 @@ function Rows({ onRun, onOther, onNav }: { onRun: (row: Row) => void; onOther: (
                             <strong>{row.label}</strong>
                             <span className="muted small">{when ? `Runs ${scheduleText(when.days, when.hours)}` : 'Runs only when you start it'}</span>
                             <span className="muted small">Last run {last || '—'}</span>
+                            {row.id === 'recovery' && <span className="muted small">{progress ? `${progress.checked}/${progress.total} checked · ${progress.inProgress} in progress · ${progress.left} left` : 'Revisit old passes in batches of ten'}</span>}
                             {row.models && <Tip text={`Uses ${summary}.`}><span className="muted small">{summary}</span></Tip>}
                         </div>
                         <Menu.Root>
-                            <Menu.Trigger className="menu-trigger" aria-label={`Actions for ${row.label}`}>⋯</Menu.Trigger>
+                            <Menu.Trigger className="menu-trigger" aria-label={`Actions for ${row.label}`} disabled={row.id === 'recovery' && recoveryBusy}>⋯</Menu.Trigger>
                             <Menu.Portal>
                                 <Menu.Positioner className="pop-pos" sideOffset={6} align="end">
                                     <Menu.Popup className="menu">
                                         <Menu.Item className="menu-item" onClick={() => onRun(row)}>Run now</Menu.Item>
                                         {row.models && <Menu.Item className="menu-item" onClick={() => onOther(row)}>Run with other models…</Menu.Item>}
+                                        {row.id === 'recovery' && <Menu.Item className="menu-item" render={<Link to="/status#recovery" onClick={onNav} />}>View recovery progress</Menu.Item>}
                                         {lastRun && <Menu.Item className="menu-item" render={<Link to={`/runs/${lastRun}`} onClick={onNav} />}>View last report</Menu.Item>}
                                     </Menu.Popup>
                                 </Menu.Positioner>
@@ -73,6 +87,7 @@ function Rows({ onRun, onOther, onNav }: { onRun: (row: Row) => void; onOther: (
                     </li>
                 );
             })}
+            </Fragment>)}
         </ul>
     );
 }
@@ -92,7 +107,7 @@ export function SearchesPanel({ onStarted, open, setOpen, anchor }: {
     const runNow = async (row: Row) => {
         setOpen(false);
         // Re-check spends a Claude run: it confirms with the job count first.
-        if (row.id === 'rescore') { setChosen(row); return; }
+        if (row.id === 'rescore' || row.id === 'recovery') { setChosen(row); return; }
         const body = row.id === 'vertical-preferred' ? { type: 'run', workflow: 'vertical', topic: '@Preferred' } : { type: 'run', workflow: row.id };
         if (await act(body, 'Run started. Progress shows in the bar.')) onStarted();
     };
@@ -108,7 +123,7 @@ export function SearchesPanel({ onStarted, open, setOpen, anchor }: {
                     </Popover.Positioner>
                 </Popover.Portal>
             </Popover.Root>
-            {chosen && <ActionModal def={chosen.id === 'rescore' ? RECHECK : RUN_SEARCH} ctx={{ company: '', workflow: chosen.id, workflowLabel: chosen.id === 'rescore' ? recheckCounts : chosen.label }} finalFocus={anchor ?? trigger} onDone={onStarted} onClose={() => setChosen(null)} />}
+            {chosen && <ActionModal def={chosen.id === 'rescore' ? RECHECK : chosen.id === 'recovery' ? RECOVER : RUN_SEARCH} ctx={{ company: '', workflow: chosen.id, workflowLabel: chosen.id === 'rescore' ? recheckCounts : chosen.label }} finalFocus={anchor ?? trigger} onDone={onStarted} onClose={() => setChosen(null)} />}
         </>
     );
 }

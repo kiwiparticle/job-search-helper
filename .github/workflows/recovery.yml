@@ -1,0 +1,165 @@
+name: recovery
+
+run-name: recovery batch
+
+on:
+  workflow_dispatch:
+    inputs:
+      session: { type: string, default: '', description: 'Recovery session (set only by the batch chain)' }
+      batches: { type: string, default: '29', description: 'Remaining recovery batches, from 0 to 29' }
+
+concurrency: { group: recovery, cancel-in-progress: false }
+
+# Only trusted prepare/finish jobs receive D1 credentials. Each model batch has fresh bounded context.
+# The owner starts a session; its bounded continuation carries the prepared session.
+jobs:
+  prepare:
+    if: >-
+      vars.JOB_SEARCH_ENABLED == 'true'
+    runs-on: self-hosted
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }
+    outputs:
+      model: ${{ steps.p.outputs.model }}
+      count: ${{ steps.p.outputs.count }}
+      at: ${{ steps.p.outputs.at }}
+      session: ${{ steps.p.outputs.session }}
+      batches: ${{ steps.p.outputs.batches }}
+    env:
+      GIT_CONFIG_COUNT: '2'
+      GIT_CONFIG_KEY_0: core.hooksPath
+      GIT_CONFIG_VALUE_0: /dev/null
+      GIT_CONFIG_KEY_1: core.fsmonitor
+      GIT_CONFIG_VALUE_1: 'false'
+      GIT_CONFIG_GLOBAL: /dev/null
+      GIT_CONFIG_NOSYSTEM: '1'
+    steps:
+      - name: Clean workspace
+        run: |
+          [ -L "$GITHUB_WORKSPACE" ] && { echo "workspace is a symlink"; exit 1; }
+          chmod -R u+rwX "$GITHUB_WORKSPACE" 2>/dev/null || true
+          find "$GITHUB_WORKSPACE" -mindepth 1 -delete
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - id: p
+        name: Prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECOVERY_SESSION: ${{ inputs.session }}
+          RECOVERY_BATCHES: ${{ inputs.batches }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+        run: |
+          export RECOVERY_AT=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          [ -n "$RECOVERY_AT" ] || { echo "no run creation time"; exit 1; }
+          rm -rf "$RUNNER_TEMP/ctx"
+          node bin/recovery-prepare.js "$RUNNER_TEMP/ctx" >> "$GITHUB_OUTPUT"
+          echo "at=$RECOVERY_AT" >> "$GITHUB_OUTPUT"
+      - name: Validate model
+        if: steps.p.outputs.count != '0'
+        env:
+          MODEL: ${{ steps.p.outputs.model }}
+        run: |
+          node bin/model-info.js "$MODEL" > /dev/null || { echo "unknown or disabled model"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with: { name: recovery-ctx, path: '${{ runner.temp }}/ctx', include-hidden-files: true, if-no-files-found: error }
+
+  model:
+    # The page's Status bar reads `run (<ids>)` to say which model is working (StatusBar.tsx).
+    name: "run (${{ needs.prepare.outputs.model }})"
+    needs: prepare
+    if: >-
+      vars.JOB_SEARCH_ENABLED == 'true' && (needs.prepare.outputs.count != '0')
+    runs-on: self-hosted
+    timeout-minutes: 110
+    permissions: { contents: read }
+    steps:
+      - name: Clean workspace
+        run: |
+          [ -L "$GITHUB_WORKSPACE" ] && { echo "workspace is a symlink"; exit 1; }
+          chmod -R u+rwX "$GITHUB_WORKSPACE" 2>/dev/null || true
+          find "$GITHUB_WORKSPACE" -mindepth 1 -delete
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Clear batch artifacts
+        run: rm -rf "$RUNNER_TEMP/ctx" "$RUNNER_TEMP/raw" "$RUNNER_TEMP/out"
+      - uses: actions/download-artifact@v8
+        with: { name: recovery-ctx, path: '${{ runner.temp }}/ctx' }
+      - name: Review recovery batch
+        env:
+          MODEL: ${{ needs.prepare.outputs.model }}
+        run: |
+          # Wrapped so bash has parsed the whole step before the model starts; the step script sits in a folder the model can write.
+          recovery_main() {
+          cp bin/collect-output.sh "$RUNNER_TEMP/collect-output.sh"; chmod 555 "$RUNNER_TEMP/collect-output.sh"
+          CONTEXT_FILE="$RUNNER_TEMP/ctx/context.json" NO_WEB=1 bin/run-model.sh "$MODEL" prompts/recovery.md "$RUNNER_TEMP/ctx" || true
+          /usr/bin/env -i /bin/bash "$RUNNER_TEMP/collect-output.sh" "$RUNNER_TEMP/ctx" "$RUNNER_TEMP/out" recovery.json status.txt || true
+          }
+          recovery_main; exit
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: recovery-out, path: '${{ runner.temp }}/out', include-hidden-files: true, if-no-files-found: error }
+
+  finish:
+    needs: [prepare, model]
+    if: >-
+      always() && !cancelled() && vars.JOB_SEARCH_ENABLED == 'true' && needs.prepare.result == 'success'
+    runs-on: self-hosted
+    timeout-minutes: 15
+    permissions: { contents: read, actions: write }
+    env:
+      GIT_CONFIG_COUNT: '2'
+      GIT_CONFIG_KEY_0: core.hooksPath
+      GIT_CONFIG_VALUE_0: /dev/null
+      GIT_CONFIG_KEY_1: core.fsmonitor
+      GIT_CONFIG_VALUE_1: 'false'
+      GIT_CONFIG_GLOBAL: /dev/null
+      GIT_CONFIG_NOSYSTEM: '1'
+    steps:
+      - name: Clean workspace
+        run: |
+          [ -L "$GITHUB_WORKSPACE" ] && { echo "workspace is a symlink"; exit 1; }
+          chmod -R u+rwX "$GITHUB_WORKSPACE" 2>/dev/null || true
+          find "$GITHUB_WORKSPACE" -mindepth 1 -delete
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      # context.json comes only from prepare's artifact; the model's artifact goes to raw/ and is filtered below.
+      - name: Clear batch artifacts
+        run: rm -rf "$RUNNER_TEMP/ctx" "$RUNNER_TEMP/raw" "$RUNNER_TEMP/out"
+      - uses: actions/download-artifact@v8
+        with: { name: recovery-ctx, path: '${{ runner.temp }}/ctx' }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { name: recovery-out, path: '${{ runner.temp }}/raw' }
+      - id: s
+        name: Save recovery progress
+        env:
+          RECOVERY_AT: ${{ needs.prepare.outputs.at }}
+          MODEL: ${{ needs.prepare.outputs.model }}
+          MODEL_RESULT: ${{ needs.model.result }}
+          RECOVERY_BATCHES: ${{ needs.prepare.outputs.batches }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+        run: |
+          /usr/bin/env -i /bin/bash bin/collect-output.sh "$RUNNER_TEMP/raw" "$RUNNER_TEMP/fin" recovery.json status.txt || true
+          node bin/recovery-finish.js "$RUNNER_TEMP/fin" "$RUNNER_TEMP/ctx" >> "$GITHUB_OUTPUT"
+      - name: Next batch
+        if: steps.s.outputs.next == '1' && needs.prepare.outputs.batches != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SESSION: ${{ needs.prepare.outputs.session }}
+          BATCHES: ${{ needs.prepare.outputs.batches }}
+          RECOVERY_AT: ${{ needs.prepare.outputs.at }}
+          MODEL: ${{ needs.prepare.outputs.model }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+        run: |
+          # BATCHES was validated as 0..29 by trusted prepare; no raw dispatch value reaches arithmetic.
+          if ! gh workflow run recovery.yml -f session="$SESSION" -f batches="$((BATCHES - 1))"; then
+            node bin/recovery-finish.js --pause-chain "$RUNNER_TEMP/ctx"
+            exit 1
+          fi

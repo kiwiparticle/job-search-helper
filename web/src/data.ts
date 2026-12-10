@@ -6,7 +6,7 @@ import { act, dataUrl, getJson, getText, NeedsConfirm } from './api';
 import { cleanSchedule } from '../../lib/schedule.js';
 import { companyKey } from '../../lib/keys.js';
 import { worthAnotherLook } from '../../lib/passedReview.js';
-import type { Company, HistoryLine, Job, KitMeta, NewItem, Posting, Report, RunSummary, SavedGroup, SupplementEntry, Unfiled } from './model';
+import type { Company, RecoveryProgressState, HistoryLine, Job, KitMeta, NewItem, Posting, Report, RunSummary, SavedGroup, SupplementEntry, Unfiled } from './model';
 import { useConfirm, useToast } from './toast';
 
 const getApi = async <T,>(url: string): Promise<T> => {
@@ -179,7 +179,7 @@ export function useAct() {
                 patchList<Company>(client, 'companies', 'key', written);
                 patchList<Posting>(client, 'postings', 'id', written);
             }
-            return Promise.all([...(written ? [] : [client.invalidateQueries({ queryKey: ['companies'] }), client.invalidateQueries({ queryKey: ['postings'] })]), client.invalidateQueries({ queryKey: ['supplement'] }), client.invalidateQueries({ queryKey: ['tune'] }), client.invalidateQueries({ queryKey: ['status'] })]);
+            return Promise.all([...(written ? [] : [client.invalidateQueries({ queryKey: ['companies'] }), client.invalidateQueries({ queryKey: ['postings'] })]), client.invalidateQueries({ queryKey: ['supplement'] }), client.invalidateQueries({ queryKey: ['tune'] }), client.invalidateQueries({ queryKey: ['status'] }), client.invalidateQueries({ queryKey: ['recovery'] })]);
         },
         // A refused action usually means the page was out of date (404 no such held change, 409 stale): reload so it shows the real state.
         onError: (e) => { toast((e as Error).message); client.invalidateQueries({ queryKey: ['companies'] }); client.invalidateQueries({ queryKey: ['postings'] }); },
@@ -287,7 +287,7 @@ export function useActiveRuns(): ActiveRun[] {
     const was = useRef('');
     useEffect(() => {
         const now = new Set(ids.split('\n'));
-        if (was.current && was.current.split('\n').some((id) => !now.has(id))) for (const queryKey of [['companies'], ['postings'], ['kits']]) client.invalidateQueries({ queryKey });
+        if (was.current && was.current.split('\n').some((id) => !now.has(id))) for (const queryKey of [['companies'], ['postings'], ['kits'], ['recovery']]) client.invalidateQueries({ queryKey });
         was.current = ids;
     }, [ids, client]);
     return data;
@@ -313,6 +313,16 @@ export function useWorking(company: string, role?: string, strict?: boolean): st
         if (role && d.role && d.role.toLowerCase() !== role.toLowerCase()) return [];
         return [d.what + (r.status === 'queued' ? ' (waiting for your PC)' : '')];
     });
+}
+
+// One bounded progress record, shared across the menu, New and Status. Job tables aren't scanned by this API.
+export function useRecoveryStatus() {
+    const activeRuns = useActiveRuns();
+    const active = activeRuns.some(r => r.workflow === 'recovery' || r.title?.startsWith('recovery '));
+    const query = useQuery({ queryKey: ['recovery'], queryFn: () => getApi<{ progress: RecoveryProgressState | null }>('/api/recovery'),
+        refetchInterval: q => active || ['reviewing', 'continuing'].includes(q.state.data?.progress?.phase ?? '') ? 10000 : false,
+        staleTime: 5000 });
+    return { ...query, active };
 }
 
 export type ActivityRun = { id: number; workflow: string; title?: string; status: string; conclusion: string | null; createdAt: string; startedAt?: string; updatedAt: string; url: string; summary?: string };
