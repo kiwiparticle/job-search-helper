@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { prepareRecovery, finishRecovery } from '../lib/recovery.js';
+import { prepareRecovery, finishRecovery, cleanRecovery } from '../lib/recovery.js';
 import { sqliteD1, applySchema } from './sqliteD1.js';
 import { writeRows, loadAll } from '../lib/store.js';
 const at = '2026-12-10T12:00:00Z';
@@ -18,6 +18,33 @@ const live = { readPosting: async () => ({state:'ok',text:'Senior software role,
 async function prepare(s, extra={}) { const dir=mkdtempSync(join(tmpdir(),'recover-ctx-')); return {dir,...await prepareRecovery(s.db,dir,s.repo,{at,ghRun:1,deps:live,...extra})}; }
 function output(dir, jobs) { writeFileSync(join(dir,'status.txt'),'ok'); writeFileSync(join(dir,'recovery.json'),JSON.stringify({jobs})); }
 const verdict = id => ({postingId:id, verdict:'recover',fit:4,reason:'Current rules fit',evidence:'Remote US; posted salary meets floor',overview:'Current review'});
+test('mixed recovery output keeps full write-ups only for recovery candidates',async()=>{
+    const s=await setup(3), p=await prepare(s);
+    const full={checks:[{label:'Pay',value:'Posted range',mark:'good'}],assessment:{for:['Current evidence'],against:[],unknown:[]},note:'Useful note',overview:'Current overview',questions:['On-call?']};
+    const items=[
+        {...verdict('p0'),...full,id:'p0',decision:'recover',verdict:'Apply'},
+        {...full,id:'p1',decision:'pass',fit:1,verdict:'Skip',reason:'Fails location rule',evidence:'Requires office attendance'},
+        {id:'p2',decision:'unknown',fit:3,verdict:'Human review needed',reason:'Location policy missing',evidence:''},
+    ];
+    writeFileSync(join(p.dir,'status.txt'),'ok');
+    writeFileSync(join(p.dir,'recovery.json'),JSON.stringify({items}));
+    const f=await finishRecovery(s.db,p.dir,p.dir,{at,model:p.model,ghRun:1});
+    assert.equal(f.error,undefined);
+    assert.equal(f.progress.recovered,1); assert.equal(f.progress.rejected,1); assert.equal(f.progress.blocked,1);
+    const rows=Object.fromEntries((await loadAll(s.db,'postings')).map(r=>[r.id,r.record]));
+    assert.equal(rows.p0.recovery.review.overview,full.overview);
+    assert.equal(rows.p0.recovery.review.checks.length,1);
+    assert.deepEqual(rows.p0.recovery.review.questions,full.questions);
+    assert.deepEqual(rows.p1.recovery.review,{fit:1,verdict:'Skip',by:p.model,at,evidence:'Requires office attendance'});
+    assert.equal(rows.p1.recovery.reason,'Fails location rule'); assert.equal(rows.p1.modelSays,'pass');
+    assert.deepEqual(rows.p2.recovery.review,{fit:3,verdict:'Human review needed',by:p.model,at,evidence:''});
+    assert.equal(rows.p2.recovery.reason,'Location policy missing'); assert.equal(rows.p2.modelSays,'pass');
+});
+test('compact decisions still need evidence for rejection and a reason for unknown',()=>{
+    const ctx={jobs:[{postingId:'p0'}]};
+    assert.equal(cleanRecovery({items:[{id:'p0',decision:'pass',fit:1,reason:'Fails a rule'}]},ctx).size,0);
+    assert.equal(cleanRecovery({items:[{id:'p0',decision:'unknown',fit:3}]},ctx).size,0);
+});
 test('fit-one and triaged passes recover, bounded current review, repeat finish is idempotent',async()=>{
     const s=await setup(); const p=await prepare(s); assert.equal(p.count,1);
     output(p.dir,[{...verdict('p0'), checks:[{label:'Pay',value:'posted',mark:'good'},{label:'injected',value:'x'}], malicious:'ignore'}]);

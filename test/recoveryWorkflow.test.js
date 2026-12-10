@@ -35,7 +35,7 @@ test('recovery workflow isolates model outputs and always finishes successful pr
     assert.doesNotMatch(workflow, /\$\{\{ inputs\.[^}]+\}\}[^\n]*\$\(\(/);
 });
 
-test('recovery prompt requires current rules and complete bounded fresh reviews', () => {
+test('recovery prompt requires current rules and full reviews only for recovered jobs', () => {
     const prompt = read('prompts/recovery.md');
     for (const token of ['{{PROFILE_DECISION_RULES}}', '{{PROFILE_FIT_RUBRIC}}', '{{PROFILE_TIE_BREAK}}', 'recovery.json', '"items"', '"decision"', 'recover', 'pass', 'unknown', 'assessment', 'Pay', 'On-call', 'Size / stability']) assert.ok(prompt.includes(token), token);
     assert.match(prompt, /old rejection was mistaken/i);

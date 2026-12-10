@@ -15,11 +15,13 @@ For every job, return exactly one decision:
 - `pass`: a verified current rule failure. Name the rule and evidence; missing evidence alone is insufficient.
 - `unknown`: the supplied evidence is insufficient for a decision. Say what is missing, including truncation or incomplete text when relevant.
 
-Give a whole-number fit from 1 to 5 using today's rubric, and `verdict` using the owner's normal job verdict wording. Keep the decision separate from the verdict. Include a specific reason (at most 800 characters) and an evidence string (at most 1,200 characters; required for recover/pass). Evidence should identify the supplied source and the deciding fact. Do not copy long excerpts.
+Apply the same rules and fit rubric to every job. Give a whole-number fit from 1 to 5 and `verdict` using the owner's normal job verdict wording. Keep the decision separate from the verdict. Include a specific reason (at most 800 characters) and an evidence string (at most 1,200 characters; required for recover/pass). Evidence should identify the supplied source and the deciding fact. Do not copy long excerpts.
 
-Give all nine checks, each `{label,value,mark}`. Labels are exactly Pay, Location, Pace, Culture, Tech fit, Level, On-call, Posting, Size / stability. Marks are `good`, `concern` or `unknown`. Values are short, at most 240 characters. Use `unknown` when unverified.
+For `pass`, return only `id`, `decision`, `fit`, `verdict`, `reason`, and `evidence`. State the failed rule and its evidence briefly. For `unknown`, return the same compact fields, with `reason` stating what information is missing; `evidence` may be empty. Do not include checks, assessment, note, overview or questions for either decision.
 
-Give `assessment` with `for`, `against`, `unknown` arrays, at most five entries each and 500 characters per entry, with evidence for each claim. Keep optional `note` to 800 characters, `overview` to 800 characters, and `questions` to five strings of 240 characters. The write-up should help the owner decide whether to apply now. Do not add company-only discoveries.
+Only for `recover`, give the full write-up: all nine checks, each `{label,value,mark}`. Labels are exactly Pay, Location, Pace, Culture, Tech fit, Level, On-call, Posting, Size / stability. Marks are `good`, `concern` or `unknown`. Values are short, at most 240 characters. Use `unknown` when unverified.
+
+Only for `recover`, give `assessment` with `for`, `against`, `unknown` arrays, at most five entries each and 500 characters per entry, with evidence for each claim. Keep optional `note` to 800 characters, `overview` to 800 characters, and `questions` to five strings of 240 characters. The write-up should help the owner decide whether to apply now. Do not add company-only discoveries.
 
 Write only `{{OUT}}/recovery.json` with this shape. Use the exact context postingId as id; never add another job. Include every supplied job once. The runner handles status.txt.
 
@@ -37,8 +39,22 @@ Write only `{{OUT}}/recovery.json` with this shape. Use the exact context postin
     "assessment": {"for": ["Preferred stack in official posting."], "against": [], "unknown": ["On-call cadence is unstated."]},
     "overview": "What the team builds and the role's scope.",
     "questions": ["What is the on-call cadence?"]
+  }, {
+    "id": "greenhouse:456",
+    "decision": "pass",
+    "fit": 1,
+    "verdict": "Skip",
+    "reason": "Fails the location rule.",
+    "evidence": "Official posting requires five days per week in its office."
+  }, {
+    "id": "greenhouse:789",
+    "decision": "unknown",
+    "fit": 3,
+    "verdict": "Human review needed",
+    "reason": "The excerpt omits the required location policy.",
+    "evidence": ""
   }]
 }
 ```
 
-The abbreviated example shows one check; your output must contain all nine checks for every job. Never edit any other file.
+The abbreviated recover example shows one check; each recovered job must contain all nine checks. Passed and unknown jobs use only the compact fields described above. Never edit any other file.
