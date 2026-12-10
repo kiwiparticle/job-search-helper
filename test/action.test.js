@@ -96,6 +96,21 @@ test('Re-check dispatches rescore; scope wide only fits it', async () => {
     assert.equal((await handleAction({ type: 'run', workflow: 'daily', scope: 'wide' }, deps(gh))).status, 400);
 });
 
+test('each: one vertical search per picked vertical; only a vertical run with verticals takes it', async () => {
+    const gh = fakeGithub({});
+    const res = await handleAction({ type: 'run', workflow: 'vertical', topic: 'Hospitals; Trades;Hospitals', each: true, searchers: ['claude'] }, deps(gh));
+    assert.equal(res.status, 202);
+    assert.deepEqual(gh.calls.dispatches, [
+        { workflow: 'search.yml', inputs: { workflow: 'vertical', topic: 'Hospitals', searchers: 'claude' } },
+        { workflow: 'search.yml', inputs: { workflow: 'vertical', topic: 'Trades', searchers: 'claude' } },
+    ]);
+    for (const b of [{ workflow: 'daily', each: true }, { workflow: 'vertical', each: true }, { workflow: 'vertical', topic: 'A', each: 'yes' },
+        { workflow: 'vertical', topic: Array.from({ length: 16 }, (_, i) => `V${i}`).join(';'), each: true }]) {
+        assert.equal((await handleAction({ type: 'run', ...b }, deps(gh))).status, 400);
+    }
+    assert.equal(gh.calls.dispatches.length, 2);
+});
+
 test('a vertical run may carry a topic; other workflows and bad topics are refused', async () => {
     const gh = fakeGithub({});
     const res = await handleAction({ type: 'run', workflow: 'vertical', topic: '  K-12 and ed-tech vendors ' }, deps(gh));
@@ -108,7 +123,7 @@ test('a vertical run may carry a topic; other workflows and bad topics are refus
     assert.equal((await handleAction({ type: 'run', workflow: 'tracked', sweepRoles: 31 }, deps(g2))).status, 400);
     assert.equal((await handleAction({ type: 'run', workflow: 'daily', sweepRoles: 5 }, deps(g2))).status, 400);
     assert.equal((await handleAction({ type: 'run', workflow: 'daily', topic: 'x' }, deps(gh))).status, 400);
-    assert.equal((await handleAction({ type: 'run', workflow: 'vertical', topic: 'x'.repeat(601) }, deps(gh))).status, 400);
+    assert.equal((await handleAction({ type: 'run', workflow: 'vertical', topic: 'x'.repeat(3001) }, deps(gh))).status, 400);
     assert.equal((await handleAction({ type: 'run', workflow: 'vertical', topic: 7 }, deps(gh))).status, 400);
     assert.equal(gh.calls.dispatches.length, 1);
 });

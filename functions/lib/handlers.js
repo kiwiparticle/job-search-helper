@@ -204,6 +204,7 @@ const checkModels = (b) => {
     if (b.searchers != null && (!Array.isArray(b.searchers) || b.searchers.length < 1 || b.searchers.length > 2 || !b.searchers.every(isId))) return bad('bad searchers');
     if (b.reviewer != null && !isId(b.reviewer)) return bad('bad reviewer');
 };
+const MAX_EACH = 15;
 const modelInputs = (b) => ({ ...(b.searchers && { searchers: b.searchers.join(',') }), ...(b.reviewer && { reviewer: b.reviewer }) });
 
 const actions = {
@@ -211,7 +212,7 @@ const actions = {
         if (b.workflow !== RESOLVE && b.workflow !== SWEEP && b.workflow !== TUNE && b.workflow !== TRIAGE && b.workflow !== RESCORE && b.workflow !== FIND_BOARDS && !WORKFLOWS.includes(b.workflow)) return bad('unknown workflow');
         // A topic names the verticals for a vertical sweep, or is the owner's direction for a directed search (required there).
         if (b.workflow === 'directed' && !str(b.topic, 2000)) return bad('a directed search needs a direction');
-        if (b.topic != null && b.topic !== '' && b.workflow !== 'directed' && (b.workflow !== 'vertical' || !str(b.topic, 600))) return bad('bad topic');
+        if (b.topic != null && b.topic !== '' && b.workflow !== 'directed' && (b.workflow !== 'vertical' || !str(b.topic, 3000))) return bad('bad topic');
         const badModels = checkModels(b);
         if (badModels) return badModels;
         // How many unjudged roles a tracked run judges; chain starts follow-up batches (10 at most) until none are left.
@@ -224,6 +225,14 @@ const actions = {
         if (b.workflow === FIND_BOARDS) { await gh.dispatch('find-boards.yml', {}); return json(202, { ok: true }); }
         if (b.workflow === TRIAGE) { await gh.dispatch('triage.yml', {}); return json(202, { ok: true }); }
         if (b.workflow === RESOLVE) { await gh.dispatch('resolve-links.yml', {}); return json(202, { ok: true }); }
+        // One search per picked vertical, all started at once, each spending the whole run on its vertical.
+        if (b.each != null && (b.each !== true || b.workflow !== 'vertical' || !b.topic)) return bad('each only fits a vertical run with verticals');
+        if (b.each) {
+            const topics = [...new Set(b.topic.split(';').map((t) => t.trim()).filter(Boolean))];
+            if (topics.length > MAX_EACH) return bad(`pick at most ${MAX_EACH} verticals`);
+            for (const topic of topics) await gh.dispatch('search.yml', { workflow: 'vertical', topic, ...modelInputs(b) });
+            return json(202, { ok: true, started: topics.length });
+        }
         await gh.dispatch('search.yml', { workflow: b.workflow, ...(b.topic && { topic: b.topic.trim() }), ...(b.sweepRoles && { sweep_roles: String(b.sweepRoles) }), ...(b.chain === true && { chain: String(CHAIN_BATCHES - 1) }), ...modelInputs(b) });
         return json(202, { ok: true });
     },

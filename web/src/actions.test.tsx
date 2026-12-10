@@ -50,7 +50,9 @@ test('kit titles are plain and Add a piece marks pieces the kit already has', ()
 
 test('runSearch body', () => {
     expect(RUN_SEARCH.body({ company: '', workflow: 'daily' }, {}, {})).toEqual({ type: 'run', workflow: 'daily' });
-    expect(RUN_SEARCH.body({ company: '', workflow: 'vertical' }, { topic: 'A; B' }, { reviewer: 'each' })).toEqual({ type: 'run', workflow: 'vertical', topic: 'A; B', reviewer: 'each' });
+    expect(RUN_SEARCH.body({ company: '', workflow: 'vertical' }, { topic: 'A; B', each: 'each' }, { reviewer: 'each' })).toEqual({ type: 'run', workflow: 'vertical', topic: 'A; B', each: true, reviewer: 'each' });
+    expect(RUN_SEARCH.body({ company: '', workflow: 'vertical' }, { topic: 'A; B', each: 'one' }, {})).toEqual({ type: 'run', workflow: 'vertical', topic: 'A; B' });
+    expect(RUN_SEARCH.body({ company: '', workflow: 'vertical' }, { topic: 'A', each: 'each' }, {})).toEqual({ type: 'run', workflow: 'vertical', topic: 'A' });
 });
 
 test('company plain-button bodies', () => {

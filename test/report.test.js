@@ -524,7 +524,7 @@ test('finish: a links run leaves lastChecked unchanged', async () => {
     assert.equal((await get('Ostrander')).lastChecked, '2026-11-09');
 });
 
-test('prepare vertical: no owner pick sweeps every Top vertical; an owner pick wins', async () => {
+test('prepare vertical: no owner pick sweeps the Top verticals searched longest ago; an owner pick wins', async () => {
     const r = await repo();
     mkdirSync(join(r, 'data'), { recursive: true });
     writeFileSync(join(r, 'data/verticals.json'), JSON.stringify([{ name: 'A', group: 'Top' }, { name: 'B', group: 'Preferred' }, { name: 'C', group: 'Top' }]));

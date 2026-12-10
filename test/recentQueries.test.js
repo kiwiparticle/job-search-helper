@@ -20,3 +20,22 @@ test('recentQueries reads the Queries section of the last runs of the same workf
     assert.deepEqual(recentQueries(repo, 'daily', 1), []);
     assert.deepEqual(recentQueries(repo, 'tracked'), []);
 });
+
+test('vertical runs: each vertical keeps its own query memory, and the schedule rotates to the ones searched longest ago', async () => {
+    const { dueVerticals } = await import('../lib/run.js');
+    const repo = mkdtempSync(join(tmpdir(), 'rq-'));
+    const run = (name, topic, queries) => {
+        report(repo, name, 'claude', `## Queries\n${queries.map((q) => `- ${q}`).join('\n')}\n`);
+        writeFileSync(join(repo, 'runs', name, 'context.json'), JSON.stringify({ topic }));
+    };
+    run('2026-12-01-vertical-110000', 'Hospitals;Trades', ['hospital careers']);
+    run('2026-12-02-vertical-110000', 'Education', ['k12 vendors']);
+    run('2026-12-03-vertical-110000', 'Trades', ['hvac software']);
+    assert.deepEqual(recentQueries(repo, 'vertical', 5, ['Hospitals']), ['hospital careers']);
+    assert.deepEqual(recentQueries(repo, 'vertical', 5, ['Trades']), ['hospital careers', 'hvac software']);
+    assert.deepEqual(recentQueries(repo, 'vertical', 5, ['Animal care']), []);
+    const top = ['Education', 'Hospitals', 'Trades', 'Animal care', 'CNC'];
+    assert.deepEqual(dueVerticals(repo, top), ['Animal care', 'CNC', 'Hospitals']);
+    assert.deepEqual(dueVerticals(repo, top, { count: 2, self: '2026-12-03-vertical-110000' }), ['Animal care', 'CNC']);
+    assert.deepEqual(dueVerticals(repo, ['Trades', 'Education'], { count: 1, self: '2026-12-03-vertical-110000' }), ['Trades']);
+});

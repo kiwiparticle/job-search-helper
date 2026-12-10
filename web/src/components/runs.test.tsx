@@ -314,7 +314,7 @@ test('a vertical run sends the ticked verticals; other workflows show no picker'
     await userEvent.click(screen.getByRole('checkbox', { name: 'Animal care and welfare' }));
     await userEvent.keyboard('{Escape}');
     await start();
-    expect(posts).toEqual([{ type: 'run', workflow: 'vertical', topic: 'Education and ed-tech; Animal care and welfare' }]);
+    expect(posts).toEqual([{ type: 'run', workflow: 'vertical', topic: 'Education and ed-tech; Animal care and welfare', each: true }]);
 });
 
 test('a different second searcher and reviewer send searchers and reviewer', async () => {

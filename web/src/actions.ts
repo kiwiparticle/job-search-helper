@@ -147,11 +147,21 @@ export const RUN_SEARCH: ActionDef = {
     items: [],
     title: (c) => `Run ${c.workflowLabel}`,
     submit: 'Start',
-    params: [{ kind: 'verticals', name: 'topic', label: 'Verticals', show: (c) => c.workflow === 'vertical' }, { kind: 'searchModels' }],
+    params: [
+        { kind: 'verticals', name: 'topic', label: 'Verticals', show: (c) => c.workflow === 'vertical' },
+        { kind: 'choice', name: 'each', label: 'How to search them', default: 'each', show: (c) => c.workflow === 'vertical', options: [
+            { value: 'each', label: 'One search per vertical, all at once' },
+            { value: 'one', label: 'One search across all of them' },
+        ] },
+        { kind: 'searchModels' },
+    ],
     body: (c, v, pick) => (c.workflow === 'vertical-preferred'
         ? { type: 'run', workflow: 'vertical', topic: '@Preferred', ...pick }
-        : { type: 'run', workflow: c.workflow, ...(v.topic && { topic: v.topic }), ...pick }),
-    done: () => 'Run started. Progress shows in the bar.',
+        : { type: 'run', workflow: c.workflow, ...(v.topic && { topic: v.topic }), ...(v.topic?.includes(';') && v.each !== 'one' && { each: true }), ...pick }),
+    done: (c, v) => {
+        const n = v.topic ? v.topic.split(';').filter(Boolean).length : 0;
+        return c.workflow === 'vertical' && n > 1 && v.each !== 'one' ? `${n} searches started, one per vertical. Progress shows in the bar.` : 'Run started. Progress shows in the bar.';
+    },
 };
 
 // Re-check from Searches: the same confirm as Saved's button, with the count (`workflowLabel`).

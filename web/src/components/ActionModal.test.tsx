@@ -204,7 +204,7 @@ test('run search shows verticals only for a vertical sweep and posts the topic',
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toEqual({ type: 'run', workflow: 'vertical', topic: 'Fintech; Health' });
+    expect(posts[0]).toEqual({ type: 'run', workflow: 'vertical', topic: 'Fintech; Health', each: true });
 });
 
 test('a group heading checks and clears its whole group', async () => {

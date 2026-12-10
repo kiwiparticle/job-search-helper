@@ -17,8 +17,9 @@ const at = process.env.TICK_AT ? new Date(process.env.TICK_AT) : new Date();
 // A run of the workflow created since the slot started counts, however it was started. Search runs are titled `search <kind>`.
 function ran(id, slot) {
     const { file, title } = dispatchOf(id);
-    // `search vertical` must not count a `search vertical (preferred)` run, or the reverse.
-    const mine = (name) => !title || (name.startsWith(title) && (title.endsWith(')') || !name.startsWith(`${title} (preferred)`)));
+    // The Top vertical schedule counts only its own `search vertical` runs, not the Preferred one or a picked vertical's
+    // `search vertical (<name>)`; other kinds count any run titled after them (a judge run counts for tracked).
+    const mine = (name) => !title || (title === 'search vertical' ? name === title : name.startsWith(title));
     try {
         const runs = JSON.parse(execFileSync('gh', ['run', 'list', '--workflow', file, '--limit', '100', '--json', 'name,createdAt'], { encoding: 'utf8' }));
         return runs.some((r) => new Date(r.createdAt) >= slot && mine(r.name));
