@@ -257,7 +257,13 @@ main.shell { padding-block: var(--s4) 64px; padding-left: max(24px, env(safe-are
     .split.fill .split-list, .split.fill .split-detail { overflow-y: auto; min-height: 0; }
     .split.fill .head-line { --pin: 0px; }
 }
-@media (max-width: 899px) { .split { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 899px) {
+    .split { grid-template-columns: minmax(0, 1fr); }
+    /* New on a phone: the list, or the picked item alone (open=1). */
+    .split.fill:not(.split-open) > .split-detail, .split.fill.split-open > .split-list { display: none; }
+    .back-to-list { align-self: flex-start; }
+}
+@media (min-width: 900px) { .back-to-list { display: none; } }
 .queue { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .queue li { border-bottom: 1px solid var(--rule); }
 .queue li > button { display: flex; flex-direction: column; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: var(--s2) var(--s3) var(--s2) var(--s4); font-weight: 400; min-height: 0; gap: 2px; }

@@ -244,14 +244,14 @@ test('New: empty, loading and error states differ', async () => {
     expect(await screen.findByText("Couldn't load this. Reload to try again.")).toBeInTheDocument();
 });
 
-test('New: selecting an item on a phone scrolls its detail into view', async () => {
+test('New: on a phone, an item opens as its own screen and Back returns to the list', async () => {
     fixture();
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
-    wrap(<NewPage />);
+    const { container } = wrap(<NewPage />);
     await userEvent.click(await screen.findByRole('button', { name: /Lead Role/ }));
-    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    await waitFor(() => expect(container.querySelector('.split')).toHaveClass('split-open'));
+    await userEvent.click(screen.getByRole('button', { name: '← Back to the list' }));
+    await waitFor(() => expect(container.querySelector('.split')).not.toHaveClass('split-open'));
 });
 
 test('New: on a phone, deciding scrolls to the job that took its place', async () => {

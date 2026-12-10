@@ -1,7 +1,7 @@
 import { Pay } from '../text';
 import { CompanyLink, OutstandingMark } from './CompanyLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { notesOf } from '../../../lib/notes.js';
 import { belowFloor, dayText, FIT_LABEL, fitIndex, fingerprintScore, isOutstanding, rowStamp, utcClock } from '../format';
 import { rescoreCount } from '../../../lib/newQueue.js';
@@ -37,7 +37,8 @@ const saveSeen = (seen: Set<string>) => {
     try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen])); } catch { /* private window: the unread mark just comes back */ }
 };
 
-// Below the two-column breakpoint (.split in style.css) the detail sits under the list.
+// Below the two-column breakpoint (.split in style.css) the list and the picked item are separate screens:
+// picking pushes `open=1` (the item alone), and Back returns to the list where it was.
 const isNarrow = () => Boolean(window.matchMedia?.('(max-width: 899px)').matches);
 
 type Found ={ item: NewItem; id: string; company: Company; posting?: Posting };
@@ -150,6 +151,9 @@ export function NewPage() {
     const bringDetail = useRef(false);
     const [seen, setSeen] = useState(loadSeen);
     const item = params.get('item');
+    const open = params.get('open') === '1';
+    const navigate = useNavigate();
+    const location = useLocation();
     // Runs after the new detail has mounted (it remounts on each pick), so the scroll hits the right node.
     useEffect(() => {
         if (!bringDetail.current) return;
@@ -177,7 +181,7 @@ export function NewPage() {
         lastIds.current = ids;
         if (item && selId && selId !== item) {
             if (gone >= 0 && isNarrow()) bringDetail.current = true; // on mobile, show the job that took its place from the top
-            setParams({ item: selId }, { replace: true }); // keep the URL on the new pick
+            setParams({ item: selId, ...(open && { open: '1' }) }, { replace: true }); // keep the URL on the new pick
         }
     });
     useEffect(() => {
@@ -197,10 +201,12 @@ export function NewPage() {
 
     const select = (id: string, postingId?: string) => {
         markRead(postingId);
-        setParams({ item: id }, { replace: true });
-        // Below the two-column breakpoint the detail sits under the list, so bring it into view.
-        if (isNarrow()) bringDetail.current = true;
+        // Narrow: the item opens as its own screen, a new history entry, so Back returns to the list.
+        if (isNarrow()) setParams({ item: id, open: '1' });
+        else setParams({ item: id }, { replace: true });
     };
+    // Opened straight from a link there is no list behind it: go to the list instead of leaving the site.
+    const backToList = () => (location.key === 'default' ? setParams({ item: selId ?? '' }, { replace: true }) : navigate(-1));
     const markSeen = (found: Found[]) => act({ type: 'markSeen', seen: found.map(goneEntry) }, found.length === 1 ? 'Marked seen.' : `Marked ${found.length} postings seen.`);
 
     // One row of the queue, two lines: company and time, then role and pay (a new company shows what it does).
@@ -277,7 +283,7 @@ export function NewPage() {
     return (
         <>
             {ids.length === 0 ? <><TuneBox /><p className="empty">{`Nothing is waiting for you.${nextRun === undefined ? '' : ` The next run is at ${utcClock(nextRun)}.`}`}</p></> : (
-                <div className="split fill">
+                <div className={`split fill${open ? ' split-open' : ''}`}>
                     <div className="split-list" role="region" aria-label="Waiting for you">
                         <TuneBox />
                         {GROUPS.map(([kind, label, why]) => {
@@ -304,7 +310,10 @@ export function NewPage() {
                             </Fold>
                         )}
                     </div>
-                    <div className="split-detail" ref={detail} key={selId}>{panel()}</div>
+                    <div className="split-detail" ref={detail} key={selId}>
+                        <button type="button" className="link back-to-list" onClick={backToList}>← Back to the list</button>
+                        {panel()}
+                    </div>
                 </div>
             )}
         </>
