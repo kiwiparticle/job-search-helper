@@ -34,7 +34,7 @@ export function isAllowedPath(path) {
     // %, ? and # would let an encoded `..` or a query reach the GitHub API URL.
     if (typeof path !== 'string' || !path || path.startsWith('/') || /[\\%?#]/.test(path)) return false;
     if (path.split('/').some((seg) => seg === '..' || seg === '.' || seg === '')) return false;
-    return ['data/unfiled-history.jsonl', 'data/verticals.json', 'data/models.json', 'data/master-sections.json', 'data/reasons.json', 'data/profile.json', 'data/schedule.json', 'data/sweep-filter.json', 'master-resume.md', 'applications', 'followups'].includes(path) || path.startsWith('runs/') || path.startsWith('applications/') || path.startsWith('followups/');
+    return ['data/unfiled-history.jsonl', 'data/verticals.json', 'data/models.json', 'data/master-sections.json', 'data/reasons.json', 'data/profile.json', 'data/schedule.json', 'data/search.json', 'data/sweep-filter.json', 'master-resume.md', 'applications', 'followups'].includes(path) || path.startsWith('runs/') || path.startsWith('applications/') || path.startsWith('followups/');
 }
 
 export async function handleData(path, { gh, when }) {

@@ -160,7 +160,7 @@ export function AppShell() {
                         {tab('/applications', 'Applications', counts.applications)}
                         {tab('/kits', 'Kits', kits.length)}
                         {tab('/companies', 'Companies', counts.companies)}
-                        {tab('/passed', 'Passed', passed.jobs.length + passed.dismissed.length)}
+                        {tab('/passed', 'Passed', passed.jobs.length + passed.dismissed.length + passed.reviewSuggested.filter(({ p }) => p.filteredBy != null || p.triage?.keep === false).length)}
                     </nav>
                     <span className="bar-gap" />
                     <Search />

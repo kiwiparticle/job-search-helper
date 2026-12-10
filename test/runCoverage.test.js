@@ -177,3 +177,19 @@ for(const [reviewer,expected] of [['none',[]],[null,['claude','codex']]]) {
   }
  });
 }
+
+test('partial API boards preserve found roles, receive fallback, and remain due for verification', async t => {
+ const {root,db,dir}=await setup(t,{jobsUrl:'https://acme.wd3.myworkdayjobs.com/Ext'});
+ let calls=0;
+ const partial={lookup:async()=>[{address:'8.8.8.8'}],fetchImpl:async url=>url.includes('/wday/cxs/')&&++calls===1 ? new Response(JSON.stringify({total:30,jobPostings:[{externalPath:'/job/R1',title:'Senior Software Engineer'}]})) : new Response('',{status:500})};
+ await prepareRun(db,root,dir,'tracked','2026-11-18',at,{...partial,executionId:'1'});
+ assert.deepEqual(context(dir).rotation,['Acme']);
+ assert.deepEqual(context(dir).swept,[]);
+ assert.equal(context(dir).sweep.flatMap(e=>e.roles).length,1);
+ output(dir);
+ const report=await finishRun(db,root,dir,at);
+ const c=(await loadAll(db,'companies'))[0].record;
+ assert.equal(c.monitoring.lastBoardVerifiedAt,undefined);
+ assert.match(report.notes.join('\n'),/0 script-verified boards/);
+ assert.equal((await loadAll(db,'postings')).length,1);
+});

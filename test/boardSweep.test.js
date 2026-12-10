@@ -292,3 +292,20 @@ test('sweepBoards keeps the owner\'s roles when given isRole, on boards and care
     const out = await sweepBoards({ companies, postings: [], isRole }, { fetchImpl, lookup });
     assert.deepEqual(out.map((s) => s.roles.map((r) => r.title)), [['SDET II'], ['SDET II']]);
 });
+
+test('partial Workday pagination and HTML careers pages never claim complete coverage', async () => {
+    const lookup = async () => [{ address: '8.8.8.8' }];
+    let calls = 0;
+    const workday = await fetchRoles({ kind: 'workday', slug: 'acme.wd3.myworkdayjobs.com/acme/Ext' }, { lookup, fetchImpl: async () => ++calls === 1 ? { status: 200, headers: new Headers(), json: async () => ({ total: 30, jobPostings: [{ externalPath: '/job/first_R1', title: 'Senior Engineer' }] }) } : { status: 500, headers: new Headers() } });
+    assert.equal(workday.length, 1);
+    assert.equal(workday.intake.status, 'partial');
+    const page = await fetchRoles({ kind: 'page', slug: 'https://x.test/careers' }, { lookup, fetchImpl: async () => ({ status: 200, headers: new Headers(), text: async () => '<html><div id="app"></div></html>' }) });
+    assert.equal(page.length, 0);
+    assert.equal(page.intake.status, 'partial');
+});
+
+test('board audit counts malformed listings without discarding valid neighbors', async () => {
+    const got = await fetchRoles({ kind: 'greenhouse', slug: 'acme' }, { lookup: async () => [{ address: '8.8.8.8' }], fetchImpl: async () => ({ status: 200, headers: new Headers(), json: async () => ({ jobs: [null, { id: 1, title: 'Programmer/Analyst III' }] }) }) });
+    assert.equal(got.length, 1);
+    assert.deepEqual(got.intake, { received: 2, invalid: 1, status: 'partial' });
+});

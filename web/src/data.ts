@@ -5,6 +5,7 @@ import { droppedFromSaved, jobsList, newQueue, savedGroups } from '../../lib/new
 import { act, dataUrl, getJson, getText, NeedsConfirm } from './api';
 import { cleanSchedule } from '../../lib/schedule.js';
 import { companyKey } from '../../lib/keys.js';
+import { worthAnotherLook } from '../../lib/passedReview.js';
 import type { Company, HistoryLine, Job, KitMeta, NewItem, Posting, Report, RunSummary, SavedGroup, SupplementEntry, Unfiled } from './model';
 import { useConfirm, useToast } from './toast';
 
@@ -258,6 +259,7 @@ export function usePassed() {
     const isFiltered = (p: Posting) => p.filteredBy != null || p.triage?.keep === false;
     const jobs = all.filter(({ p }) => !isFiltered(p));
     const filtered = all.filter(({ p }) => isFiltered(p));
+    const reviewSuggested = all.filter(({ p }) => worthAnotherLook(p));
     // Suggested rule-outs first: they wait for the owner's yes or no.
     const suggested = (c: Company) => Boolean(c.ruleOutSuggested) && c.stance !== 'Ruled out';
     const dismissed = companies
@@ -266,7 +268,7 @@ export function usePassed() {
     const byKey = new Map(companies.map((c) => [c.key, c]));
     const dropped = (droppedFromSaved(companies) as { key: string; company: string; postingId: string; role: string; url?: string; leadKey: string; fromSaved: string; reasons: { state: string; reason: string; at: string }[] }[])
         .map((d) => ({ ...d, co: byKey.get(d.key) as Company }));
-    return { jobs, filtered, dropped, dismissed, postings, isPending: p1 || p2, isError: e1 || e2 };
+    return { jobs, filtered, reviewSuggested, dropped, dismissed, postings, isPending: p1 || p2, isError: e1 || e2 };
 }
 
 export type ActiveRun = { workflow: string; title?: string; status: string; step?: string | null; startedAt?: string; url?: string };

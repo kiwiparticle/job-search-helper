@@ -50,3 +50,42 @@ test('fetchFeeds reads We Work Remotely RSS and survives a dead feed', async () 
     assert.equal(got.length, 2); // two category feeds, same fake body
     assert.deepEqual(got[0], { id: got[0].id, company: 'Acme & Co', title: 'Senior Full-Stack Engineer', url: 'https://weworkremotely.com/remote-jobs/acme', location: 'USA Only', feed: 'We Work Remotely' });
 });
+
+test('feed audit distinguishes empty, failed, malformed and partial sources', async () => {
+    const deps = { fetchImpl: async (u) => u.includes('remoteok') ? { status: 500, headers: new Headers() } : json({ jobs: [] }), lookup: async () => [{ address: '8.8.8.8' }], isRole };
+    const got = await fetchFeeds(deps, { Empty: async () => [], Dead: FEEDS['Remote OK'], Broken: async () => { throw Error('bad'); }, Remotive: FEEDS.Remotive });
+    assert.deepEqual(got.intake.sources.map((s) => [s.name, s.status]), [['Empty', 'completed'], ['Dead', 'failed'], ['Broken', 'failed'], ['Remotive', 'completed']]);
+    const malformed = await fetchFeeds({ ...deps, fetchImpl: async () => json({ error: 'not jobs' }) }, { Remotive: FEEDS.Remotive });
+    assert.equal(malformed.intake.sources[0].status, 'failed');
+    let calls = 0;
+    const partial = await fetchFeeds({ ...deps, fetchImpl: async () => ++calls === 1 ? { status: 200, headers: new Headers(), text: async () => '<rss><item><title>Acme: Senior Engineer</title><guid>https://x.test/1</guid></item></rss>' } : { status: 500, headers: new Headers() } }, { WWR: FEEDS['We Work Remotely'] });
+    assert.equal(partial.length, 1);
+    assert.equal(partial.intake.sources[0].status, 'partial');
+});
+const json = (body) => ({ status: 200, headers: new Headers(), json: async () => body });
+
+test('feed audit keeps rejected listings without making company rows and caps samples without losing counts', () => {
+    const roles = Array.from({ length: 205 }, (_, i) => role(`noise${i}`, 'Noise', 'Sales Manager'));
+    roles.push(role('yes', 'Acme', 'Programmer/Analyst III'));
+    const got = feedRows({ companies: [], postings: [], roles, run, filter: null, isRole });
+    assert.deepEqual(got.companies.map((c) => c.name), ['Acme']);
+    assert.equal(got.intake.counts.rejected, 205);
+    assert.equal(got.intake.rejected.length, 200);
+    assert.equal(got.intake.truncated, true);
+    assert.deepEqual(got.intake.rejected[0], { company: 'Noise', title: 'Sales Manager', url: 'https://x.test/noise0', source: 'Remote OK', reason: 'title does not match role intake' });
+});
+
+test('a failed category after a successful empty feed is partial, not failed or completed', async () => {
+    let calls = 0;
+    const got = await fetchFeeds({ fetchImpl: async () => ++calls === 1 ? { status: 200, headers: new Headers(), text: async () => '<rss></rss>' } : { status: 500, headers: new Headers() }, lookup: async () => [{ address: '8.8.8.8' }] }, { WWR: FEEDS['We Work Remotely'] });
+    assert.equal(got.length, 0);
+    assert.equal(got.intake.sources[0].status, 'partial');
+});
+
+test('feed audit counts invalid listings while retaining their valid neighbors', async () => {
+    const got = await fetchFeeds({ fetchImpl: async () => json({ jobs: [null, { id: 1, company_name: 'Acme', title: 'Senior Engineer', url: 'https://x.test/1' }] }), lookup: async () => [{ address: '8.8.8.8' }] }, { Remotive: FEEDS.Remotive });
+    assert.equal(got.length, 1);
+    assert.equal(got.intake.sources[0].status, 'partial');
+    assert.equal(got.intake.sources[0].received, 2);
+    assert.equal(got.intake.sources[0].invalid, 1);
+});

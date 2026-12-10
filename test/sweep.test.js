@@ -74,3 +74,30 @@ test('sweepOff company: not swept, existing roles hidden from New', async () => 
     const results = await sweepBoards({ companies, postings }, deps([1, 2]));
     assert.deepEqual(results, []);
 });
+
+test('board intake records early title drops and distinguishes failed, empty and unreadable pages', async () => {
+    const fetchImpl = async (u) => u.includes('/acme/') ? json({ jobs: [
+        { id: 1, title: 'Programmer/Analyst III' },
+        { id: 2, title: 'Sales Manager' },
+        { id: 3, title: 'Junior Developer' },
+    ] }) : u.includes('/empty/') ? json({ jobs: [] }) : { status: 500, headers: new Headers() };
+    const companies = [acme(), { ...acme(), name: 'Empty', key: 'empty', jobsUrl: 'https://boards.greenhouse.io/empty' }, { ...acme(), name: 'Dead', key: 'dead', jobsUrl: 'https://boards.greenhouse.io/dead' }];
+    const got = await sweepBoards({ companies, postings: [] }, { fetchImpl, lookup: deps([]).lookup });
+    assert.deepEqual(got.map((r) => r.intake.sources[0].status), ['completed', 'completed', 'failed']);
+    assert.deepEqual(got[0].roles.map((r) => r.title), ['Programmer/Analyst III']);
+    assert.equal(got[0].intake.counts.rejected, 2);
+    assert.equal(got[0].intake.counts.received, 3);
+    assert.equal(got[0].intake.rejected[0].title, 'Sales Manager');
+});
+
+test('finished sweep preserves intake audit and honest source failure counts', async () => {
+    const db = await seeded();
+    await sweepRun(db, { now: '2026-11-18T04:00:00Z', ...deps([]), filter: null, feeds: { Empty: async () => [], Dead: async () => { throw Error('offline'); }, Noise: async () => [{ id: 'noise', company: 'Noise', title: 'Sales Manager', url: 'https://x.test/noise' }] } });
+    const finished = await db.prepare('SELECT result FROM finished_runs').first();
+    const result = JSON.parse(finished.result);
+    assert.equal(result.intake.counts.failed, 1);
+    assert.equal(result.intake.counts.rejected, 1);
+    assert.match(result.summary, /1 failed/);
+    assert.match(result.summary, /1 rejected/);
+    assert.equal((await loadAll(db, 'companies')).length, 1);
+});

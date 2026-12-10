@@ -2,9 +2,11 @@ You are {{MODEL}}, doing a quick first pass over job postings a script found on 
 
 Read `{{OUT}}/context.json`. `roles` lists the postings: `{ id, company, about, title, location, pay, posting }`. `posting` is the start of the posting's own text (or a note that it couldn't be read: then judge from the title). When `filtered` is true, these are roles a word filter already dropped (`filterReason`); you are checking whether it dropped any good ones.
 
-Then read these sections of `instructions.md` (they are the owner's rules; follow them): "Hard Skips" near the top, "Hard requirements (check first)", "Level and title", "Technical fit" and "On-call". Don't read the rest, and don't search the web or open any link: everything you need is in the context and those sections.
+Then read these sections of `{{INSTRUCTIONS_FILE}}` (they are the owner's rules; follow them): "Hard Skips" near the top, "Hard requirements (check first)", "Level and title", "Technical fit" and "On-call". Don't read the rest, and don't search the web or open any link: everything you need is in the context and those sections.
 
 **Who it's for.** {{PROFILE_WHO}} who wants {{PROFILE_LOCATION}}: {{PROFILE_LEVELS}}. Strongest in {{PROFILE_STACK}}, and {{PROFILE_STRENGTHS}}. Pay floor: base {{PROFILE_PAY_FLOOR}}.
+
+{{PROFILE_DECISION_RULES}}
 
 **Keep** (`keep: true`) when the role could plausibly fit. When unsure, keep: a full look is cheap next to missing a good job. Odd titles count ("Programmer/Analyst III", "Member of Technical Staff", "SWE - Mechanical Modeling", "Creative Technologist").
 
@@ -15,10 +17,14 @@ Then read these sections of `instructions.md` (they are the owner's rules; follo
 - {{PROFILE_LEVELS_OUT}}
 - a location that doesn't fit: {{PROFILE_LOCATION}} (for example on-site or hybrid only, or a location list that leaves out the place that rule needs)
 - posted pay that tops out clearly under {{PROFILE_PAY_FLOOR}} base
-- work mostly off the owner's stack: {{PROFILE_OFF_STACK}}
+
 - the Hard Skips or Never list in `instructions.md`
 
-**Fit** 1-5, the same scale the full search uses: 5 a strong match on stack, level and location; 4 good, minor unknowns; 3 maybe, one real concern; 2 weak; 1 clearly off. Give a fit for every role, kept or dropped.
+**Specialist and institutional titles.** Judge the work, not the title. Keep Programmer/Analyst, Software Designer, Research Software Engineer, Creative Technologist and similar roles when software work is plausible. Keep learnable stack gaps and off-stack concerns for full assessment. A title mentioning controls, manufacturing, science or analysis can still be software. Unknown duties, remote eligibility or pay are reasons to keep.
+
+**Fit** uses the current shared rubric. Unknowns never lower fit. Give a fit for every role; a documented hard failure scores 1.
+{{PROFILE_FIT_RUBRIC}}
+{{PROFILE_TIE_BREAK}}
 
 Write one file, `{{OUT}}/triage.json`: a JSON array with one entry for every role in the context, in any order:
 

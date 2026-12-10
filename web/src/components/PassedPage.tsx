@@ -12,9 +12,11 @@ import { Decide } from './Decide';
 import { ReviewJobButton } from './ReviewJobButton';
 import { Chip, PostedNote } from './Tags';
 import { ActionButton } from '../toast';
+import { worthAnotherLook } from '../../../lib/passedReview.js';
+import { IntakePanel } from './IntakePanel';
 
 export function PassedPage() {
-    const { jobs: modelJobs, filtered, dropped, dismissed, postings, isPending, isError } = usePassed();
+    const { jobs: modelJobs, filtered, reviewSuggested, dropped, dismissed, postings, isPending, isError } = usePassed();
     const act = useAct();
     const floor = useFloor();
     const { label } = useModels();
@@ -22,7 +24,7 @@ export function PassedPage() {
     const show = params.get('show');
     const tab = show === 'companies' ? 'companies' : show === 'dropped' ? 'dropped' : 'jobs';
     // The Filtered chip lists roles the sweep filter (data/sweep-filter.json) passed on, with its reason.
-    const jobs = show === 'filtered' ? filtered : modelJobs;
+    const jobs = show === 'filtered' ? filtered : show === 'review' ? reviewSuggested : [...modelJobs].sort((a, b) => Number(worthAnotherLook(b.p)) - Number(worthAnotherLook(a.p)));
 
     // The reason lives only in the run reports (postings are slim), so read the runs that judged the shown jobs.
     // `runs` lists the search runs that judged it; a sweep rewrites lastRun daily and has no report, so sweep names are left out.
@@ -57,11 +59,15 @@ export function PassedPage() {
     return (
         <>
             <div className="chips">
-                <Chip on={tab === 'jobs' && show !== 'filtered'} onClick={() => setParams({}, { replace: true })}>Jobs ({modelJobs.length})</Chip>
+                <Chip on={show === 'review'} onClick={() => setParams({ show: 'review' }, { replace: true })}>Worth another look ({reviewSuggested.length})</Chip>
+                <Chip on={tab === 'jobs' && !['filtered', 'review', 'intake'].includes(show ?? '')} onClick={() => setParams({}, { replace: true })}>Jobs ({modelJobs.length})</Chip>
                 <Chip on={show === 'filtered'} onClick={() => setParams({ show: 'filtered' }, { replace: true })}>Filtered ({filtered.length})</Chip>
                 <Chip on={tab === 'dropped'} onClick={() => setParams({ show: 'dropped' }, { replace: true })}>Dropped from Saved ({dropped.length})</Chip>
                 <Chip on={tab === 'companies'} onClick={() => setParams({ show: 'companies' }, { replace: true })}>Companies ({dismissed.length})</Chip>
+                <Chip on={show === 'intake'} onClick={() => setParams({ show: 'intake' }, { replace: true })}>Intake records</Chip>
             </div>
+            {show === 'intake' ? <IntakePanel /> : <>
+            {show === 'review' && <p className="muted small">Borderline passes and uncertain decisions, highlighted for your judgment. Their verdicts haven't changed.</p>}
             {tab !== 'dropped' && (tab === 'jobs' ? jobs.length : dismissed.length) > 0 && (
                 <div className="actions">
                     <ActionButton
@@ -99,7 +105,7 @@ export function PassedPage() {
                                 <tr key={p.id}>
                                     <td className="job-cell"><Link to={`/jobs/${p.id}`}><strong>{p.role}</strong></Link> <PostingLink url={p.url} /><div className="co muted"><CompanyLink company={company} /><PostedNote posting={p} /></div><div className="meta">{says(p)}</div></td>
                                     <td className={belowFloor(p, floor) ? 'small nowrap low' : 'small nowrap'}><Pay posting={p} /></td>
-                                    <td className="small">{p.filteredBy != null ? <><span className="tag">Filtered</span> {p.filterReason}</> : p.triage?.keep === false ? <><span className="tag">Triaged out</span> {p.triage.reason}</> : <RichText text={reasonOf(p)} />}</td>
+                                    <td className="small">{worthAnotherLook(p) && <><span className="tag">Worth another look</span>{' '}</>}{p.filteredBy != null ? <><span className="tag">Filtered</span> {p.filterReason}</> : p.triage?.keep === false ? <><span className="tag">Triaged out</span> {p.triage.reason}</> : <RichText text={reasonOf(p)} />}</td>
                                     <td>
                                         <div className="actions row-actions"><ActionButton title="Keep this job on your list despite the models." action={() => act({ type: 'saveJob', company: company.name, postingId: p.id, leadKey: p.leadKey, role: p.role, url: p.url }, `Saved ${p.role}.`)}>Save</ActionButton><ReviewJobButton company={company.name} role={p.role} url={p.url} />
                                         <ActionButton title="You agree with the models. Hides this job, like Skip this role." action={() => markRead([readJob({ p, company })], 'Marked read.')}>Mark read</ActionButton></div>
@@ -137,6 +143,7 @@ export function PassedPage() {
                     </table>
                 </div>
             ))}
+            </>}
         </>
     );
 }

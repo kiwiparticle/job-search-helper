@@ -8,7 +8,7 @@ import { loadAll, writeRows } from '../lib/store.js';
 import { sweepBoards } from '../lib/boardSweep.js';
 import { sweepPostings } from '../lib/sweepPostings.js';
 import { loadFilter, dropWords, roleTest } from '../lib/sweepFilter.js';
-import { fetchFeeds, feedRows, FEEDS } from '../lib/feeds.js';
+import { fetchFeeds, feedRows, FEEDS, intakeAudit } from '../lib/feeds.js';
 
 export async function run(db, { now, fetchImpl = fetch, lookup: dns = lookup, repoDir = fileURLToPath(new URL('..', import.meta.url)), filter = loadFilter(repoDir), drop = dropWords(repoDir), ghRun = process.env.GITHUB_RUN_ID, feeds = FEEDS }) {
     const run = `${now.slice(0, 10)}-sweep-${now.slice(11, 16).replace(':', '')}`;
@@ -23,9 +23,11 @@ export async function run(db, { now, fetchImpl = fetch, lookup: dns = lookup, re
         const fed = feedRows({ companies, postings: [...postings, ...boardRows], roles: feedRoles, run, filter, drop, isRole: roleTest(filter) });
         const changes = [...boardRows, ...fed.postings].map((record) => ({ id: record.id, version: versions.get(record.id) ?? null, record }));
         const added = changes.filter((c) => c.version === null).length;
-        const summary = `${results.length} boards · ${feedRoles.length} feed roles · ${added} new roles · ${fed.companies.length} new companies · ${changes.length - added} touched`;
+        const audits = [fed.intake, ...results.map((r) => r.intake)];
+        const intake = intakeAudit(audits.flatMap((a) => a.sources), audits.flatMap((a) => a.rejected), audits.some((a) => a.truncated));
+        const summary = `${results.length} boards · ${feedRoles.length} feed roles · ${added} new roles · ${fed.companies.length} new companies · ${changes.length - added} touched · ${intake.counts.rejected} rejected · ${intake.counts.invalid} invalid · ${intake.counts.failed} failed sources · ${intake.counts.partial} partial sources`;
         try {
-            await writeRows(db, { companies: fed.companies.map((c) => ({ id: c.key, version: null, record: c })), postings: changes, finishedRun: { run: `sweep:${now}`, at: now, result: { ghRun, summary } } });
+            await writeRows(db, { companies: fed.companies.map((c) => ({ id: c.key, version: null, record: c })), postings: changes, finishedRun: { run: `sweep:${now}`, at: now, result: { ghRun, summary, intake } } });
         } catch (e) {
             if (e.stale && attempt < 3) continue;
             throw e;

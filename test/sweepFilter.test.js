@@ -96,3 +96,23 @@ test('roleTest: engineering by default, a QA/SDET list when the filter sets one'
     for (const t of ['SDET II', 'QA Analyst', 'Senior QA Engineer', 'Software Development Engineer in Test', 'Test Automation Specialist', 'Quality Engineer']) assert.equal(qa(t), true, t);
     for (const t of ['QA Manager', 'Senior Software Engineer', 'Product Designer']) assert.equal(qa(t), false, t);
 });
+
+test('default intake keeps unusual software titles and respects explicit owner exclusions', () => {
+    const eng = roleTest(null);
+    for (const title of ['Programmer/Analyst III', 'Senior Graphics Programmer', 'Research Software Engineer', 'Applications Analyst / Programmer', 'Software Designer', 'Systems Developer']) assert.equal(eng(title), true, title);
+    for (const title of ['Business Analyst', 'Graphic Designer', 'Sales Engineer', 'Software Engineering Manager']) assert.equal(eng(title), false, title);
+    assert.equal(roleTest({ roleNotWords: ['analyst'] })('Programmer/Analyst III'), false);
+});
+
+
+test('role intake uses owner words while non-software exclusions stay in the configured filter', () => {
+    const customized = f({ roleWords: ['engineer'], roleNotWords: [], titleNonSoftware: ['mechanical', 'civil'], softwareWords: ['software', 'industrial tools'] });
+    const intake = roleTest(customized);
+    assert.equal(intake('Industrial Tools Engineer'), true);
+    assert.equal(rejectReason(customized, { title: 'Industrial Tools Engineer' }), null);
+    for (const title of ['Mechanical Engineer', 'Civil Engineer']) {
+        assert.equal(intake(title), true, title);
+        assert.equal(rejectReason(customized, { title }), 'title names non-software engineering');
+    }
+    assert.equal(rejectReason(customized, { title: 'Software Engineer, Mechanical Modeling' }), null);
+});

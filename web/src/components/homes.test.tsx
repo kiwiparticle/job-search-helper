@@ -372,7 +372,7 @@ test('Companies: the Ruled out chip shows only Ruled out, and held new companies
     expect(screen.queryByText('Company', { selector: '.kind' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'site' })).toBeNull();
     expect(screen.queryByRole('link', { name: /website/i })).toBeNull();
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Company', 'Stance', 'What they do', 'Postings', 'Last checked']);
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Company', 'Stance', 'What they do', 'Postings', 'Board monitoring']);
     await userEvent.click(screen.getByRole('button', { name: /^Ruled out/ }));
     expect(screen.queryByText('W Co')).toBeNull();
     expect(screen.getByText('P Co')).toBeInTheDocument();
@@ -601,4 +601,19 @@ test('New lists Applying after Flagged with the kit status', async () => {
     const li = await row(/Apply Co/);
     expect(within(li).getByText('Apply Role')).toBeInTheDocument();
     expect(await within(li).findByText('No kit yet')).toBeInTheDocument();
+});
+
+
+test('Passed highlights borderline roles without reversing an owner skip', async () => {
+    companies = [company({ key: 'x', jobs: { skipped: { state: 'skipped', role: 'Skipped job', leadKey: 'skip', at: '2026-12-01' } } })];
+    postings = [
+        posting({ id: 'maybe', role: 'Maybe role', modelSays: 'pass', fit: 2, verdicts: { claude: 'Near misses' } }),
+        posting({ id: 'no', role: 'Hard failure', leadKey: 'no', modelSays: 'pass', fit: 1, verdicts: { claude: 'Skip' } }),
+        posting({ id: 'skipped', role: 'Skipped job', leadKey: 'skip', modelSays: 'pass', fit: 4, verdicts: { claude: 'Near misses' } }),
+    ];
+    wrap(<PassedPage />, '/passed?show=review');
+    expect(await screen.findByText('Maybe role')).toBeInTheDocument();
+    expect(screen.queryByText('Hard failure')).not.toBeInTheDocument();
+    expect(screen.queryByText('Skipped job')).not.toBeInTheDocument();
+    expect(posts).toEqual([]);
 });

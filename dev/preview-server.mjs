@@ -12,6 +12,7 @@ const repo = fileURLToPath(new URL('..', import.meta.url));
 const data = process.env.PREVIEW_DATA ? resolve(process.env.PREVIEW_DATA) : repo;
 const port = Number(process.env.PORT ?? 8099);
 const { isAllowedPath, handleCompanies, handlePostings, handleHistory, handleAction, checkActionRequest } = await import(join(repo, 'functions/lib/handlers.js'));
+const { handleIntake } = await import(join(repo, 'functions/lib/intake.js'));
 const { sqliteD1, applySchema } = await import(join(repo, 'test/sqliteD1.js'));
 const { writeRows } = await import(join(repo, 'lib/store.js'));
 
@@ -40,6 +41,7 @@ createServer(async (req, res) => {
     try {
         const after = u.searchParams.get('after') ?? '';
         const since = u.searchParams.get('since');
+        if (u.pathname === '/api/intake') return send(res, await handleIntake({ db }));
         if (u.pathname === '/api/companies') return send(res, await handleCompanies({ db, after, since }));
         if (u.pathname === '/api/postings') return send(res, await handlePostings({ db, after, since }));
         if (u.pathname === '/api/history') return send(res, await handleHistory({ db, company: u.searchParams.get('company') ?? '' }));
@@ -75,4 +77,4 @@ createServer(async (req, res) => {
         res.writeHead(200, { 'content-type': types[extname(f)] ?? 'text/plain' });
         res.end(file);
     } catch { res.writeHead(404); res.end(); }
-}).listen(port, () => console.log(`preview on http://localhost:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`preview on http://localhost:${port}`));

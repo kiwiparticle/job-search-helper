@@ -533,7 +533,7 @@ test('prepare vertical: no owner pick sweeps the Top verticals searched longest 
         await prepareRun(db, r, runDir, 'vertical', '2026-11-18', undefined, { ...sweepNet, topic });
         return JSON.parse(readFileSync(join(runDir, 'context.json'), 'utf8')).topic;
     };
-    assert.equal(await read(''), 'A;C');
+    assert.equal(await read(''), 'A'); // Default budget assigns one vertical.
     assert.equal(await read('B'), 'B');
     assert.equal(await read('@Preferred'), 'B');
 });

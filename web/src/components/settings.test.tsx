@@ -49,3 +49,16 @@ test('tryTitle says what the sweep would do and names the deciding word', () => 
     expect(tryTitle('Junior QA Engineer', v, null).text).toBe('Not saved: it has “junior” from “Drop before saving”.');
     expect(tryTitle('Product Designer', v, null).ok).toBe(false);
 });
+
+
+test('Search limits save separately from personal profile values', async () => {
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><MemoryRouter><SettingsPage /></MemoryRouter></ToastProvider></QueryClientProvider>);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Searches' }));
+    const queries = await screen.findByRole('spinbutton', { name: /Queries per searcher/ });
+    await userEvent.clear(queries);
+    await userEvent.type(queries, '12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save search limits' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({ type: 'setSettings', tab: 'search', value: { maxQueries: 12, maxCandidates: 20, sourcesPerRun: 3, verticalsPerRun: 1 } });
+    expect((posts[0].value as Record<string, unknown>).payFloor).toBeUndefined();
+});

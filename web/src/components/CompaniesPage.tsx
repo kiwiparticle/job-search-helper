@@ -5,12 +5,13 @@ import { useAct, useCompanies, usePostings } from '../data';
 import { Chip, LinkRow } from './Tags';
 import { Button } from './ui';
 import { RichText } from '../text';
+import { monitoringStatuses } from '../../../lib/monitoringStatus.js';
 import { activeApplication } from '../../../lib/tags.js';
 import type { Company } from '../model';
 import { isOutstanding } from '../format';
 import { InlineForm } from './CompanyPage';
 
-const STATUSES = ['Watching', 'To review', 'Dormant', 'Ruled out', 'Active application', 'Not placed', 'Outstanding'];
+const STATUSES = ['Watching', 'To review', 'Dormant', 'Ruled out', 'Active application', 'Not placed', 'Outstanding', 'Needs board check'];
 
 // One filter chip's test; stance chips match the stance, the last two match what the records say.
 const matches = (c: Company, f: string) => f === 'All' ? Boolean(c.stance) || Boolean(activeApplication(c))
@@ -29,14 +30,16 @@ export function CompaniesPage() {
 
     const all = data ?? [];
     const filter = params.get('status') ?? 'All';
-    const rows = all.filter((c) => matches(c, filter));
+    const monitoring = monitoringStatuses(all, postings, new Date().toISOString());
+    const match = (c: Company, f: string) => f === 'Needs board check' ? monitoring.get(c.key)?.needsAttention : matches(c, f);
+    const rows = all.filter((c) => match(c, filter));
     const pick = (s: string) => setParams(s === 'All' ? {} : { status: s }, { replace: true });
 
     return (
         <>
             <div className="chips">
                 {['All', ...STATUSES].map((s) => (
-                    <Chip key={s} on={filter === s} onClick={() => pick(s)}>{s}<span className="n">{all.filter((c) => matches(c, s)).length}</span></Chip>
+                    <Chip key={s} on={filter === s} onClick={() => pick(s)}>{s}<span className="n">{all.filter((c) => match(c, s)).length}</span></Chip>
                 ))}
                 <span className="chips-gap" />
                 <Button type="button" aria-expanded={adding} onClick={() => setAdding((x) => !x)} title="Track a company by name. It starts at Watching and a model fills in its facts.">Add company</Button>
@@ -48,7 +51,7 @@ export function CompaniesPage() {
             {rows.length === 0 ? <p className="empty">No companies with this status.</p> : (
                 <div className="table-box">
                     <table className="list">
-                        <thead><tr><th scope="col">Company</th><th scope="col">Stance</th><th scope="col">What they do</th><th scope="col">Postings</th><th scope="col">Last checked</th></tr></thead>
+                        <thead><tr><th scope="col">Company</th><th scope="col">Stance</th><th scope="col">What they do</th><th scope="col">Postings</th><th scope="col">Board monitoring</th></tr></thead>
                         <tbody>
                             {rows.map((c) => (
                                 <LinkRow key={c.key} to={`/companies/${c.key}`}>
@@ -56,7 +59,7 @@ export function CompaniesPage() {
                                     <td className="small nowrap">{c.stance || 'Not placed'}</td>
                                     <td className="small clamp1 clamp1-cell"><RichText text={c.domain} /></td>
                                     <td className="num">{postings.filter((p) => p.companyKey === c.key).length || ''}</td>
-                                    <td className="nowrap small num muted">{c.lastChecked}</td>
+                                    <td className="small">{monitoring.get(c.key)?.text}</td>
                                 </LinkRow>
                             ))}
                         </tbody>

@@ -6,6 +6,7 @@ import { ActionButton } from '../toast';
 import { SETTINGS, shown } from '../../../lib/settings.js';
 import { DEFAULT_ROLE, DEFAULT_ROLE_NOT, QA_ROLE, QA_ROLE_NOT, hasWord, rejectReason, words } from '../../../lib/titleWords.js';
 import { Choice, Tabs } from './ui';
+import { SEARCH_DEFAULTS, SEARCH_LIMITS } from '../../../lib/searchSettings.js';
 
 type Tab = keyof typeof SETTINGS;
 type Lists = Record<string, string[]>;
@@ -183,10 +184,36 @@ function ProfileTab({ d }: { d: ReturnType<typeof useDraft<ProfileValue>> }) {
                     <span className="muted small">One line per score. Searches use this to sort leads into Strong fit, Good fit, Maybe and Low fit.</span>
                     <textarea rows={6} maxLength={4000} value={String(v.fitRubric ?? '')} onChange={(e) => d.set({ fitRubric: e.target.value })} />
                 </label>
+                <label className="settings-field wide">Company and industry exclusions
+                    <span className="muted small">Explicit exclusions. Preferences and concerns belong in your instructions.</span>
+                    <textarea rows={4} maxLength={2000} value={String(v.exclusions ?? '')} onChange={(e) => d.set({ exclusions: e.target.value })} />
+                </label>
+                <label className="settings-field wide">Pay tie-break rule
+                    <input maxLength={600} value={String(v.tieBreak ?? '')} onChange={(e) => d.set({ tieBreak: e.target.value })} />
+                </label>
             </section>
             <SaveBar dirty={d.dirty} label="Save profile" save={async () => { await d.save(); setFloorText(null); }} discard={() => { d.discard(); setFloorText(null); }} problem={problem} />
         </>
     );
+}
+
+type SearchValue = Record<keyof typeof SEARCH_DEFAULTS, number>;
+const SEARCH_FIELDS: [keyof SearchValue, string, string][] = [
+    ['maxQueries', 'Queries per searcher', 'Search requests per run. The model reports usage; this is an instructed limit.'],
+    ['maxCandidates', 'Candidates per searcher', 'Stop screening at this limit and record where to continue.'],
+    ['sourcesPerRun', 'Culture sources per run', 'Assign a small number of source ecosystems. Unfinished work stays due.'],
+    ['verticalsPerRun', 'Industries per vertical run', 'Work through this many scheduled or selected industries per run.'],
+];
+function SearchTab({ d }: { d: ReturnType<typeof useDraft<SearchValue>> }) {
+    const problem = SEARCH_FIELDS.some(([key]) => !Number.isInteger(d.value[key]) || d.value[key] < 1 || d.value[key] > SEARCH_LIMITS[key]) ? 'Use whole numbers within the limits shown.' : undefined;
+    return <>
+        <p>Give each discovery run a bounded assignment. Unfinished work is recorded for the next run. Board sweeps keep their existing schedule.</p>
+        <section className="card settings-grid">{SEARCH_FIELDS.map(([key, label, hint]) => <label className="settings-field" key={key}>{label}
+            <span className="muted small">{hint} Range: 1–{SEARCH_LIMITS[key]}.</span>
+            <input type="number" min={1} max={SEARCH_LIMITS[key]} value={d.value[key]} onChange={(e) => d.set({ [key]: Number(e.target.value) })} />
+        </label>)}</section>
+        <SaveBar dirty={d.dirty} label="Save search limits" save={d.save} discard={d.discard} problem={problem} />
+    </>;
 }
 
 // Settings: the owner files a person tunes most, edited here instead of in the repo. Each tab saves as one commit.
@@ -194,13 +221,15 @@ export function SettingsPage() {
     const reasons = useDraft<ReasonsValue>('reasons');
     const titles = useDraft<Lists>('titles');
     const profile = useDraft<ProfileValue>('profile');
-    if (reasons.isPending || titles.isPending || profile.isPending) return <p className="empty">Loading…</p>;
+    const search = useDraft<SearchValue>('search');
+    if (reasons.isPending || titles.isPending || profile.isPending || search.isPending) return <p className="empty">Loading…</p>;
     return (
         <main className="page settings">
             <div className="head"><h1>Settings</h1><p className="muted">Each save is one commit to your repo. Searches use it from their next run.</p></div>
             <Tabs label="Settings" defaultValue="reasons" tabs={[
                 { value: 'reasons', label: <>Reasons{reasons.dirty && ' •'}</>, panel: <ReasonsTab d={reasons} /> },
                 { value: 'titles', label: <>Job titles{titles.dirty && ' •'}</>, panel: <TitlesTab d={titles} /> },
+                { value: 'search', label: <>Searches{search.dirty && ' •'}</>, panel: <SearchTab d={search} /> },
                 { value: 'profile', label: <>Profile{profile.dirty && ' •'}</>, panel: <ProfileTab d={profile} /> },
             ]} />
         </main>

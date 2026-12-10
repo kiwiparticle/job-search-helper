@@ -1,0 +1,6 @@
+{
+    "maxQueries": 20,
+    "maxCandidates": 20,
+    "sourcesPerRun": 3,
+    "verticalsPerRun": 1
+}

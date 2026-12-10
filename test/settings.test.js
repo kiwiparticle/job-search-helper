@@ -48,3 +48,12 @@ test('setSettings commits one file, creates a missing one, and turns a GitHub sh
     assert.equal(res.status, 409);
     assert.equal((await handleAction({ type: 'setSettings', tab: 'constructor' }, { gh })).status, 400);
 });
+
+test('search settings validate bounded assignments and keep unrelated keys', () => {
+    const before = shown('search', null);
+    const out = applySettings('search', '{"note":"keep"}', before, { ...before, maxQueries: 12, maxCandidates: 8 });
+    assert.equal(JSON.parse(out.text).maxQueries, 12);
+    assert.equal(JSON.parse(out.text).note, 'keep');
+    assert.equal(applySettings('search', null, before, { ...before, maxCandidates: 41 }).status, 400);
+    assert.equal(applySettings('search', null, before, { ...before, maxQueries: 0 }).status, 400);
+});

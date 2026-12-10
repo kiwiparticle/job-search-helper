@@ -8,7 +8,7 @@ import { ExtLink, PostingLink, RichText } from '../text';
 import { opinionsOf, runModelsText, useModels } from '../models';
 import { failedSearchers } from '../status';
 import { Tabs } from '@base-ui/react/tabs';
-import { Button, Choice } from './ui';
+import { Button, Choice, Fold } from './ui';
 
 const when = (run: string) => run.slice(0, 10);
 
@@ -157,6 +157,16 @@ function ChangesList({ run, report, companies }: { run: string; report: Report; 
     );
 }
 
+function DiscoveryCoverage({ discovery: d }: { discovery: NonNullable<Report['discovery']> }) {
+    return <Fold title={`Search coverage: ${d.counts.completed} completed · ${d.counts.partial} partial · ${d.counts.unfinished} unfinished`} defaultOpen={d.counts.partial + d.counts.unfinished > 0}>
+        <p className="muted small">Assigned limit per searcher: {d.budget.maxQueries} queries, {d.budget.maxCandidates} candidates. Usage and completion are model-reported. {d.deferred} assignments deferred.</p>
+        <div className="table-box"><table className="list">
+            <thead><tr><th scope="col">Assignment</th><th scope="col">Status</th><th scope="col">Work reported</th><th scope="col">Next step</th></tr></thead>
+            <tbody>{d.coverage.map(c => <tr key={c.id}><td>{c.name}</td><td>{c.status}</td><td>{c.reports.map(r => <div key={r.model}>{r.model}: {r.queries ?? '?'} queries, {r.candidates ?? '?'} candidates{r.budgetExceeded && <strong> · over assigned limit</strong>}{r.evidence && <div className="muted small">{r.evidence}</div>}</div>)}</td><td>{c.continuation ?? '—'}</td></tr>)}</tbody>
+        </table></div>
+    </Fold>;
+}
+
 const TABS = [['leads', 'Leads'], ['skipped', 'Skipped'], ['changes', 'Ledger changes']] as const;
 
 // One run: pick it in the title bar, then look at what it found, what it skipped and what it changed.
@@ -191,6 +201,8 @@ export function RunPage() {
                 <Link to="/runs" className="small">All runs</Link>
             </div>
             {report && <SearcherFailures report={report} />}
+            {report?.discovery && <DiscoveryCoverage discovery={report.discovery} />}
+            {report?.notes?.map((note, i) => <p key={i} className="muted small">{note}</p>)}
             <Tabs.Root value={tab} onValueChange={(id) => setParams({ tab: id }, { replace: true })}>
             <Tabs.List className="folder" aria-label="Run results">
                 {TABS.map(([id, label]) => (
