@@ -1,7 +1,7 @@
 import { Pay } from '../text';
 import { CompanyLink, OutstandingMark } from './CompanyLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { notesOf } from '../../../lib/notes.js';
 import { belowFloor, dayText, FIT_LABEL, fitIndex, fingerprintScore, isOutstanding, rowStamp, utcClock } from '../format';
 import { rescoreCount } from '../../../lib/newQueue.js';
@@ -147,19 +147,17 @@ export function NewPage() {
     const recheckCount = useMemo(() => rescoreCount(companies, postings), [companies, postings]);
     const recheckAll = useMemo(() => rescoreCount(companies, postings, { wide: true }), [companies, postings]);
     const [params, setParams] = useSearchParams();
-    const detail = useRef<HTMLDivElement>(null);
-    const bringDetail = useRef(false);
     const [seen, setSeen] = useState(loadSeen);
     const item = params.get('item');
     const open = params.get('open') === '1';
     const navigate = useNavigate();
-    const location = useLocation();
-    // Runs after the new detail has mounted (it remounts on each pick), so the scroll hits the right node.
-    useEffect(() => {
-        if (!bringDetail.current) return;
-        bringDetail.current = false;
-        detail.current?.scrollIntoView?.({ block: 'start' });
-    }, [item]);
+    // Back returns to the list entry this page pushed; opened straight from a link there is none, so drop `open` instead.
+    const pushed = useRef(false);
+    const leaving = useRef(false);
+    const backToList = () => {
+        if (pushed.current) { pushed.current = false; navigate(-1); }
+        else setParams(item ? { item } : {}, { replace: true });
+    };
 
     // Each item gets a URL-safe id: kind, company key, then the posting id (or proposal id).
     const groupRank = (kind: string) => GROUPS.findIndex(([k]) => k === kind);
@@ -179,8 +177,14 @@ export function NewPage() {
     const selected = rows.find((r) => r.id === selId);
     useEffect(() => {
         lastIds.current = ids;
+        // On a phone, deciding on the open item (skip, save…) goes back to the list where it was. Once only: renders
+        // before the navigation lands would otherwise pick a neighbour and undo it.
+        if (open && item && !ids.includes(item) && (leaving.current || gone >= 0)) {
+            if (!leaving.current) { leaving.current = true; backToList(); }
+            return;
+        }
+        leaving.current = false;
         if (item && selId && selId !== item) {
-            if (gone >= 0 && isNarrow()) bringDetail.current = true; // on mobile, show the job that took its place from the top
             setParams({ item: selId, ...(open && { open: '1' }) }, { replace: true }); // keep the URL on the new pick
         }
     });
@@ -202,11 +206,9 @@ export function NewPage() {
     const select = (id: string, postingId?: string) => {
         markRead(postingId);
         // Narrow: the item opens as its own screen, a new history entry, so Back returns to the list.
-        if (isNarrow()) setParams({ item: id, open: '1' });
+        if (isNarrow()) { pushed.current = true; setParams({ item: id, open: '1' }); }
         else setParams({ item: id }, { replace: true });
     };
-    // Opened straight from a link there is no list behind it: go to the list instead of leaving the site.
-    const backToList = () => (location.key === 'default' ? setParams({ item: selId ?? '' }, { replace: true }) : navigate(-1));
     const markSeen = (found: Found[]) => act({ type: 'markSeen', seen: found.map(goneEntry) }, found.length === 1 ? 'Marked seen.' : `Marked ${found.length} postings seen.`);
 
     // One row of the queue, two lines: company and time, then role and pay (a new company shows what it does).
@@ -310,7 +312,7 @@ export function NewPage() {
                             </Fold>
                         )}
                     </div>
-                    <div className="split-detail" ref={detail} key={selId}>
+                    <div className="split-detail" key={selId}>
                         <button type="button" className="link back-to-list" onClick={backToList}>← Back to the list</button>
                         {panel()}
                     </div>

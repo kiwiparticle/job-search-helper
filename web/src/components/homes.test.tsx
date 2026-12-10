@@ -254,20 +254,21 @@ test('New: on a phone, an item opens as its own screen and Back returns to the l
     await waitFor(() => expect(container.querySelector('.split')).not.toHaveClass('split-open'));
 });
 
-test('New: on a phone, deciding scrolls to the job that took its place', async () => {
-    companies = [company(), company({ name: 'Y Corp', key: 'y' })];
-    postings = [lead({}), lead({ id: 'p2', companyKey: 'y', role: 'Principal Engineer' })];
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    vi.stubGlobal('matchMedia', () => ({ matches: true }));
-    wrap(<NewPage />, '/new?item=lead:x:p1');
-    const detail = await screen.findByRole('article', { name: 'Staff Engineer job' });
-    expect(scroll).not.toHaveBeenCalled(); // landing on a link doesn't scroll
-    postings = [postings[1]]; // the refetch after Skip no longer has it
-    await userEvent.click(within(detail).getByRole('button', { name: 'Skip this role' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Skip without a reason' }));
-    expect(await screen.findByRole('article', { name: 'Principal Engineer job' })).toBeInTheDocument();
-    await waitFor(() => expect(scroll).toHaveBeenCalled());
+test('New: on a phone, deciding on an open job goes back to the list', async () => {
+    for (const [at, viaList] of [['/new?item=lead:x:p1&open=1', false], ['/new', true]] as const) {
+        companies = [company(), company({ name: 'Y Corp', key: 'y' })];
+        postings = [lead({}), lead({ id: 'p2', companyKey: 'y', role: 'Principal Engineer' })];
+        vi.stubGlobal('matchMedia', () => ({ matches: true }));
+        const { container, unmount } = wrap(<NewPage />, at);
+        if (viaList) await userEvent.click(await screen.findByRole('button', { name: /Staff Engineer/ }));
+        const detail = await screen.findByRole('article', { name: 'Staff Engineer job' });
+        expect(container.querySelector('.split')).toHaveClass('split-open');
+        postings = [postings[1]]; // the refetch after Skip no longer has it
+        await userEvent.click(within(detail).getByRole('button', { name: 'Skip this role' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Skip without a reason' }));
+        await waitFor(() => expect(container.querySelector('.split')).not.toHaveClass('split-open'));
+        unmount();
+    }
 });
 
 test('New: the selected item lives in ?item=and clicking another row changes it', async () => {
