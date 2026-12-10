@@ -202,3 +202,16 @@ test('the nav New count is the queue length; saved jobs are not counted', async 
     const link = await screen.findByRole('link', { name: /^New\d/ });
     await waitFor(() => expect(link).toHaveTextContent(/^New1$/));
 });
+
+test('Back to top appears once scrolled past a screen and scrolls up', async () => {
+    open('/jobs');
+    await screen.findByRole('button', { name: /^Search\b/ });
+    expect(screen.queryByRole('button', { name: 'Back to top' })).toBeNull();
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    Object.defineProperty(window, 'scrollY', { value: window.innerHeight + 10, configurable: true });
+    fireEvent.scroll(window);
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to top' }));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+});

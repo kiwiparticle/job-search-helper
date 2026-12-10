@@ -104,6 +104,19 @@ function StatusLink() {
 }
 
 // A line under the bar when the page's GitHub token has expired, can't reach the repo, or expires within 14 days.
+// Narrow screens stack list over detail, so a long page needs a way back up. Shown once scrolled past a screen; CSS hides it on wide screens.
+function ToTop() {
+    const [shown, setShown] = useState(false);
+    useEffect(() => {
+        const on = () => setShown(window.scrollY > window.innerHeight);
+        on();
+        window.addEventListener('scroll', on, { passive: true });
+        return () => window.removeEventListener('scroll', on);
+    }, []);
+    if (!shown) return null;
+    return <button type="button" className="to-top" aria-label="Back to top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>↑ Top</button>;
+}
+
 function TokenNotice() {
     const n = tokenNotice(useToken().data);
     return n && <div role="status" className={`token-notice token-notice-${n.level}`}>{n.text}</div>;
@@ -177,6 +190,7 @@ export function AppShell() {
             </header>
             <TokenNotice />
             <main className="shell"><Outlet /></main>
+            <ToTop />
             <ScrollRestoration />
         </>
     );

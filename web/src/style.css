@@ -674,3 +674,7 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 .settings-save { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--rule); background: var(--ground); }
 .settings-save > span { margin-right: auto; }
 .settings-dirty { color: var(--amber-ink); }
+
+/* Back-to-top on narrow screens, bottom left (run cards sit bottom right). */
+.to-top { position: fixed; left: 16px; bottom: 16px; z-index: 20; box-shadow: 0 4px 16px rgb(0 0 0 / 0.4); }
+@media (min-width: 900px) { .to-top { display: none; } }
