@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHmac } from 'node:crypto';
+import { sqliteD1 } from './sqliteD1.js';
+import { handleHook, statusFromDb, activityFromDb } from '../functions/lib/ghRuns.js';
+
+const SECRET = 's3cret';
+const db = async () => { const d = sqliteD1(); await d.exec(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8')); return d; };
+const send = (d, event, payload, sig) => {
+    const body = JSON.stringify(payload);
+    return handleHook(new Request('https://x/api/github-hook', { method: 'POST', body, headers: {
+        'x-github-event': event, 'x-hub-signature-256': sig ?? `sha256=${createHmac('sha256', SECRET).update(body).digest('hex')}`,
+    } }), { db: d, secret: SECRET });
+};
+const now = () => new Date().toISOString();
+const run = (id, status, extra = {}) => ({ workflow_run: { id, name: 'search', display_title: `search tracked ${id}`, status, conclusion: null, created_at: now(), run_started_at: now(), updated_at: now(), html_url: `https://gh/${id}`, ...extra } });
+
+test('hook: bad or missing signature is refused and writes nothing', async () => {
+    const d = await db();
+    assert.equal((await send(d, 'workflow_run', run(1, 'queued'), 'sha256=00')).status, 401);
+    assert.equal((await handleHook(new Request('https://x', { method: 'POST', body: '{}' }), { db: d, secret: '' })).status, 404);
+    assert.deepEqual((await (await activityFromDb({ db: d })).json()).runs, []);
+});
+
+test('hook: runs and their step show on Status until completed; Activity keeps them', async () => {
+    const d = await db();
+    await send(d, 'workflow_run', run(1, 'queued'));
+    await send(d, 'workflow_run', run(1, 'in_progress'));
+    await send(d, 'workflow_job', { workflow_job: { run_id: 1, name: 'search (claude)', status: 'in_progress', started_at: now() } });
+    let status = (await (await statusFromDb({ db: d })).json()).runs;
+    assert.deepEqual(status.map((r) => [r.title, r.status, r.step]), [['search tracked 1', 'in_progress', 'search (claude)']]);
+    // An older run event arriving late changes nothing.
+    await send(d, 'workflow_run', run(1, 'queued', { updated_at: '2000-01-01T00:00:00Z' }));
+    assert.equal((await (await statusFromDb({ db: d })).json()).runs[0].status, 'in_progress');
+    await send(d, 'workflow_job', { workflow_job: { run_id: 1, name: 'search (claude)', status: 'completed', completed_at: now() } });
+    await send(d, 'workflow_run', run(1, 'completed', { conclusion: 'success', updated_at: new Date(Date.now() + 1000).toISOString() }));
+    status = (await (await statusFromDb({ db: d })).json()).runs;
+    assert.deepEqual(status, []);
+    const activity = (await (await activityFromDb({ db: d })).json()).runs;
+    assert.deepEqual(activity.map((r) => [r.id, r.status, r.conclusion, 'step' in r]), [[1, 'completed', 'success', false]]);
+});
+
+test('hook: a successful schedule tick is dropped; an empty table seeds once from GitHub', async () => {
+    const d = await db();
+    await send(d, 'workflow_run', run(5, 'in_progress', { name: 'schedule' }));
+    await send(d, 'workflow_run', run(5, 'completed', { name: 'schedule', conclusion: 'success', updated_at: new Date(Date.now() + 1000).toISOString() }));
+    let calls = 0;
+    const gh = { listRecentRuns: async () => { calls++; return [run(7, 'completed', { conclusion: 'failure' }).workflow_run, run(6, 'completed', { name: 'schedule', conclusion: 'success' }).workflow_run]; } };
+    assert.deepEqual((await (await activityFromDb({ db: d, gh })).json()).runs.map((r) => r.id), [7]);
+    await activityFromDb({ db: d, gh });
+    assert.equal(calls, 1);
+});

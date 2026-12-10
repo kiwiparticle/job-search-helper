@@ -63,3 +63,12 @@ test('middleware names missing settings, never values, before any auth', async (
     assert.match(text, /ACCESS_TEAM_DOMAIN, OWNER_EMAIL, GITHUB_TOKEN not set/);
     assert.doesNotMatch(text, /secret-aud/);
 });
+
+test('middleware lets only POST /api/github-hook through without an Access token', async () => {
+    const env = { ACCESS_TEAM_DOMAIN: 't', ACCESS_AUD: 'a', OWNER_EMAIL: 'o@x', GITHUB_REPO: 'a/b', GITHUB_TOKEN: 'k' };
+    const through = await onRequest({ request: new Request('https://x/api/github-hook', { method: 'POST' }), env, next: () => new Response('next') });
+    assert.equal(await through.text(), 'next');
+    for (const req of [new Request('https://x/api/github-hook'), new Request('https://x/api/status', { method: 'POST' })]) {
+        assert.equal((await onRequest({ request: req, env, next: () => assert.fail('passed') })).status, 403);
+    }
+});

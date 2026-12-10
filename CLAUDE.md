@@ -56,6 +56,7 @@ Database `job-search`, bound as `DB`. Schema `db/schema.sql`. Each row is one re
 | `tune` | tune-run proposals: one find/replace in an allowed file with its `baseSha` (`open`, `applying`, `applied`, `dismissed`, `stale`) | tune finish, page `applyTune`/`dismissTune`, `bin/tune-apply.js` |
 | `history` | history excerpts from the v1 migration (nothing writes it now) | none |
 | `finished_runs` | one row per finished run/ask/fill, with the change list Undo needs | the same finish batch |
+| `gh_runs` | GitHub Actions runs for Status (unversioned mirror, newest 300) | `POST /api/github-hook` |
 
 - **Versioned writes.** Every UPDATE/DELETE names the version it read and is followed by `INSERT INTO guard (ok) SELECT 0 WHERE changes() = 0`. A moved version fails the CHECK and aborts the whole batch. `lib/store.js` `writeRows` turns that into `409 stale write`. Only write D1 through `writeRows`.
 - **Delta reads.** Each `writeRows` batch that writes companies or postings bumps `meta.seq` once, stamps those rows' `seq` and records deletes in `deleted`. `/api/companies` and `/api/postings` send `x-seq` with a full load; `?since=<seq>` returns only rows and deleted ids after it (`deltaJson`, over 700 rows says `full`). The page keeps the seq in its cache. A write that skips `writeRows` is never seen by an open page.
@@ -178,12 +179,12 @@ Run folders: `runs/YYYY-MM-DD-<workflow>-HHMMSS`. `job` runs screen one posting 
 - **Passed:** model passes (counted in the nav) and a Filtered chip for sweep-filter passes (not counted).
 - **Actions:** one endpoint, `POST /api/action` (`functions/lib/handlers.js`). The `ACTIONS` registry (`web/src/actions.ts`) drives `ActionModal`, `OpenAction` and `Actions ▾`. Confirm before: Rule out, a stance change or second application with an active application, Delete application, Merge companies.
 - **Working status:** `useActiveRuns` matches workflow `run-name` titles (`ask <company>`, `job <company> | <role>`, `kit ...`, `review ...`, `revise ...`, `piece ...`). Change a title and the page stops matching. The bar names the working model from job names: `search (<id>)`, `review (<id>)`, and `run (<ids>)` on every other workflow's model job.
-- **GitHub polls are cached** (`functions/lib/ghCache.js`, Cloudflare Cache API): `/api/status` and `/api/activity` 30 s, `/api/token` 10 min, shared by every tab and device; a successful action forgets status and activity. The page token shares the owner's 5,000-an-hour GitHub limit with their `gh` CLI.
+- **Runs on Status come from a webhook** (`functions/lib/ghRuns.js`, table `gh_runs`): GitHub posts `workflow_run` and `workflow_job` events to `POST /api/github-hook`, the one path the middleware and a Cloudflare Access Bypass app let through without an Access token; the handler checks `x-hub-signature-256` against `GITHUB_WEBHOOK_SECRET`. `/api/status` and `/api/activity` then read only D1 (an empty table seeds once from GitHub). A run with no event for 12 h drops off Status. Without the secret they poll GitHub through a 30 s shared cache (`functions/lib/ghCache.js`); `/api/token` is cached 10 min. One-time setup: `bin/setup-webhook.sh https://<domain>`. The page token shares the owner's 5,000-an-hour GitHub limit with their `gh` CLI.
 - **Times** are shown in the browser's zone (`web/src/format.ts`). Page tests pin `TZ` to America/New_York.
 - **Safety:** model text renders as text nodes; `safeHref` allows only http(s) and same-site; `RichText` renders only links and bold.
 - Every row tied to a position shows its posting link (`PostingLink`; New's rows have it in the pane). Company-wide actions confirm first; a single role is skipped with "Skip this role". A re-render must not lose scroll or typed text.
 - **Design:** use the frontend-design and design-taste-frontend skills before any new page layout or a visual change you choose yourself, not before CSS tweaks the owner specifies.
-- **Backend secrets** (Cloudflare, never in the repo): `ACCESS_AUD`, `ACCESS_TEAM_DOMAIN`, `GITHUB_REPO`, `GITHUB_TOKEN`, `OWNER_EMAIL`.
+- **Backend secrets** (Cloudflare, never in the repo): `ACCESS_AUD`, `ACCESS_TEAM_DOMAIN`, `GITHUB_REPO`, `GITHUB_TOKEN`, `OWNER_EMAIL`, and optional `GITHUB_WEBHOOK_SECRET`.
 
 ## Commands
 

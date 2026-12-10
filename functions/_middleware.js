@@ -8,6 +8,8 @@ export async function onRequest({ request, env, next }) {
     // Names only, never values: tells a half-set-up install what is left.
     const missing = SETTINGS.filter((k) => !env[k]);
     if (missing.length) return new Response(`Setup incomplete: ${missing.join(', ')} not set. Run node bin/setup.js.\n`, { status: 503 });
+    // GitHub's webhook carries no Access token; its handler checks GitHub's signature instead.
+    if (request.method === 'POST' && new URL(request.url).pathname === '/api/github-hook') return next();
     fetchCerts ??= accessCertsFetcher(env.ACCESS_TEAM_DOMAIN);
     try {
         await verifyAccessJwt(request.headers.get('cf-access-jwt-assertion'), {
