@@ -167,7 +167,8 @@ test('New rows hold no actions; the detail pane has every action', async () => {
     await waitFor(() => expect(posts).toHaveLength(4));
     await userEvent.click(within(detail).getByRole('button', { name: 'Actions ▾' }));
     expect(await screen.findByRole('menuitem', { name: 'Make application kit' })).toBeInTheDocument();
-    const own = screen.getByRole('menuitem', { name: 'Open in its own tab' });
+    expect(screen.queryByRole('menuitem', { name: 'Open in its own tab' })).toBeNull();
+    const own = within(detail).getByRole('link', { name: 'Lead Role' });
     expect(own).toHaveAttribute('href', '#/jobs/l1');
     expect(own).toHaveAttribute('target', '_blank');
     expect(within(detail).queryByRole('link', { name: 'Open job page' })).toBeNull();

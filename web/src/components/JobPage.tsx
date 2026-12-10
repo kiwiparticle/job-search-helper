@@ -104,8 +104,8 @@ function AssessmentBlock({ posting }: { posting: WriteUp }) {
 // What the actions need to know about a job. A posting has all of it; a job entry with no posting yet has its key as id.
 export type JobRef = { id: string; role: string; url?: string; leadKey: string };
 
-// Save, Skip and the Actions menu. `review` (an unjudged role) puts Review first; `openLink` (the New pane) adds "Open in its own tab".
-export function JobActions({ company, job, review, openLink }: { company: Company; job: JobRef; review?: boolean; openLink?: boolean }) {
+// Save, Skip and the Actions menu. `review` (an unjudged role) puts Review first.
+export function JobActions({ company, job, review }: { company: Company; job: JobRef; review?: boolean }) {
     const ctx = { company: company.name, role: job.role, url: job.url, postingId: job.id, leadKey: job.leadKey };
     const body = { company: company.name, postingId: job.id, leadKey: job.leadKey, role: job.role, url: job.url };
     const kit = new URLSearchParams({ company: company.name, role: job.role, postingId: job.id, ...(job.url && { url: job.url }) });
@@ -135,7 +135,6 @@ export function JobActions({ company, job, review, openLink }: { company: Compan
             <Decide kind="skip" body={body} done={`Skipped ${job.role} at ${company.name}.`} title="Hide this one role. The company stays tracked.">Skip this role</Decide>
             <ActionsMenu item="job" ctx={ctx} omit={[...(review ? ['reviewJob'] : []), ...(applying ? ['markApplied'] : [])]}>
                 <Tip text="Draft a resume and cover letter for this job. One model writes, the other critiques."><Menu.Item className="menu-item" render={<Link to={`/kits?${kit}`} />}>Make application kit</Menu.Item></Tip>
-                {openLink && <Menu.Item className="menu-item" render={<a href={`#/jobs/${job.id}`} target="_blank" rel="noopener" />}>Open in its own tab</Menu.Item>}
             </ActionsMenu>
         </div>
     );
@@ -247,10 +246,11 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
             {/* A direct child of the card, so it stays pinned while the whole card scrolls. */}
             <div className="head-line">
                 <span className="head-who"><CompanyLink company={company} />{company.stance && <Tag>{company.stance}</Tag>}{posting && <JobTags company={company} posting={posting} kits={kits} />}</span>
-                <JobActions company={company} job={job} review={unjudged} openLink={openLink} />
+                <JobActions company={company} job={job} review={unjudged} />
             </div>
             <header className="job-head">
-                <h2>{job.role}</h2>
+                {/* In the New pane the title opens the job's own page in a new tab. */}
+                <h2>{openLink ? <a href={`#/jobs/${job.id}`} target="_blank" rel="noopener">{job.role}</a> : job.role}</h2>
                 {app?.outcome === 'applied' && <div className="actions"><StageControls company={company} app={app} /><span className="small"><NextStep app={app} /></span></div>}
             </header>
             {e?.state === 'skipped' && <p className="small"><Tag>Skipped</Tag> {e.reasons?.filter((r: { state: string; reason: string }) => r.state === 'skipped' && r.reason).pop()?.reason}</p>}
