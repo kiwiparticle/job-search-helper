@@ -410,6 +410,15 @@ test('markSeen across two companies is one batch', async () => {
     assert.equal((await stored(db, 'quillfeather')).applications[0].seenGone, '2026-11-11');
 });
 
+test('markSeen with update marks a saved job\'s search update seen', async () => {
+    const db = await seededDb(rec('Ostrander', { jobs: { 'key:1': { state: 'saved', role: 'A', at: 'd' } } }));
+    const [status] = await act(fakeGithub({}), db, { type: 'markSeen', seen: [{ company: 'Ostrander', postingId: 'key:1', update: '2026-12-10-vertical-1' }] });
+    assert.equal(status, 200);
+    const job = (await stored(db, 'ostrander')).jobs['key:1'];
+    assert.equal(job.seenUpdate, '2026-12-10-vertical-1');
+    assert.equal(job.seenGone, undefined);
+});
+
 test('kit with a postingId saves the job first, then dispatches with posting_id', async () => {
     const db = await seededDb(rec('Ostrander'));
     const gh = fakeGithub({});

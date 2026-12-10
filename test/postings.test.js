@@ -186,3 +186,22 @@ test('a feed role is judged when the model links the company posting instead of 
     assert.equal(r.postings.find((p) => p.id === 'wwr:e42d8a53').modelSays, 'pass');
     assert.equal(r.postings.length, 1);
 });
+
+test('a search that changes a saved job records the update; rewording and unsaved jobs do not', () => {
+    const saved = { ...blankCompany('Acme'), stance: 'Watching', jobs: { 'greenhouse:1': { state: 'saved', role: 'Staff Engineer', leadKey: 'acme::staffengineer', at: '2026-11-19' } } };
+    let s = go({ companies: [saved], postings: [] }, '2026-12-01-daily', [lead({ pay: 'Not posted', fit: 3 })]);
+    assert.equal(s.postings[0].update, undefined); // first sighting: nothing to compare
+    s = go(s, '2026-12-02-daily', [lead({ pay: '$185,300–$276,000 (Built In copy)', fit: 4 })]);
+    assert.deepEqual(s.postings[0].update, { run: '2026-12-02-daily', what: ['pay found', 'fit 3→4'] });
+    s = go(s, '2026-12-03-daily', [lead({ pay: '$185.3k–$276k', fit: 4 })]);
+    assert.equal(s.postings[0].update.run, '2026-12-02-daily'); // same amounts, reworded
+    s = go(s, '2026-12-04-daily', [], [lead({ pay: '$185.3k–$276k', fit: 4 })]);
+    assert.deepEqual(s.postings[0].update, { run: '2026-12-04-daily', what: ['pay found', 'fit 3→4', 'now a pass'] }); // unseen changes add up
+    s.companies[0].jobs['greenhouse:1'].seenUpdate = '2026-12-04-daily';
+    s = go(s, '2026-12-05-daily', [lead({ pay: '$190k–$280k', fit: 4 })]);
+    assert.deepEqual(s.postings[0].update, { run: '2026-12-05-daily', what: ['pay changed', 'now a lead'] });
+
+    let u = go(empty, '2026-12-01-daily', [lead({ pay: '', fit: 3 })]);
+    u = go(u, '2026-12-02-daily', [lead({ pay: '$200k', fit: 5 })]);
+    assert.equal(u.postings[0].update, undefined);
+});

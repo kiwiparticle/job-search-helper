@@ -247,3 +247,13 @@ test('watched: a flagged company lists every role first seen since the flag, jud
     assert.ok(items.every((i) => i.kind === 'flagged'), 'not listed again as lead or unjudged');
     assert.deepEqual(newQueue([{ ...watched, flag: undefined }], postings), []);
 });
+
+test('updated: a saved job with an unseen search update shows until marked seen', () => {
+    const update = { run: '2026-12-10-vertical-1', what: ['pay found'] };
+    const saved = (entry = {}) => [co('Acme', { jobs: { 'key:p1': { state: 'saved', at: '2026-11-01', ...entry } } })];
+    assert.deepEqual(newQueue(saved(), [post({ update })]), [{ kind: 'updated', about: 'job', company: 'Acme', postingId: 'key:p1' }]);
+    assert.deepEqual(newQueue(saved({ seenUpdate: update.run }), [post({ update })]), []);
+    assert.deepEqual(newQueue(saved(), [post({ update, posted: 'no' })]), []);
+    assert.deepEqual(newQueue(saved(), [post()]), []);
+    assert.deepEqual(newQueue([co('Acme', { jobs: { 'key:p1': { state: 'skipped', at: '2026-11-01' } } })], [post({ update })]), []);
+});

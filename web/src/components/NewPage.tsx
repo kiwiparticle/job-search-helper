@@ -22,6 +22,7 @@ const GROUPS: [NewItem['kind'], string, string][] = [
     ['flagged', 'Flagged', 'Jobs and companies you flagged. A flagged company is watched: every new role found there shows here, judged or not.'],
     ['applying', 'Applying', 'You picked Apply. Send it, then Mark applied.'],
     ['lead', 'New leads', ''],
+    ['updated', 'Updated', 'Saved jobs a search changed since you last looked: new pay, a new fit score or a new verdict. They stay saved.'],
     ['unjudged', 'Found on boards, not reviewed', 'A script found these on companies\' own job boards and on remote-job boards, and title triage kept them. Judge roles judges exactly this list; a Tracked run also judges 30 a day, highest fit first. Judge one yourself any time.'],
     ['gone', 'Postings taken down', 'The daily check found these postings gone. They stay here until you mark them seen.'],
     ['proposal', 'Proposals from your questions', ''],
@@ -47,6 +48,7 @@ type Found ={ item: NewItem; id: string; company: Company; posting?: Posting };
 const fitRank = (found: Found) => fitIndex(found.posting?.fit);
 
 const goneEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, goneAt: posting!.goneAt });
+const updateEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, update: posting!.update!.run });
 
 function LeadBuckets({ group, row }: { group: Found[]; row: (found: Found) => React.ReactNode }) {
     if (group.every((f) => f.posting?.fit == null)) return <ul className="queue">{group.map(row)}</ul>;
@@ -210,6 +212,7 @@ export function NewPage() {
         else setParams({ item: id }, { replace: true });
     };
     const markSeen = (found: Found[]) => act({ type: 'markSeen', seen: found.map(goneEntry) }, found.length === 1 ? 'Marked seen.' : `Marked ${found.length} postings seen.`);
+    const markUpdatesSeen = (found: Found[]) => act({ type: 'markSeen', seen: found.map(updateEntry) }, found.length === 1 ? 'Marked seen.' : `Marked ${found.length} updates seen.`);
 
     // One row of the queue, two lines: company and time, then role and pay (a new company shows what it does).
     const queueRow = (found: Found) => {
@@ -247,6 +250,7 @@ export function NewPage() {
                         {posting && <span className={belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}><Pay posting={posting} suffix /></span>}
                     </span>
                     {found.item.watched && <span className="q-line"><span className="q-role muted small">New at a flagged company{posting?.modelSays === 'lead' ? ': lead' : posting?.modelSays === 'pass' ? ': passed' : ': not judged yet'}</span></span>}
+                    {found.item.kind === 'updated' && posting?.update && <span className="q-line"><span className="q-role muted small">Saved · {posting.update.what.join(', ')}</span></span>}
                     {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-line"><span className="q-role muted small">{posting.feed ? `via ${posting.feed} · ` : ''}Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span></span>}
                 </button>
             </li>
@@ -294,7 +298,8 @@ export function NewPage() {
                             return (
                                 <Fold key={kind} className="group" defaultOpen heading="h2" label={label} title={<>{label}<span className="n">{group.length}</span></>}
                                     aside={kind === 'unjudged' ? (judging ? <Button disabled>{judgingText(judging)}</Button> : <OpenAction def={JUDGE_ROLES} ctx={{ company: '', workflow: 'tracked' }}>Judge roles…</OpenAction>)
-                                        : kind === 'gone' ? <ActionButton title="Acknowledge every taken-down posting in this list." action={() => markSeen(group)}>Mark all seen</ActionButton> : null}>
+                                        : kind === 'gone' ? <ActionButton title="Acknowledge every taken-down posting in this list." action={() => markSeen(group)}>Mark all seen</ActionButton>
+                                        : kind === 'updated' ? <ActionButton title="Clear every update in this list. The jobs stay saved." action={() => markUpdatesSeen(group)}>Mark all seen</ActionButton> : null}>
                                     {why && <p className="small muted group-why">{why}</p>}
                                     {kind === 'lead' ? <LeadBuckets group={group} row={queueRow} /> : (
                                         <ul className="queue">

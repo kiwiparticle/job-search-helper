@@ -330,15 +330,17 @@ const actions = {
         await gh.dispatch('kit-revise.yml', { company: b.company, role: b.role, reviser: b.reviser, ...(b.note && { note: b.note }), ...(facts && { supplement: facts }) });
         return json(202, { ok: true });
     },
-    // Taken-down notices can span companies: one write, one batch. `seen` is [{ company, postingId, goneAt }].
+    // Taken-down notices and saved-job updates can span companies: one write, one batch.
+    // `seen` is [{ company, postingId, leadKey?, goneAt? | update? (the update's run) }].
     async markSeen(b, { db, today = defaultToday }) {
         if (!Array.isArray(b.seen) || !b.seen.length || b.seen.length > 500
-            || !b.seen.every((s) => str(s?.company, 120) && str(s.postingId, 200) && opt(s.goneAt, 40) && opt(s.leadKey, 300))) return bad('bad seen fields');
+            || !b.seen.every((s) => str(s?.company, 120) && str(s.postingId, 200) && opt(s.goneAt, 40) && opt(s.leadKey, 300) && opt(s.update, 80))) return bad('bad seen fields');
         const byKey = new Map();
         for (const s of b.seen) {
-            const g = byKey.get(companyKey(s.company)) ?? { postingIds: [], goneAtById: {}, leadKeyById: {} };
+            const g = byKey.get(companyKey(s.company)) ?? { postingIds: [], goneAtById: {}, leadKeyById: {}, updateById: {} };
             g.postingIds.push(s.postingId);
             if (s.goneAt) g.goneAtById[s.postingId] = s.goneAt;
+            if (s.update) g.updateById[s.postingId] = s.update;
             if (s.leadKey) g.leadKeyById[s.postingId] = s.leadKey;
             byKey.set(companyKey(s.company), g);
         }

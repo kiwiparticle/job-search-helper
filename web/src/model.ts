@@ -8,6 +8,7 @@ export type Outcome = 'applied' | 'rejected' | 'passed' | 'no response';
 
 export type JobEntry = { kitStartedAt?: string; // applying: when the kit run was dispatched
     state: 'saved' | 'applying' | 'skipped'; role: string; leadKey: string; url?: string; at: string; seenGone?: string; note?: string;
+    seenUpdate?: string; // the run of the last search update the owner marked seen (New's Updated group)
     reasons?: { state: 'saved' | 'applying' | 'skipped'; reason: string; at: string }[];
     fromSaved?: string; // the day a saved job was skipped; Passed offers it back
     // Jobs the owner added by hand: what the search knew of it then (set by the server).
@@ -61,6 +62,7 @@ export type Posting = {
     codex?: Verdict | null;
     assessment?: unknown;
     questions?: string[];
+    update?: { run: string; what: string[] }; // what a search changed on a saved job (lib/postings.js jobChanges)
     rescore?: { at: string; by: string; fitFrom: number | null; fitTo: number | null; fingerprintFrom?: number | null; fingerprintTo?: number | null; why: string };
 };
 
@@ -123,7 +125,7 @@ export type Company = {
 export type Job = { posting: Posting; company: Company; entry?: JobEntry };
 
 export type NewItem = {
-    kind: 'flagged' | 'applying' | 'lead' | 'unjudged' | 'gone' | 'proposal';
+    kind: 'flagged' | 'applying' | 'lead' | 'updated' | 'unjudged' | 'gone' | 'proposal';
     about: 'job' | 'company' | 'both';
     company: string;
     postingId?: string;

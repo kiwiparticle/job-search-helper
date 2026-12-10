@@ -530,3 +530,11 @@ test('setSendTo stores who to follow up with on an open application', () => {
     c.applications[0].outcome = 'rejected';
     throws(() => A.setSendTo(c, { applicationId: 'a1', sendTo: 'Dana', today }), 409, /not open/);
 });
+
+test('markSeen with an update marks only the job entry\'s update seen', () => {
+    const c = co({ jobs: { 'key:1': { state: 'saved', role: 'R', leadKey: 'x::r' } } });
+    A.markSeen(c, { postingIds: ['key:1'], updateById: { 'key:1': '2026-12-10-vertical-1' }, today });
+    assert.equal(c.jobs['key:1'].seenUpdate, '2026-12-10-vertical-1');
+    assert.equal(c.jobs['key:1'].seenGone, undefined);
+    assert.match(c.events.at(-1).text, /1 job update seen/);
+});
