@@ -16,10 +16,12 @@ const CATCHUP_HOURS = 24;
 const at = process.env.TICK_AT ? new Date(process.env.TICK_AT) : new Date();
 // A run of the workflow created since the slot started counts, however it was started. Search runs are titled `search <kind>`.
 function ran(id, slot) {
-    const { file, inputs } = dispatchOf(id);
+    const { file, title } = dispatchOf(id);
+    // `search vertical` must not count a `search vertical (preferred)` run, or the reverse.
+    const mine = (name) => !title || (name.startsWith(title) && (title.endsWith(')') || !name.startsWith(`${title} (preferred)`)));
     try {
         const runs = JSON.parse(execFileSync('gh', ['run', 'list', '--workflow', file, '--limit', '100', '--json', 'name,createdAt'], { encoding: 'utf8' }));
-        return runs.some((r) => new Date(r.createdAt) >= slot && (!inputs.workflow || r.name.startsWith(`search ${inputs.workflow}`)));
+        return runs.some((r) => new Date(r.createdAt) >= slot && mine(r.name));
     } catch { return true; } // can't tell: don't double-dispatch
 }
 const due = dueSince(cleanSchedule(raw), Number.isNaN(at.getTime()) ? new Date() : at, CATCHUP_HOURS, ran);

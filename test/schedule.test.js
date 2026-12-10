@@ -28,7 +28,7 @@ test('cleanSchedule drops unknown ids and bad entries', () => {
 });
 
 test('dispatchOf maps ids to workflow files', () => {
-    assert.deepEqual(dispatchOf('culture'), { file: 'search.yml', inputs: { workflow: 'culture' } });
+    assert.deepEqual(dispatchOf('culture'), { file: 'search.yml', inputs: { workflow: 'culture' }, title: 'search culture' });
     assert.deepEqual(dispatchOf('resolve'), { file: 'resolve-links.yml', inputs: {} });
     assert.deepEqual(dispatchOf('check-postings'), { file: 'check-postings.yml', inputs: {} });
 });
@@ -55,4 +55,10 @@ test('dueSince catches up a dropped slot within the window unless a run already 
     assert.deepEqual(dueSince(s, new Date('2026-11-24T12:05Z'), 6, (id, slot) => slot.toISOString() === '2026-11-24T10:00:00.000Z'), []);
     assert.deepEqual(dueSince(s, new Date('2026-11-24T17:05Z'), 6, (id) => id === 'sweep'), []);
     assert.deepEqual(dueSince(s, new Date('2026-11-24T23:05Z'), 6, none), []);
+});
+
+test('the Preferred vertical schedule dispatches a vertical run over the Preferred group', () => {
+    assert.deepEqual(dispatchOf('vertical-preferred'), { file: 'search.yml', inputs: { workflow: 'vertical', topic: '@Preferred' }, title: 'search vertical (preferred)' });
+    const e = { days: [2, 4, 6], hours: [11] };
+    assert.deepEqual(cleanSchedule({ 'vertical-preferred': e }), { 'vertical-preferred': e });
 });

@@ -1,6 +1,6 @@
 name: search
 
-run-name: ${{ inputs.workflow == 'job' && format('job {0} | {1}', inputs.job_company, inputs.job_role) || inputs.workflow == 'directed' && format('directed {0}', inputs.topic) || format('search {0}{1}', inputs.workflow, inputs.chain != '' && format(' (judge all board roles{1}, {0} more batches after this)', inputs.chain, inputs.shard != '' && format(', part {0}', inputs.shard) || '') || inputs.sweep_roles != '' && format(' (judge up to {0} board roles)', inputs.sweep_roles) || '') }}
+run-name: ${{ inputs.workflow == 'job' && format('job {0} | {1}', inputs.job_company, inputs.job_role) || inputs.workflow == 'directed' && format('directed {0}', inputs.topic) || inputs.workflow == 'vertical' && inputs.topic == '@Preferred' && 'search vertical (preferred)' || format('search {0}{1}', inputs.workflow, inputs.chain != '' && format(' (judge all board roles{1}, {0} more batches after this)', inputs.chain, inputs.shard != '' && format(', part {0}', inputs.shard) || '') || inputs.sweep_roles != '' && format(' (judge up to {0} board roles)', inputs.sweep_roles) || '') }}
 
 on:
   workflow_dispatch:

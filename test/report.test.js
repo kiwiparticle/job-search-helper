@@ -529,12 +529,13 @@ test('prepare vertical: no owner pick sweeps every Top vertical; an owner pick w
     mkdirSync(join(r, 'data'), { recursive: true });
     writeFileSync(join(r, 'data/verticals.json'), JSON.stringify([{ name: 'A', group: 'Top' }, { name: 'B', group: 'Preferred' }, { name: 'C', group: 'Top' }]));
     const read = async (topic) => {
-        const runDir = join(r, 'runs', `2026-11-18-vertical-${topic || 'none'}`);
+        const runDir = join(r, 'runs', `2026-11-18-vertical-${topic.replace('@', '') || 'none'}`);
         await prepareRun(db, r, runDir, 'vertical', '2026-11-18', undefined, { ...sweepNet, topic });
         return JSON.parse(readFileSync(join(runDir, 'context.json'), 'utf8')).topic;
     };
     assert.equal(await read(''), 'A;C');
     assert.equal(await read('B'), 'B');
+    assert.equal(await read('@Preferred'), 'B');
 });
 
 test('both searchers failed: finish completes with no leads and no company changed', async () => {

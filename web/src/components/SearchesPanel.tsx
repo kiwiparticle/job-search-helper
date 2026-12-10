@@ -17,6 +17,7 @@ export const WORKFLOWS: { id: string; label: string; models: boolean }[] = [
     { id: 'links', label: 'Find careers links', models: true },
     { id: 'culture', label: 'Weekly culture discovery', models: true },
     { id: 'vertical', label: 'Vertical sweep', models: true },
+    { id: 'vertical-preferred', label: 'Vertical sweep, Preferred', models: true },
     { id: 'reconcile', label: 'Weekly ledger reconcile', models: true },
     { id: 'sweep', label: 'Sweep job boards', models: false },
     { id: 'resolve', label: 'Find boards on careers pages', models: false },
@@ -39,8 +40,10 @@ function Rows({ onRun, onOther, onNav }: { onRun: (row: Row) => void; onOther: (
     return (
         <ul className="searches-list">
             {WORKFLOWS.map((row) => {
-                const summary = searchSummary(defaults, row.id, label);
-                const lastRun = row.models ? runs.find((r) => r.workflow === row.id)?.run : undefined;
+                const summary = searchSummary(defaults, row.id === 'vertical-preferred' ? 'vertical' : row.id, label);
+                // Both vertical rows run workflow `vertical`; the Preferred one is told apart by its `group`.
+                const lastRun = row.models ? runs.find((r) => (row.id === 'vertical-preferred' ? r.workflow === 'vertical' && r.group === 'Preferred'
+                    : r.workflow === row.id && !(row.id === 'vertical' && r.group === 'Preferred')))?.run : undefined;
                 const last = row.models ? runWhen(lastRun) : (() => {
                     const a = activity.find((r) => r.workflow === ACTIVITY_NAME[row.id]);
                     return a ? whenText(new Date(a.createdAt)) : '';
@@ -90,7 +93,8 @@ export function SearchesPanel({ onStarted, open, setOpen, anchor }: {
         setOpen(false);
         // Re-check spends a Claude run: it confirms with the job count first.
         if (row.id === 'rescore') { setChosen(row); return; }
-        if (await act({ type: 'run', workflow: row.id }, 'Run started. Progress shows in the bar.')) onStarted();
+        const body = row.id === 'vertical-preferred' ? { type: 'run', workflow: 'vertical', topic: '@Preferred' } : { type: 'run', workflow: row.id };
+        if (await act(body, 'Run started. Progress shows in the bar.')) onStarted();
     };
     return (
         <>

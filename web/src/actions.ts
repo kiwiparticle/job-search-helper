@@ -148,7 +148,9 @@ export const RUN_SEARCH: ActionDef = {
     title: (c) => `Run ${c.workflowLabel}`,
     submit: 'Start',
     params: [{ kind: 'verticals', name: 'topic', label: 'Verticals', show: (c) => c.workflow === 'vertical' }, { kind: 'searchModels' }],
-    body: (c, v, pick) => ({ type: 'run', workflow: c.workflow, ...(v.topic && { topic: v.topic }), ...pick }),
+    body: (c, v, pick) => (c.workflow === 'vertical-preferred'
+        ? { type: 'run', workflow: 'vertical', topic: '@Preferred', ...pick }
+        : { type: 'run', workflow: c.workflow, ...(v.topic && { topic: v.topic }), ...pick }),
     done: () => 'Run started. Progress shows in the bar.',
 };
 
