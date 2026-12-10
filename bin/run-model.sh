@@ -44,7 +44,8 @@ case $runner in
     # Prompt goes on stdin: --add-dir is variadic and swallows a trailing prompt argument.
     # Runs from the repo so Claude picks up this repo's context, not the caller's. A registry `model` (sonnet, opus) picks the model.
     # NO_WEB=1 (re-check, follow-up): no web tools at all, so a run that should read only its files can't fetch a page.
-    web="WebSearch,WebFetch,"; [ "${NO_WEB:-}" = 1 ] && web=""
+    # Web runs may also script their own fetches (bin/jobs.py, curl): one call checks many boards, no helper agent.
+    web="WebSearch,WebFetch,Bash(python3:*),Bash(curl:*),"; [ "${NO_WEB:-}" = 1 ] && web=""
     # Lean run: the prompt and instructions file are the whole brief. --setting-sources project drops the owner's
     # user hooks, plugins and output style; no MCP servers; no dev CLAUDE.md or auto-memory (DISABLE_* env).
     # Auto-compact at CLAUDE_COMPACT_WINDOW tokens (140k) so a long search stops re-reading 250k+ on every call;
@@ -53,7 +54,7 @@ case $runner in
     printf '%s' "$prompt" | (cd "$repo" && CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CODE_SUBAGENT_MODEL=${CLAUDE_SUBAGENT_MODEL:-haiku} \
       CLAUDE_CODE_AUTO_COMPACT_WINDOW=${CLAUDE_COMPACT_WINDOW:-140000} \
       timeout 50m claude -p ${mname:+--model "$mname"} --effort medium --setting-sources project --strict-mcp-config \
-      --allowedTools "${web}Read,Write,Edit,Bash(grep:*),Bash(ls:*),Bash($repo/bin/page-count.sh:*)" \
+      --allowedTools "${web}Read,Write,Edit,Bash(grep:*),Bash(ls:*),Bash(cat:*),Bash(sed:*),Bash(head:*),Bash(wc:*),Bash(mkdir:*),Bash(cd:*),Bash($repo/bin/page-count.sh:*)" \
       ${NO_WEB:+--disallowedTools "WebSearch,WebFetch"} \
       --add-dir "$out") >"$log" 2>&1
     rc=$? ;;
