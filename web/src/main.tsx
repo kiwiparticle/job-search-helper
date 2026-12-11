@@ -1,7 +1,6 @@
 import '@fontsource-variable/ibm-plex-sans';
-import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import { QueryClient } from '@tanstack/react-query';
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { PersistQueryClientProvider, type PersistedClient, type Persister } from '@tanstack/react-query-persist-client';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createHashRouter, RouterProvider } from 'react-router';
@@ -13,7 +12,36 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWind
 
 // Cached data paints at once, then refetches. A new deploy changes the buster and drops the old cache.
 declare const __BUILD__: string;
-const persister = createSyncStoragePersister({ storage: window.localStorage });
+// IndexedDB, not localStorage: the cache outgrew localStorage's ~5 MB (a failed save meant a full reload on every
+// open), and IndexedDB stores the objects as they are, so there's no big JSON.stringify on the main thread.
+const db = new Promise<IDBDatabase>((resolve, reject) => {
+    const open = indexedDB.open('job-search', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('cache');
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+});
+const idb = <T,>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>) => db.then((d) => new Promise<T>((resolve, reject) => {
+    const tx = d.transaction('cache', mode);
+    const req = fn(tx.objectStore('cache'));
+    tx.oncomplete = () => resolve(req.result);
+    tx.onerror = tx.onabort = () => reject(tx.error);
+}));
+let latest: PersistedClient;
+let timer: ReturnType<typeof setTimeout> | undefined;
+const persister: Persister = {
+    // At most one save a second, of the newest cache. A failed save only costs the next open a full load.
+    persistClient: (client) => {
+        latest = client;
+        timer ??= setTimeout(() => {
+            timer = undefined;
+            idb('readwrite', (s) => s.put(latest, 'client')).catch((e) => console.warn('cache not saved', e));
+        }, 1000);
+    },
+    restoreClient: () => idb<PersistedClient | undefined>('readonly', (s) => s.get('client')).catch(() => undefined),
+    removeClient: () => idb('readwrite', (s) => s.delete('client')).then(() => {}, () => {}),
+};
+// The old localStorage copy (up to ~5 MB) would crowd out the page's other localStorage keys.
+try { localStorage.removeItem('REACT_QUERY_OFFLINE_CACHE'); } catch { /* private window */ }
 
 createRoot(document.getElementById('root')!).render(
     <StrictMode>

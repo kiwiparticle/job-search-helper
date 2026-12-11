@@ -8,9 +8,6 @@ importers:
 
   .:
     dependencies:
-      '@tanstack/query-sync-storage-persister':
-        specifier: 5.106.1
-        version: 5.106.1
       '@tanstack/react-query-persist-client':
         specifier: 5.106.1
         version: 5.106.1(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react@19.3.1)
@@ -726,9 +723,6 @@ packages:
 
   '@tanstack/query-persist-client-core@5.106.1':
     resolution: {integrity: sha512-UprIWmgSMdzj4aW0Erv4BbM89lwmkmsnPuVwsUbEFHg5XUVBIlrOjVTVW837GnqI/AKZykpS0TBiXREpSrh1MQ==}
-
-  '@tanstack/query-sync-storage-persister@5.106.1':
-    resolution: {integrity: sha512-7J+HtCg6xbapn0iM1AyKsa8wle7Os5/UO78T/G++t+T0GtV2RKJ1QTd4xfLx+r+MzUzQ8qSNIRMqDgR5+GcLzw==}
 
   '@tanstack/react-query-persist-client@5.106.1':
     resolution: {integrity: sha512-sigG1TAR+AlfK/yKTzw9vtmmCdjLmaOCYHwpKRi/YOC2oDBmz7o3dwedTS2ibJjNtxhzffw3E97UiVvqMtN1Cg==}
@@ -2238,11 +2232,6 @@ snapshots:
   '@tanstack/query-persist-client-core@5.106.1':
     dependencies:
       '@tanstack/query-core': 5.106.1
-
-  '@tanstack/query-sync-storage-persister@5.106.1':
-    dependencies:
-      '@tanstack/query-core': 5.106.1
-      '@tanstack/query-persist-client-core': 5.106.1
 
   '@tanstack/react-query-persist-client@5.106.1(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react@19.3.1)':
     dependencies:
