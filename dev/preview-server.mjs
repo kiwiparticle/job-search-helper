@@ -53,6 +53,12 @@ createServer(async (req, res) => {
             { id: 3, workflow: 'kit', title: 'kit Globex | Principal', status: 'completed', conclusion: 'success', createdAt: new Date().toISOString(), updatedAt: new Date(Date.now() - 3600000).toISOString(), url: 'https://github.com' },
         ] });
         if (u.pathname === '/api/status') return json(res, { runs: [] });
+        if (u.pathname === '/api/usage') return json(res, [
+            { plan: 'claude', label: 'Claude', at: new Date().toISOString(), windows: [{ name: '5 h', left: 73, resetsAt: new Date(Date.now() + 9e6).toISOString() }, { name: 'week', left: 49, resetsAt: new Date(Date.now() + 9e7).toISOString() }] },
+            { plan: 'codex', label: 'Codex', at: new Date().toISOString(), windows: [{ name: '5 h', left: 37, resetsAt: new Date(Date.now() + 1.2e7).toISOString() }, { name: 'week', left: 74, resetsAt: new Date(Date.now() + 4e8).toISOString() }] },
+            { plan: 'gemini', label: 'Gemini', at: new Date().toISOString(), windows: [{ name: '5 h', left: 97, resetsAt: null }, { name: 'week', left: 92, resetsAt: null }] },
+            { plan: 'glm', label: 'GLM', at: new Date().toISOString(), windows: [{ name: '5 h', left: 99, resetsAt: null }, { name: 'week', left: 98, resetsAt: null }] },
+        ]);
         if (u.pathname === '/api/thread') {
             // Real thread if one exists, else a sample so the Ask panel has something to show.
             const company = u.searchParams.get('company') ?? '';

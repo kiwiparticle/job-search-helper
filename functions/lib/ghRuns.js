@@ -57,6 +57,8 @@ export async function noteDispatch(db, workflow, inputs, run) {
         ON CONFLICT(id) DO UPDATE SET data = json_set(gh_runs.data, '$.title', ?4)`).bind(data.id, at, JSON.stringify(data), title).run();
 }
 
+const QUIET = ['schedule', 'usage'];
+
 export async function handleHook(request, { db, secret }) {
     if (!secret) return new Response('Not found', { status: 404 });
     const body = await request.text();
@@ -66,9 +68,10 @@ export async function handleHook(request, { db, secret }) {
     try { p = JSON.parse(body); } catch { return new Response('Bad JSON', { status: 400 }); }
     if (event === 'workflow_run' && p.workflow_run) {
         const r = p.workflow_run;
-        // The hourly schedule tick only matters when it fails.
-        if ((p.workflow?.name ?? r.name) === 'schedule' && r.conclusion === 'success') await db.prepare('DELETE FROM gh_runs WHERE id = ?').bind(r.id).run();
-        else await putRun(db, r, p.workflow?.name).run();
+        // The schedule tick and the usage check run all day: they only show once they fail.
+        const quiet = QUIET.includes(p.workflow?.name ?? r.name);
+        if (quiet && r.conclusion === 'success') await db.prepare('DELETE FROM gh_runs WHERE id = ?').bind(r.id).run();
+        else if (!quiet || r.status === 'completed') await putRun(db, r, p.workflow?.name).run();
         if (r.status === 'completed') await db.prepare('DELETE FROM gh_runs WHERE id < (SELECT id FROM gh_runs ORDER BY id DESC LIMIT 1 OFFSET ?)').bind(KEEP).run();
     } else if (event === 'workflow_job' && p.workflow_job) {
         const j = p.workflow_job;
@@ -94,7 +97,7 @@ export async function activityFromDb({ db, gh }) {
     let { results } = await db.prepare('SELECT data FROM gh_runs ORDER BY id DESC LIMIT 100').all();
     if (!results.length && gh) {
         try {
-            const seed = (await gh.listRecentRuns()).filter((r) => !(r.name === 'schedule' && r.conclusion === 'success'));
+            const seed = (await gh.listRecentRuns()).filter((r) => !(QUIET.includes(r.name) && (r.status !== 'completed' || r.conclusion === 'success')));
             if (seed.length) await db.batch(seed.map((r) => putRun(db, r)));
             ({ results } = await db.prepare('SELECT data FROM gh_runs ORDER BY id DESC LIMIT 100').all());
         } catch (e) {

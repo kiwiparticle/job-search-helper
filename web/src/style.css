@@ -181,6 +181,26 @@ a.ext.inline:hover { color: var(--ink); text-decoration-color: currentColor; }
 .bar-dot-failed { background: var(--bad); }
 .token-notice { padding: var(--s2) max(24px, env(safe-area-inset-left, 0px)); font-size: var(--fs-small); border-bottom: 1px solid var(--amber); background: var(--amber-tint); color: var(--amber-ink); }
 .token-notice-bad { border-color: var(--bad); color: var(--bad); }
+/* Usage strip under the bar (UsageStrip.tsx): every window inline on wide screens, a tap-to-open line on phones. */
+.usage { border-bottom: 1px solid var(--rule); background: var(--surface); font-size: var(--fs-small); color: var(--muted); }
+.usage strong { color: var(--ink); font-weight: 600; }
+.usage .usage-low, .usage .usage-low strong { color: var(--amber-ink); }
+.usage .usage-out, .usage .usage-out strong { color: var(--bad); }
+.usage-wide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s5); padding: var(--s1) max(24px, env(safe-area-inset-left, 0px)); }
+.usage-head { color: var(--ink-2); font-weight: 600; }
+.usage-wide .usage-checked { margin-left: auto; }
+.usage-narrow { display: none; }
+.usage-trigger { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 44px; padding: 0 var(--s4); border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; font-weight: 400; white-space: nowrap; overflow: hidden; text-align: left; }
+.usage-trigger::after { content: "\25BE"; margin-left: auto; }
+.usage-trigger[data-panel-open]::after { content: "\25B4"; }
+.usage-panel { padding: 0 var(--s4) var(--s2); }
+.usage-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--rule); }
+.usage-reset { display: block; color: var(--muted); }
+.usage-panel .usage-checked { padding-top: var(--s2); border-top: 1px solid var(--rule); }
+@media (max-width: 600px) {
+    .usage-wide { display: none; }
+    .usage-narrow { display: block; }
+}
 .bar-count { font-size: 14px; }
 .search-btn { display: inline-flex; align-items: center; gap: var(--s2); border-color: transparent; background: transparent; color: var(--muted); font-weight: 500; }
 .search-btn:hover { color: var(--ink); }

@@ -23,3 +23,5 @@ CREATE TABLE IF NOT EXISTS guard (ok INTEGER NOT NULL CHECK (ok = 1));
 -- `updated` is the run's own updated_at (orders run events); `seen` is the newest event of any kind; `active` is 1 until completed.
 CREATE TABLE IF NOT EXISTS gh_runs (id INTEGER PRIMARY KEY, updated TEXT NOT NULL, seen TEXT NOT NULL, active INTEGER NOT NULL, data TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS gh_runs_active ON gh_runs (active, seen);
+-- What is left on each model plan (bin/usage.js, every 15 min): unversioned, one row per plan, replaced whole.
+CREATE TABLE IF NOT EXISTS usage (plan TEXT PRIMARY KEY, data TEXT NOT NULL);

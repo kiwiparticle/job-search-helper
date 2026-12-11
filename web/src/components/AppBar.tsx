@@ -10,6 +10,7 @@ import { searchAll } from '../search';
 import { STATUS_SEEN_KEY, statusState, tokenNotice } from '../status';
 import { useToast } from '../toast';
 import { StatusBar } from './StatusBar';
+import { UsageStrip } from './UsageStrip';
 import { Kind } from './Tags';
 import { Popup } from './ui';
 
@@ -184,6 +185,7 @@ export function AppShell() {
                 </div>
             </header>
             <TokenNotice />
+            <UsageStrip />
             <main className="shell"><Outlet context={{ onStarted }} /></main>
             <ToTop />
             <ScrollRestoration />

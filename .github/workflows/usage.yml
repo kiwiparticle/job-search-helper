@@ -1,0 +1,28 @@
+name: usage
+
+# What is left on each model plan, for the page's usage strip. No model runs (bin/usage.js).
+# Successful runs never show on Status (QUIET in functions/lib/ghRuns.js); a dropped cron tick just leaves the numbers older.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+concurrency: { group: usage, cancel-in-progress: true }
+
+jobs:
+  check:
+    if: >-
+      vars.JOB_SEARCH_ENABLED == 'true'
+    runs-on: self-hosted
+    timeout-minutes: 5
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Read usage and save it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+        run: |
+          node bin/usage.js

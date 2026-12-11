@@ -340,5 +340,11 @@ export const useActivity = (interval = 60000) =>
 export const useToken = () =>
     useQuery({ queryKey: ['token'], queryFn: () => getApi<{ status: number; expires: string | null }>('/api/token'), refetchInterval: 3600000, retry: false });
 
+// What is left on each model plan (bin/usage.js saves it every 15 min). Asked every 5 minutes; a failed ask shows nothing.
+export type UsageWindow = { name: string; left: number; resetsAt: string | null };
+export type PlanUsage = { plan: string; label: string; at: string; windows: UsageWindow[] };
+export const useUsage = () =>
+    useQuery({ queryKey: ['usage'], queryFn: () => getApi<PlanUsage[]>('/api/usage'), refetchInterval: 300000, retry: false });
+
 // The posting check runs for every company at once, so a "Check" button anywhere waits on it.
 export const useChecking = () => useActiveRuns().some((r) => r.workflow === 'check-postings');

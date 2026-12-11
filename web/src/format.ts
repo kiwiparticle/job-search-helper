@@ -104,7 +104,7 @@ export function dayText(date: string): string {
 }
 
 // "9am", "2:30pm" in the browser's time zone.
-const clockText = (t: Date): string => {
+export const clockText = (t: Date): string => {
     const h = t.getHours() % 12 || 12;
     return `${h}${t.getMinutes() ? ':' + String(t.getMinutes()).padStart(2, '0') : ''}${t.getHours() < 12 ? 'am' : 'pm'}`;
 };

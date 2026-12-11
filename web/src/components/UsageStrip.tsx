@@ -1,0 +1,50 @@
+import { Collapsible } from '@base-ui/react/collapsible';
+import { Fragment } from 'react';
+import { useUsage } from '../data';
+import { checkedText, leftNow, level, lowest, resetText, sortPlans } from '../usage';
+
+// A line under the bar: what is left on each model plan. Wide screens show every window inline;
+// phones show each plan's lowest window and open to the full table.
+export function UsageStrip() {
+    const { data } = useUsage();
+    if (!data?.length) return null;
+    const now = new Date();
+    const plans = sortPlans(data);
+    const checked = checkedText(plans, now);
+    return (
+        <div className="usage" role="region" aria-label="Plan usage">
+            <div className="usage-wide">
+                <span className="usage-head">Left</span>
+                {plans.map((p) => (
+                    <span key={p.plan} className={`usage-plan usage-${level(lowest(p, now))}`}>
+                        {p.label}{' '}
+                        {p.windows.map((w, i) => {
+                            const left = leftNow(w, now);
+                            const back = level(left) && resetText(w.resetsAt, now);
+                            return <Fragment key={w.name}>{i > 0 && ' · '}<strong>{left}%</strong> {w.name}{back && ` (back ${back})`}</Fragment>;
+                        })}
+                    </span>
+                ))}
+                <span className="usage-checked">{checked}</span>
+            </div>
+            <Collapsible.Root className="usage-narrow">
+                <Collapsible.Trigger className="usage-trigger">
+                    {plans.map((p) => <span key={p.plan} className={`usage-${level(lowest(p, now))}`}>{p.label} <strong>{lowest(p, now)}%</strong></span>)}
+                </Collapsible.Trigger>
+                <Collapsible.Panel className="usage-panel">
+                    {plans.map((p) => (
+                        <div key={p.plan} className="usage-row">
+                            <strong className={`usage-${level(lowest(p, now))}`}>{p.label}</strong>
+                            {p.windows.map((w) => (
+                                <span key={w.name} className={`usage-${level(leftNow(w, now))}`}>
+                                    {w.name} <strong>{leftNow(w, now)}%</strong>{w.resetsAt && <span className="usage-reset">resets {resetText(w.resetsAt, now)}</span>}
+                                </span>
+                            ))}
+                        </div>
+                    ))}
+                    <div className="usage-checked">{checked} · % left</div>
+                </Collapsible.Panel>
+            </Collapsible.Root>
+        </div>
+    );
+}

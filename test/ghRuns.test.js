@@ -52,6 +52,15 @@ test('hook: a successful schedule tick is dropped; an empty table seeds once fro
     assert.equal(calls, 1);
 });
 
+test('hook: a usage check shows only once it fails, never while running', async () => {
+    const d = await db();
+    await send(d, 'workflow_run', run(8, 'in_progress', { name: 'usage' }));
+    await send(d, 'workflow_run', run(9, 'in_progress', { name: 'usage' }));
+    await send(d, 'workflow_run', run(9, 'completed', { name: 'usage', conclusion: 'failure', updated_at: new Date(Date.now() + 1000).toISOString() }));
+    const gh = { listRecentRuns: async () => [] };
+    assert.deepEqual((await (await activityFromDb({ db: d, gh })).json()).runs.map((r) => [r.id, r.conclusion]), [[9, 'failure']]);
+});
+
 test('dispatch: Status names the company while GitHub still titles the run "fill"', async () => {
     const d = await db();
     assert.equal(dispatchTitle('kit-add.yml', { company: 'Acme', role: 'Staff' }), 'piece Acme | Staff');
