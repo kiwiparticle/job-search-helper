@@ -45,7 +45,7 @@ beforeEach(() => {
         if (url === '/api/status') return new Response(JSON.stringify({ runs: status }));
         if (url.startsWith('/api/history')) return new Response(history);
         if (url.startsWith('/api/thread')) return new Response('{"messages":[]}');
-        if (path(url).endsWith('report.json')) return new Response(JSON.stringify(report));
+        if (path(url).endsWith('report.json')) return new Response(JSON.stringify(typeof report === 'function' ? report(path(url)) : report));
         if (path(url) === 'followups/x-staff-engineer-a1') return new Response('[{"name":"followup-1.md","type":"file"},{"name":"followup-2.md","type":"file"},{"name":"followup-10.md","type":"file"}]');
         if (path(url) === 'followups/x-staff-engineer-a1/followup-10.md') return new Response('Subject: Checking in\n\nHi Dana, still keen.');
         if (path(url).startsWith('followups/')) return new Response('old');
@@ -914,6 +914,17 @@ test('the job pane has Job, Company, Ask and History tabs; Job is open first', a
     expect(items[1]).toMatch(/Watching set.*2026-11-15/);
     expect(items.some((t) => /Found in run 2026-11-12-daily/.test(t))).toBe(true);
     expect(screen.getByRole('tab', { name: /History/ })).toHaveTextContent(`History ${items.length}`);
+});
+
+test('the Job tab lists earlier reviews, each opening its full write-up', async () => {
+    const lead = (note: string) => ({ key: 'k', company: 'X Corp', role: 'Staff Engineer', foundBy: 'claude', opinions: { claude: { verdict: 'Lead', note, assessment: { for: [`for ${note}`] } } } });
+    report = (p: string) => ({ leads: [lead(p.includes('r2') ? 'newer' : 'older')] });
+    wrap(<JobPanel company={company()} posting={posting({ firstRun: 'r1', lastRun: 'r2', runs: ['r1', 'r2'] })} />);
+    expect(await screen.findByText('for newer')).toBeInTheDocument();
+    const earlier = screen.getByRole('region', { name: 'Earlier reviews' });
+    expect(screen.queryByText('for older')).toBeNull();
+    await userEvent.click(within(earlier).getByRole('button', { name: 'Run r1' }));
+    expect(await within(earlier).findByText('for older')).toBeInTheDocument();
 });
 
 test('An applying job shows Mark applied and the kit status, not Apply or Save', async () => {

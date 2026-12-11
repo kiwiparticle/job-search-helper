@@ -173,31 +173,32 @@ function Verdicts({ lead }: { lead: RunLead }) {
     );
 }
 
-// Earlier runs that reviewed this job, newest first. Each loads its own report only when opened.
+// Runs before the one shown that may hold a write-up of this job, newest first.
+const earlierRuns = (posting: Posting) => [...new Set([posting.firstRun, ...(posting.runs ?? [])])]
+    .filter((r): r is string => Boolean(r) && r !== writeUpRun(posting) && !isSweepRun(r!)).toReversed();
+
+// One earlier review, in full. The fold mounts it, and so loads its report, only when opened.
 function EarlierReview({ run, leadKey }: { run: string; leadKey: string }) {
     const { data: report, isPending } = useReport(run);
     const lead = findLead(report, leadKey);
-    return <Fold className="earlier-run" title={`Run ${run}`}>{isPending ? <p className="muted small">Loading…</p> : lead ? <Verdicts lead={lead} /> : <p className="muted small">No write-up saved in this run.</p>}</Fold>;
+    return isPending ? <p className="muted small">Loading…</p> : lead ? <WriteUp lead={lead} /> : <p className="muted small">No write-up saved in this run.</p>;
 }
 
 // The History tab: the company timeline, this job's Skip/Save reasons, earlier reviews and the run that found it, newest first.
 function useJobHistory(company: Company, posting?: Posting, entry?: JobEntry) {
     const postings = (usePostings().data ?? []).filter((p) => p.companyKey === company.key);
     const line = (text: ReactNode, date: string) => <><div className="timeline-text">{typeof text === 'string' ? <RichText text={text} /> : text}</div><span className="muted small">{date}</span></>;
-    const earlier = posting ? [...new Set([posting.firstRun, ...(posting.runs ?? [])])].filter((r) => r && r !== writeUpRun(posting) && !isSweepRun(r)) : [];
+    const earlier = posting ? earlierRuns(posting) : [];
     const rows: { date: string; node: ReactNode }[] = [
         ...(entry?.reasons ?? []).map((r) => ({ date: r.at, node: line(`${r.state === 'skipped' ? 'Skipped' : 'Saved'}: ${r.reason}`, r.at) })),
         ...useTimelineRows(company, postings).map((r) => ({ date: r.date, node: line(r.text, r.date) })),
-        ...earlier.map((r) => ({ date: dateOf(r), node: line(<EarlierReview run={r} leadKey={posting!.leadKey} />, dateOf(r)) })),
+        ...earlier.map((r) => ({ date: dateOf(r), node: line(<>Reviewed in run <Link to={`/runs/${r}`}>{r}</Link></>, dateOf(r)) })),
         ...(posting?.firstRun ? [{ date: dateOf(posting.firstRun), node: line(isSweepRun(posting.firstRun) ? `Found by board sweep ${posting.firstRun}` : <>Found in run <Link to={`/runs/${posting.firstRun}`}>{posting.firstRun}</Link></>, dateOf(posting.firstRun)) }] : []),
     ];
     return rows.sort((a, b) => b.date.localeCompare(a.date));
 }
 
-function JobTab({ posting, lead, pending }: { posting?: Posting; lead?: RunLead; pending: boolean }) {
-    if (!posting) return <p className="muted">Waiting for the next posting check.</p>;
-    if (pending) return <p className="muted small">Loading the write-up…</p>;
-    if (!lead) return <p className="muted small">{writeUpRun(posting) ? 'No write-up saved for this job.' : 'The models haven\'t reviewed this job yet. No write-up exists.'}</p>;
+function WriteUp({ lead }: { lead: RunLead }) {
     return (
         <div className="job-cols">
             <div>
@@ -210,6 +211,23 @@ function JobTab({ posting, lead, pending }: { posting?: Posting; lead?: RunLead;
                 <Checks posting={lead} />
             </div>
         </div>
+    );
+}
+
+function JobTab({ posting, lead, pending }: { posting?: Posting; lead?: RunLead; pending: boolean }) {
+    if (!posting) return <p className="muted">Waiting for the next posting check.</p>;
+    const earlier = earlierRuns(posting);
+    return (
+        <>
+            {pending ? <p className="muted small">Loading the write-up…</p>
+                : lead ? <WriteUp lead={lead} />
+                : <p className="muted small">{writeUpRun(posting) ? 'No write-up saved for this job.' : 'The models haven\'t reviewed this job yet. No write-up exists.'}</p>}
+            {earlier.length > 0 && (
+                <section className="section" aria-label="Earlier reviews"><h3>Earlier reviews<span className="count-chip">{earlier.length}</span></h3>
+                    {earlier.map((r) => <Fold key={r} className="earlier-run" title={`Run ${r}`}><EarlierReview run={r} leadKey={posting.leadKey} /></Fold>)}
+                </section>
+            )}
+        </>
     );
 }
 
