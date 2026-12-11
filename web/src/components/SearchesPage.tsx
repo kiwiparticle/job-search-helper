@@ -5,7 +5,7 @@ import { RECHECK, RECOVER, RUN_SEARCH } from '../actions';
 import { useAct, useActiveRuns, useActivity, useCompanies, usePostings, useRuns, useSchedule, useRecoveryStatus, type ActiveRun, type ActivityRun } from '../data';
 import { formatDuration, runWhen, scheduleText, whenText } from '../format';
 import type { RunSummary } from '../model';
-import { searchSummary, useModels } from '../models';
+import { searchDefaults, searchSummary, useModels } from '../models';
 import { failedSearchers } from '../status';
 import { ActionModal } from './ActionModal';
 
@@ -15,8 +15,8 @@ export const WORKFLOWS: { id: string; label: string; about: string; models: bool
     { id: 'tracked', label: 'Review tracked companies', about: 'Judges new roles the sweep found, and checks the careers pages of your leads and applications.', models: true },
     { id: 'links', label: 'Find careers links', about: 'Finds the careers page and job board of companies that have none on file.', models: true },
     { id: 'culture', label: 'Find good-culture employers', about: 'Works through your culture sources for companies with long tenure, public handbooks and steady customers.', models: true },
-    { id: 'vertical', label: 'Search by industry', about: 'Covers the three industries on your list searched longest ago.', models: true },
-    { id: 'vertical-preferred', label: 'Search preferred industries', about: 'The same, limited to your Preferred industries.', models: true },
+    { id: 'vertical', label: 'Search by industry', about: 'Each run takes the next industries from your Top group, the ones searched longest ago, so each gets a turn. Settings sets how many per run.', models: true },
+    { id: 'vertical-preferred', label: 'Search preferred industries', about: 'The same turn-taking, through your Preferred industries instead.', models: true },
     { id: 'reconcile', label: 'Weekly record check', about: 'Checks every company record against its history and flags missing re-checks.', models: true },
     { id: 'sweep', label: 'Sweep job boards', about: 'Lists new roles from tracked companies\' boards and remote-job feeds.', models: false, script: true },
     { id: 'resolve', label: 'Find boards behind careers pages', about: 'Reads careers pages for an embedded job board.', models: false, script: true },
@@ -112,6 +112,8 @@ function Card({ row, onRun, onOther }: { row: Row; onRun: (row: Row) => void; on
             <div className="search-meta">
                 <span className="muted small">{when ? `Runs ${scheduleText(when.days, when.hours)}` : 'Runs only when you start it'}</span>
                 {row.models && <span className="muted small">{searchSummary(defaults, row.id === 'vertical-preferred' ? 'vertical' : row.id, label)}</span>}
+                {/* Tune, triage, re-score and recovery run the first searcher of their default (lib/*.js resolveRoute). */}
+                {!row.models && !row.script && <span className="muted small">Uses {label(searchDefaults(defaults, row.id).searchers[0])}</span>}
             </div>
             {row.id === 'recovery' && <RecoveryLine />}
             {last ? (

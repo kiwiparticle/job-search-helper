@@ -225,6 +225,15 @@ test('Run now posts the workflow and shows the toast', async () => {
     expect(posts).toEqual([{ type: 'run', workflow: 'daily' }]);
 });
 
+test('single-model searches name their model: the workflow default, else the general one', async () => {
+    registry.defaults = { ...baseDefaults, searches: { triage: { searchers: ['qwen'], reviewer: 'none' } } };
+    open('/searches');
+    const triage = await card('Triage new board roles');
+    await waitFor(() => expect(triage).toHaveTextContent('Uses Qwen'));
+    expect(await card('Tune search rules')).toHaveTextContent('Uses Claude');
+    expect(await card('Sweep job boards')).not.toHaveTextContent('Uses');
+});
+
 test('script searches have no models line or other-models button; Run now posts their workflow', async () => {
     open('/searches');
     const sweep = await card('Sweep job boards');
