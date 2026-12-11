@@ -12,7 +12,7 @@ import { ActionModal } from './ActionModal';
 // id, name, whether models run. When each starts on its own comes from data/schedule.json (UTC), shown in the browser's time zone (scheduleText).
 export const WORKFLOWS: { id: string; label: string; about: string; models: boolean }[] = [
     { id: 'daily', label: 'Find new roles', about: 'Models search the web for roles that fit your profile. Finds go to New.', models: true },
-    { id: 'tracked', label: 'Check tracked companies', about: 'Judges new roles the sweep found, and checks the careers pages of your leads and applications.', models: true },
+    { id: 'tracked', label: 'Review tracked companies', about: 'Judges new roles the sweep found, and checks the careers pages of your leads and applications.', models: true },
     { id: 'links', label: 'Find careers links', about: 'Finds the careers page and job board of companies that have none on file.', models: true },
     { id: 'culture', label: 'Find good-culture employers', about: 'Works through your culture sources for companies with long tenure, public handbooks and steady customers.', models: true },
     { id: 'vertical', label: 'Search by industry', about: 'Covers the three industries on your list searched longest ago.', models: true },

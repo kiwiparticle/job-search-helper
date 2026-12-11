@@ -183,7 +183,7 @@ test('the bar alone does not refetch activity within 20s', async () => {
 
 test('the page shows every search with what it does, its schedule and models', async () => {
     open('/searches');
-    for (const l of ['Find new roles', 'Check tracked companies', 'Find careers links', 'Find good-culture employers', 'Search by industry', 'Weekly record check', 'Sweep job boards', 'Find boards behind careers pages']) {
+    for (const l of ['Find new roles', 'Review tracked companies', 'Find careers links', 'Find good-culture employers', 'Search by industry', 'Weekly record check', 'Sweep job boards', 'Find boards behind careers pages']) {
         expect(within(await card(l)).getByRole('button', { name: 'Run now' })).toBeInTheDocument();
     }
     const daily = await card('Find new roles');
