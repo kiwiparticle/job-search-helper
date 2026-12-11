@@ -127,7 +127,7 @@ export type Company = {
 export type Job = { posting: Posting; company: Company; entry?: JobEntry };
 
 export type NewItem = {
-    kind: 'flagged' | 'applying' | 'lead' | 'updated' | 'unjudged' | 'gone' | 'proposal';
+    kind: 'flagged' | 'applying' | 'lead' | 'recovered' | 'updated' | 'unjudged' | 'gone' | 'proposal';
     about: 'job' | 'company' | 'both';
     company: string;
     postingId?: string;

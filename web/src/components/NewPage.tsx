@@ -23,6 +23,7 @@ const GROUPS: [NewItem['kind'], string, string][] = [
     ['flagged', 'Flagged', 'Jobs and companies you flagged. A flagged company is watched: every new role found there shows here, judged or not.'],
     ['applying', 'Applying', 'You picked Apply. Send it, then Mark applied.'],
     ['lead', 'New leads', ''],
+    ['recovered', 'Recovered', 'Leads a search passed on that the recovery run checked again and brought back.'],
     ['updated', 'Updated', 'Saved jobs a search changed since you last looked: new pay, a new fit score or a new verdict. They stay saved.'],
     ['unjudged', 'Found on boards, not reviewed', 'A script found these on companies\' own job boards and on remote-job boards, and title triage kept them. Judge roles judges exactly this list; a Tracked run also judges 30 a day, highest fit first. Judge one yourself any time.'],
     ['gone', 'Postings taken down', 'The daily check found these postings gone. They stay here until you mark them seen.'],
@@ -169,7 +170,7 @@ export function NewPage() {
         if (!company) return [];
         const id = [item.kind, company.key, item.postingId ?? item.proposalId].filter((x) => x !== undefined).join(':');
         return [{ item, id, company, posting: postings.find((p) => p.id === item.postingId) }];
-    }).sort((a, b) => groupRank(a.item.kind) - groupRank(b.item.kind) || (a.item.kind === 'lead' ? fitRank(a) - fitRank(b) : 0)); // same order as the list on screen
+    }).sort((a, b) => groupRank(a.item.kind) - groupRank(b.item.kind) || (['lead', 'recovered'].includes(a.item.kind) ? fitRank(a) - fitRank(b) : 0)); // same order as the list on screen
     // Saved rows follow the queue rows: each company header, then its roles, in the order on screen.
     const savedIds = shown.flatMap(({ group: g }) => [`savedco:${g.key}`, ...g.roles.map((r) => `saved:${g.key}:${r.postingId}`)]);
     const ids = [...rows.map((r) => r.id), ...savedIds];
@@ -250,7 +251,7 @@ export function NewPage() {
                         <span className="q-role">{posting ? posting.role : company.domain || company.facts.match(/^.*?[.!?](?=\s|$)/)?.[0] || company.facts || 'New company'}</span>
                         {posting && <span className={belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}><Pay posting={posting} suffix /></span>}
                     </span>
-                    {posting?.recovery?.state === 'recovered' && <span className="q-line"><span className="tag">Recovered</span><span className="muted small">{posting.recovery.reason}</span></span>}
+                    {posting?.recovery?.state === 'recovered' && <span className="q-line"><span className="muted small">{posting.recovery.reason}</span></span>}
                     {found.item.watched && <span className="q-line"><span className="q-role muted small">New at a flagged company{posting?.modelSays === 'lead' ? ': lead' : posting?.modelSays === 'pass' ? ': passed' : ': not judged yet'}</span></span>}
                     {found.item.kind === 'updated' && posting?.update && <span className="q-line"><span className="q-role muted small">Saved · {posting.update.what.join(', ')}</span></span>}
                     {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-line"><span className="q-role muted small">{posting.feed ? `via ${posting.feed} · ` : ''}Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span></span>}
@@ -303,7 +304,7 @@ export function NewPage() {
                                         : kind === 'gone' ? <ActionButton title="Acknowledge every taken-down posting in this list." action={() => markSeen(group)}>Mark all seen</ActionButton>
                                         : kind === 'updated' ? <ActionButton title="Clear every update in this list. The jobs stay saved." action={() => markUpdatesSeen(group)}>Mark all seen</ActionButton> : null}>
                                     {why && <p className="small muted group-why">{why}</p>}
-                                    {kind === 'lead' ? <LeadBuckets group={group} row={queueRow} /> : (
+                                    {kind === 'lead' || kind === 'recovered' ? <LeadBuckets group={group} row={queueRow} /> : (
                                         <ul className="queue">
                                             {group.map(queueRow)}
                                         </ul>

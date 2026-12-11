@@ -12,6 +12,11 @@ test('lead: an undisputed lead with no job state is a job item', () => {
     assert.deepEqual(newQueue([acme], [post()]), [{ kind: 'lead', about: 'job', company: 'Acme', postingId: 'key:p1' }]);
 });
 
+test('recovered: a lead the recovery run brought back is its own kind, after leads', () => {
+    const back = post({ id: 'key:p2', leadKey: 'acme::cto', recovery: { state: 'recovered' } });
+    assert.deepEqual(newQueue([acme], [back, post()]).map((i) => `${i.kind}:${i.postingId}`), ['lead:key:p1', 'recovered:key:p2']);
+});
+
 test('lead: a job entry (saved or skipped) takes the posting out of New, matched by leadKey too', () => {
     const jobs = { 'greenhouse:1': { state: 'skipped', leadKey: 'acme::staffengineer', at: '2026-11-10' } };
     const companies = [co('Acme', { jobs })];
