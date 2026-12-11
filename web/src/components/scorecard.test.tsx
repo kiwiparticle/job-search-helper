@@ -24,7 +24,7 @@ test('a posted range shows short with a bar against the floor', async () => {
     const { container } = wrap(<Scorecard posting={posting({ pay: '$145,000–$195,000' })} lead={lead('good', 'unknown')} />);
     expect(screen.getByText('$145–195k')).toBeInTheDocument();
     expect(await screen.findByRole('img', { name: 'Pay range against the $170k floor' })).toBeInTheDocument();
-    expect(screen.getByText('Claude: Lead · Codex: Pass')).toBeInTheDocument();
+    expect(screen.getByText('Claude Sonnet: Lead · Codex: Pass')).toBeInTheDocument();
     expect(screen.getByText('models differ on 1')).toBeInTheDocument();
     expect(container.querySelector('.sc-check')).toHaveTextContent('≠ Pay');
 });
