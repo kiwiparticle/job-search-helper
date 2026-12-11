@@ -188,9 +188,13 @@ a.ext.inline:hover { color: var(--ink); text-decoration-color: currentColor; }
 .usage .usage-out, .usage .usage-out strong { color: var(--bad); }
 .usage-wide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s5); padding: var(--s1) max(24px, env(safe-area-inset-left, 0px)); }
 .usage-head { color: var(--ink-2); font-weight: 600; }
+.usage .usage-name { font-weight: 700; }
+/* A thin rule between plans, wide and phone alike. */
+.usage-wide .usage-plan, .usage-trigger > span + span { border-left: 1px solid var(--rule-strong); padding-left: var(--s5); }
+.usage-trigger > span + span { padding-left: var(--s2); }
 .usage-wide .usage-checked { margin-left: auto; }
 .usage-narrow { display: none; }
-.usage-trigger { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 44px; padding: 0 var(--s4); border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; font-weight: 400; white-space: nowrap; overflow: hidden; text-align: left; }
+.usage-trigger { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 44px; padding: 0 var(--s4); border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; font-weight: 400; white-space: nowrap; overflow: hidden; text-align: left; }
 .usage-trigger::after { content: "\25BE"; margin-left: auto; }
 .usage-trigger[data-panel-open]::after { content: "\25B4"; }
 .usage-panel { padding: 0 var(--s4) var(--s2); }

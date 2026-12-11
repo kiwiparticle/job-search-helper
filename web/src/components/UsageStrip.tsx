@@ -14,10 +14,10 @@ export function UsageStrip() {
     return (
         <div className="usage" role="region" aria-label="Plan usage">
             <div className="usage-wide">
-                <span className="usage-head">Left</span>
+                <span className="usage-head">Usage left</span>
                 {plans.map((p) => (
                     <span key={p.plan} className={`usage-plan usage-${level(lowest(p, now))}`}>
-                        {p.label}{' '}
+                        <strong className="usage-name">{p.label}</strong>{' '}
                         {p.windows.map((w, i) => {
                             const left = leftNow(w, now);
                             const back = level(left) && resetText(w.resetsAt, now);
@@ -29,7 +29,7 @@ export function UsageStrip() {
             </div>
             <Collapsible.Root className="usage-narrow">
                 <Collapsible.Trigger className="usage-trigger">
-                    {plans.map((p) => <span key={p.plan} className={`usage-${level(lowest(p, now))}`}>{p.label} <strong>{lowest(p, now)}%</strong></span>)}
+                    {plans.map((p) => <span key={p.plan} className={`usage-${level(lowest(p, now))}`}><strong className="usage-name">{p.label}</strong> <strong>{lowest(p, now)}%</strong></span>)}
                 </Collapsible.Trigger>
                 <Collapsible.Panel className="usage-panel">
                     {plans.map((p) => (
