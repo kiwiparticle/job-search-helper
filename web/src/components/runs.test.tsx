@@ -39,19 +39,21 @@ let reportBody: unknown = report;
 const posts: Record<string, unknown>[] = [];
 let indexRuns: unknown[] = runs;
 let activityRuns: unknown[] = [];
+let statusRuns: unknown[] = [];
 let unfiled = '{"heading":"2026-10-01 old search","text":"Looked at Acme; not remote."}\n';
 beforeEach(() => {
     posts.length = 0;
     reportBody = report;
     indexRuns = runs;
     activityRuns = [];
+    statusRuns = [];
     registry.defaults = baseDefaults;
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === 'POST') { posts.push(JSON.parse(String(init.body))); return new Response('{"ok":true}'); }
         if (url === '/api/companies') return new Response(lines([ferrule]));
         if (url === '/api/postings') return new Response(lines([ferrulePosting]));
         if (url === '/api/activity') return new Response(JSON.stringify({ runs: activityRuns }));
-        if (url === '/api/status') return new Response('{"runs":[]}');
+        if (url === '/api/status') return new Response(JSON.stringify({ runs: statusRuns }));
         if (url.includes('unfiled-history')) return unfiled ? new Response(unfiled) : new Response('', { status: 404 });
         if (url.includes('schedule.json')) return new Response(JSON.stringify({ daily: { days: [1, 3, 5], hours: [11] }, sweep: { days: null, hours: [4, 16] } }));
         if (url.includes('models.json')) return new Response(JSON.stringify(registry));
@@ -145,16 +147,12 @@ test('a find nobody reviewed is tagged Unreviewed; reviewed or old finds are not
 });
 
 
-const searches = async () => { await userEvent.click(await screen.findByRole('button', { name: 'Searches ▾' })); };
-const rowMenu = async (label: string, item: string | RegExp) => {
-    await userEvent.click(await screen.findByRole('button', { name: `Actions for ${label}` }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: item }));
-};
-// Opens the Run with other models… dialog for one workflow row.
+const card = (label: string) => screen.findByRole('article', { name: label });
+const press = async (label: string, name: string) => { await userEvent.click(within(await card(label)).getByRole('button', { name })); };
+// Opens the Run with other models… dialog for one search.
 const other = async (label: string) => {
-    open('/runs');
-    await searches();
-    await rowMenu(label, 'Run with other models…');
+    open('/searches');
+    await press(label, 'Other models…');
     return screen.findByRole('dialog', { name: `Run ${label}` });
 };
 const start = () => userEvent.click(screen.getByRole('button', { name: 'Start' }));
@@ -163,9 +161,9 @@ const pick = async (name: string, option: string | RegExp) => {
     await userEvent.click(await screen.findByRole('option', { name: option }));
 };
 
-test('the header has a Searches button and no run form', async () => {
+test('the header links to Searches and has no run form', async () => {
     open('/runs');
-    expect(await screen.findByRole('button', { name: 'Searches ▾' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Searches' })).toHaveAttribute('href', '/searches');
     expect(screen.queryByRole('button', { name: 'Start run' })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Workflow to start' })).toBeNull();
 });
@@ -183,132 +181,110 @@ test('the bar alone does not refetch activity within 20s', async () => {
     }
 });
 
-test('the panel lists the eight searches; daily shows schedule, last run and models', async () => {
-    open('/runs');
-    await screen.findByRole('link', { name: '2026-11-16-culture-0123' });
-    await searches();
-    for (const l of ['Daily role discovery', 'Tracked companies check', 'Find careers links', 'Weekly culture discovery', 'Vertical sweep', 'Weekly ledger reconcile', 'Sweep job boards', 'Find boards on careers pages']) {
-        expect(await screen.findByText(l)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: `Actions for ${l}` })).toBeInTheDocument();
+test('the page shows every search with what it does, its schedule and models', async () => {
+    open('/searches');
+    for (const l of ['Find new roles', 'Check tracked companies', 'Find careers links', 'Find good-culture employers', 'Search by industry', 'Weekly record check', 'Sweep job boards', 'Find boards behind careers pages']) {
+        expect(within(await card(l)).getByRole('button', { name: 'Run now' })).toBeInTheDocument();
     }
-    const daily = screen.getByText('Daily role discovery').closest('li')!;
+    const daily = await card('Find new roles');
+    expect(daily).toHaveTextContent('Models search the web for roles that fit your profile.');
     expect(daily).toHaveTextContent('Runs Mon/Wed/Fri 6am');
-    expect(daily).toHaveTextContent('Last run Nov 15 at 11:48am');
     expect(daily).toHaveTextContent('Claude and Codex, reviewing each other');
-    expect(screen.getByText('Find careers links').closest('li')).toHaveTextContent('Runs only when you start it');
-    expect(screen.getByText('Weekly culture discovery').closest('li')).toHaveTextContent('Runs only when you start it');
-    expect(screen.getByText('Sweep job boards').closest('li')).toHaveTextContent('Runs daily 11pm and 11am');
-    expect(screen.getByText(/Triage swept roles/).closest('li')).toHaveTextContent('Runs daily 11pm and 11am');
+    expect(await card('Find careers links')).toHaveTextContent('Runs only when you start it');
+    expect(await card('Sweep job boards')).toHaveTextContent('Runs daily 11pm and 11am');
+    expect(await card('Triage new board roles')).toHaveTextContent('Runs daily 11pm and 11am');
+});
+
+test('a model search lists its last three runs with leads, each linked to its report', async () => {
+    indexRuns = [...runs, { run: '2026-11-13-daily', workflow: 'daily', counts: { leads: 9 } }, { run: '2026-11-12-daily', workflow: 'daily', counts: { leads: 7 } }];
+    open('/searches');
+    const daily = await card('Find new roles');
+    await waitFor(() => expect(daily).toHaveTextContent('Last run · Nov 15 at 11:48am'));
+    expect(daily).toHaveTextContent('Done 4 leads');
+    expect(within(daily).getAllByRole('link', { name: 'Report' }).map((a) => a.getAttribute('href')))
+        .toEqual(['/runs/2026-11-15-daily-1648', '/runs/2026-11-14-daily', '/runs/2026-11-13-daily']);
+    expect(await card('Weekly record check')).toHaveTextContent('No runs yet');
+});
+
+test('a run where a searcher failed says so', async () => {
+    indexRuns = [{ run: '2026-11-15-daily-1648', workflow: 'daily', counts: { leads: 1 }, models: { claude: { status: 'ok' }, codex: { status: 'failed' } } }];
+    open('/searches');
+    await waitFor(async () => expect(await card('Find new roles')).toHaveTextContent('1 lead · 1 searcher failed'));
 });
 
 test('a sole searcher that is also the default reviewer shows no review', async () => {
     registry.defaults = { ...baseDefaults, search: { searchers: ['qwen'], reviewer: 'qwen' } };
-    open('/runs');
-    await searches();
-    expect((await screen.findByText('Daily role discovery')).closest('li')).toHaveTextContent('Qwen, no review');
+    open('/searches');
+    await waitFor(async () => expect(await card('Find new roles')).toHaveTextContent('Qwen, no review'));
 });
 
-test('the panel is named Searches', async () => {
-    open('/runs');
-    await searches();
-    expect(await screen.findByRole('dialog', { name: 'Searches' })).toBeInTheDocument();
-});
-
-test('View last report closes the panel', async () => {
-    open('/runs');
-    await searches();
-    await rowMenu('Weekly culture discovery', 'View last report');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Searches' })).toBeNull());
-});
-
-test('Run now posts the workflow, shows the toast and closes the panel', async () => {
-    open('/runs');
-    await searches();
-    await rowMenu('Daily role discovery', 'Run now');
+test('Run now posts the workflow and shows the toast', async () => {
+    open('/searches');
+    await press('Find new roles', 'Run now');
     expect(await screen.findByText('Run started. Progress shows in the bar.')).toBeInTheDocument();
     expect(posts).toEqual([{ type: 'run', workflow: 'daily' }]);
-    expect(screen.queryByText('Weekly culture discovery')).toBeNull();
 });
 
-test('script rows have no models line or other-models item; Run now posts their workflow', async () => {
-    open('/runs');
-    await searches();
-    const sweep = (await screen.findByText('Sweep job boards')).closest('li')!;
+test('script searches have no models line or other-models button; Run now posts their workflow', async () => {
+    open('/searches');
+    const sweep = await card('Sweep job boards');
     expect(sweep).not.toHaveTextContent('Claude');
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for Sweep job boards' }));
-    expect(await screen.findByRole('menuitem', { name: 'Run now' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Run with other models…' })).toBeNull();
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Run now' }));
-    expect(posts).toEqual([{ type: 'run', workflow: 'sweep' }]);
+    expect(within(sweep).queryByRole('button', { name: 'Other models…' })).toBeNull();
+    await press('Sweep job boards', 'Run now');
+    await waitFor(() => expect(posts).toEqual([{ type: 'run', workflow: 'sweep' }]));
 });
 
-test('script rows show their last run from the activity list, or a dash', async () => {
-    activityRuns = [{ id: 1, workflow: 'sweep', status: 'completed', conclusion: 'success', createdAt: '2026-11-18T16:00:00Z', updatedAt: '2026-11-18T16:05:00Z', url: 'x' }];
-    open('/runs');
-    await searches();
-    expect((await screen.findByText('Sweep job boards')).closest('li')).toHaveTextContent(/Last run (yesterday|Nov 18) at 11am/);
-    expect(screen.getByText('Find boards on careers pages').closest('li')).toHaveTextContent('Last run —');
-    cleanup();
-    activityRuns = [{ id: 2, workflow: 'resolve-links', status: 'completed', conclusion: 'success', createdAt: '2026-11-15T07:00:00Z', updatedAt: '2026-11-15T07:05:00Z', url: 'x' }];
-    open('/runs');
-    await searches();
-    expect((await screen.findByText('Find boards on careers pages')).closest('li')).toHaveTextContent('Last run Nov 15 at 2am');
+test('script searches list their runs from the activity list, the newest with its summary', async () => {
+    const run = { status: 'completed', conclusion: 'success', updatedAt: '2026-11-18T16:05:00Z' };
+    activityRuns = [
+        { ...run, id: 1, workflow: 'sweep', createdAt: '2026-11-18T16:00:00Z', url: 'https://github.com/o/r/actions/runs/1', summary: '12 boards · 3 new roles' },
+        { ...run, id: 2, workflow: 'sweep', conclusion: 'failure', createdAt: '2026-11-18T04:00:00Z', url: 'https://github.com/o/r/actions/runs/2', summary: 'older summary' },
+        { ...run, id: 3, workflow: 'sweep', status: 'in_progress', conclusion: null, createdAt: '2026-11-19T04:00:00Z', url: 'x' },
+    ];
+    open('/searches');
+    const sweep = await card('Sweep job boards');
+    await waitFor(() => expect(sweep).toHaveTextContent(/Last run · (yesterday|Nov 18) at 11am/));
+    expect(sweep).toHaveTextContent('Done 12 boards · 3 new roles');
+    expect(sweep).toHaveTextContent('Failed');
+    expect(sweep).not.toHaveTextContent('older summary');
+    expect(within(sweep).getAllByRole('link', { name: 'On GitHub' }).map((a) => a.getAttribute('href')))
+        .toEqual(['https://github.com/o/r/actions/runs/1', 'https://github.com/o/r/actions/runs/2']);
+    expect(await card('Find boards behind careers pages')).toHaveTextContent('No runs yet');
 });
 
-test('links is a model row, and a last run without a duration still shows', async () => {
-    indexRuns = [{ run: '2026-11-14-links-0900', workflow: 'links', counts: { leads: 0, nearMisses: 0, changes: 0 } }];
-    open('/runs');
-    await searches();
-    const links = (await screen.findByText('Find careers links')).closest('li')!;
-    expect(links).toHaveTextContent('Last run Nov 14 at 4am');
-    expect(links).toHaveTextContent('Claude and Codex');
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for Find careers links' }));
-    expect(await screen.findByRole('menuitem', { name: 'Run with other models…' })).toBeInTheDocument();
-});
-
-test('View last report links to the run; a row with no run has none', async () => {
-    open('/runs');
-    await searches();
-    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Weekly culture discovery' }));
-    expect(await screen.findByRole('menuitem', { name: 'View last report' })).toHaveAttribute('href', '/runs/2026-11-16-culture-0123');
-    await userEvent.keyboard('{Escape}');
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for Weekly ledger reconcile' }));
-    await screen.findByRole('menuitem', { name: 'Run now' });
-    expect(screen.queryByRole('menuitem', { name: 'View last report' })).toBeNull();
+test('a running search shows it and still offers Run now', async () => {
+    statusRuns = [{ workflow: 'search', title: 'search vertical (preferred)', status: 'in_progress' }, { workflow: 'triage', title: 'triage', status: 'queued' }];
+    open('/searches');
+    await waitFor(async () => expect(await card('Search preferred industries')).toHaveTextContent('Running'));
+    expect(await card('Search by industry')).not.toHaveTextContent('Running');
+    expect(await card('Triage new board roles')).toHaveTextContent('Waiting for your PC');
+    await press('Search preferred industries', 'Run now');
+    await waitFor(() => expect(posts).toEqual([{ type: 'run', workflow: 'vertical', topic: '@Preferred' }]));
 });
 
 test('Run with other models opens a titled dialog; an untouched Start sends only the workflow', async () => {
-    await other('Daily role discovery');
-    expect(screen.queryByText('Weekly culture discovery')).toBeNull();
+    await other('Find new roles');
     await start();
     expect(posts).toEqual([{ type: 'run', workflow: 'daily' }]);
 });
 
-test('after the dialog closes, focus returns to Searches', async () => {
-    await other('Daily role discovery');
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Searches ▾' })).toHaveFocus());
-});
-
 test('a workflow with its own default starts and summarizes from it', async () => {
     registry.defaults = { ...baseDefaults, searches: { culture: { searchers: ['qwen'], reviewer: 'codex' } } };
-    open('/runs');
-    await searches();
-    expect((await screen.findByText('Weekly culture discovery')).closest('li')).toHaveTextContent('Qwen, reviewed by Codex');
-    expect(screen.getByText('Daily role discovery').closest('li')).toHaveTextContent('Claude and Codex');
-    await rowMenu('Weekly culture discovery', 'Run with other models…');
-    await screen.findByRole('dialog', { name: 'Run Weekly culture discovery' });
+    open('/searches');
+    await waitFor(async () => expect(await card('Find good-culture employers')).toHaveTextContent('Qwen, reviewed by Codex'));
+    expect(await card('Find new roles')).toHaveTextContent('Claude and Codex');
+    await press('Find good-culture employers', 'Other models…');
+    await screen.findByRole('dialog', { name: 'Run Find good-culture employers' });
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'First searcher' })).toHaveTextContent('Qwen'));
     await start();
     expect(posts).toEqual([{ type: 'run', workflow: 'culture' }]);
 });
 
 test('a vertical run sends the ticked verticals; other workflows show no picker', async () => {
-    await other('Daily role discovery');
+    await other('Find new roles');
     expect(screen.queryByText(/Pick verticals/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await searches();
-    await rowMenu('Vertical sweep', 'Run with other models…');
+    await press('Search by industry', 'Other models…');
     await userEvent.click(await screen.findByText(/Pick verticals/));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Education and ed-tech' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Animal care and welfare' }));
@@ -318,7 +294,7 @@ test('a vertical run sends the ticked verticals; other workflows show no picker'
 });
 
 test('a different second searcher and reviewer send searchers and reviewer', async () => {
-    await other('Daily role discovery');
+    await other('Find new roles');
     await pick('Second searcher', 'Qwen');
     await pick('Reviewer', 'Codex');
     expect(screen.getByRole('note')).toHaveTextContent('Uses Claude, Qwen and Codex.');
@@ -328,7 +304,7 @@ test('a different second searcher and reviewer send searchers and reviewer', asy
 
 test('with a default reviewer, picking no reviewer sends reviewer none', async () => {
     registry.defaults = { ...baseDefaults, search: { searchers: ['claude', 'codex'], reviewer: 'qwen' } };
-    await other('Daily role discovery');
+    await other('Find new roles');
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Reviewer' })).toHaveTextContent('Qwen'));
     await pick('Reviewer', 'None (no review)');
     await start();
@@ -337,7 +313,7 @@ test('with a default reviewer, picking no reviewer sends reviewer none', async (
 
 test('with a default reviewer, picking Each other sends reviewer each', async () => {
     registry.defaults = { ...baseDefaults, search: { searchers: ['claude', 'codex'], reviewer: 'qwen' } };
-    await other('Daily role discovery');
+    await other('Find new roles');
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Reviewer' })).toHaveTextContent('Qwen'));
     await pick('Reviewer', 'Each other');
     await start();
@@ -346,7 +322,7 @@ test('with a default reviewer, picking Each other sends reviewer each', async ()
 
 test('default reviewer none: starts on None, says nothing reviews, sends nothing extra', async () => {
     registry.defaults = { ...baseDefaults, search: { searchers: ['claude', 'codex'], reviewer: 'none' } };
-    await other('Daily role discovery');
+    await other('Find new roles');
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Reviewer' })).toHaveTextContent('None (no review)'));
     expect(screen.getByRole('note')).toHaveTextContent('Uses Claude and Codex. Nothing reviews the finds.');
     await start();
@@ -354,14 +330,14 @@ test('default reviewer none: starts on None, says nothing reviews, sends nothing
 });
 
 test('default reviewer null: picking None sends none', async () => {
-    await other('Daily role discovery');
+    await other('Find new roles');
     await pick('Reviewer', 'None (no review)');
     await start();
     expect(posts).toEqual([{ type: 'run', workflow: 'daily', reviewer: 'none' }]);
 });
 
 test('one searcher: Reviewer shows None, sends only searchers, and Each other is not offered', async () => {
-    await other('Daily role discovery');
+    await other('Find new roles');
     await pick('Reviewer', 'Each other');
     await pick('Second searcher', 'None');
     expect(screen.getByRole('combobox', { name: 'Reviewer' })).toHaveTextContent('None (no review)');
@@ -375,12 +351,12 @@ test('one searcher: Reviewer shows None, sends only searchers, and Each other is
 });
 
 test('two searchers with no named reviewer: the Reviewer reads Each other', async () => {
-    await other('Daily role discovery');
+    await other('Find new roles');
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Reviewer' })).toHaveTextContent('Each other'));
 });
 
 test('the sole searcher cannot also be the reviewer, and models that cannot run are not offered', async () => {
-    await other('Daily role discovery');
+    await other('Find new roles');
     await pick('Second searcher', 'None');
     await userEvent.click(screen.getByRole('combobox', { name: 'Reviewer' }));
     expect(await screen.findByRole('option', { name: 'Claude' })).toHaveAttribute('aria-disabled', 'true');
@@ -392,7 +368,7 @@ test('the sole searcher cannot also be the reviewer, and models that cannot run 
 
 test('a default reviewer that is also the sole searcher is not used', async () => {
     registry.defaults = { ...baseDefaults, search: { searchers: ['qwen'], reviewer: 'qwen' } };
-    await other('Daily role discovery');
+    await other('Find new roles');
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'First searcher' })).toHaveTextContent('Qwen'));
     expect(screen.getByRole('combobox', { name: 'Reviewer' })).toHaveTextContent('None (no review)');
     await start();

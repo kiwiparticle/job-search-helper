@@ -165,21 +165,10 @@ test('searchAll finds a company by one of its aliases', () => {
     expect(searchAll(withAlias, [], 'different').companies).toHaveLength(1);
 });
 
-test('the Searches panel offers the tracked companies check and the careers links backfill', async () => {
-    open('/new');
-    await userEvent.click(await screen.findByRole('button', { name: 'Searches ▾' }));
-    expect((await screen.findByText('Tracked companies check')).closest('li')).toHaveTextContent('Runs daily');
-    expect(screen.getByText('Daily role discovery').closest('li')).toHaveTextContent('Runs Mon/Wed/Fri');
-    expect(screen.getByText('Find careers links').closest('li')).toHaveTextContent('Runs only when you start it');
-});
-
-test('closing Searches opened from More returns focus to More, not the hidden Searches trigger', async () => {
+test('More offers Searches as a link to the page', async () => {
     open('/new');
     await userEvent.click(await screen.findByRole('button', { name: 'More ▾' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Searches…' }));
-    await screen.findByText('Tracked companies check');
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'More ▾' })).toHaveFocus());
+    expect(await screen.findByRole('menuitem', { name: 'Searches' })).toHaveAttribute('href', '/searches');
 });
 
 test('the nav New count is the queue length; saved jobs are not counted', async () => {

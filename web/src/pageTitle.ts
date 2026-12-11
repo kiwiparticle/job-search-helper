@@ -15,6 +15,7 @@ export function pageTitle(path: string, ctx: { newCount: number; companies: Comp
             case 'passed': return 'Passed';
             case 'directed': return 'Directed';
             case 'status': return 'Status';
+            case 'searches': return 'Searches';
             case 'companies': return id ? ctx.companies.find((c) => c.key === decodeURIComponent(id))?.name ?? 'Company' : 'Companies';
             case 'runs': return id ? `Run ${decodeURIComponent(id)}` : 'Runs';
             case 'master': return 'Master';

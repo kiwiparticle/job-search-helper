@@ -9,7 +9,6 @@ import { pageTitle } from '../pageTitle';
 import { searchAll } from '../search';
 import { STATUS_SEEN_KEY, statusState, tokenNotice } from '../status';
 import { useToast } from '../toast';
-import { SearchesPanel } from './SearchesPanel';
 import { StatusBar } from './StatusBar';
 import { Kind } from './Tags';
 import { Popup } from './ui';
@@ -122,7 +121,7 @@ function TokenNotice() {
     return n && <div role="status" className={`token-notice token-notice-${n.level}`}>{n.text}</div>;
 }
 
-// The shell around every page: title, nav with counts, search, Status, More and Searches.
+// The shell around every page: title, nav with counts, search, Searches, Status and More.
 export function AppShell() {
     const { data: companies = [] } = useCompanies();
     const { items: queue } = useNewQueue();
@@ -134,13 +133,12 @@ export function AppShell() {
         applications: companies.filter((c) => c.applications.length).length,
         companies: companies.filter((c) => c.stance).length,
     };
-    const more = useRef<HTMLButtonElement>(null);
-    const [searchesOpen, setSearchesOpen] = useState(false);
     const [modelsOpen, setModelsOpen] = useState(false);
-    const [via, setVia] = useState<'bar' | 'more'>('bar'); // which control opened the Searches panel; kept after close so focus returns there
     const client = useQueryClient();
     const toast = useToast();
     const [poke, setPoke] = useState(0);
+    // Searches calls this after starting a run, so the bar checks for it soon.
+    const onStarted = () => setTimeout(() => setPoke((x) => x + 1), 4000);
     // Tab title follows the page. Kit pages set their own, so this leaves them alone.
     const { pathname } = useLocation();
     const { data: allPostings = [] } = usePostings();
@@ -164,24 +162,21 @@ export function AppShell() {
                     </nav>
                     <span className="bar-gap" />
                     <Search />
+                    <NavLink to="/searches" className="bar-link searches-trigger">Searches</NavLink>
                     <StatusLink />
                     <Menu.Root>
-                        <Menu.Trigger ref={more} className="menu-trigger">More ▾</Menu.Trigger>
+                        <Menu.Trigger className="menu-trigger">More ▾</Menu.Trigger>
                         <Menu.Portal>
                             <Menu.Positioner className="pop-pos" sideOffset={6} align="end">
                                 <Menu.Popup className="menu">
                                     {GO_TO.filter(([label]) => label !== 'Status' && label !== 'Kits').map(([label, to]) => <Menu.Item key={to} className="menu-item" render={<Link to={to} />}>{label}</Menu.Item>)}
-                                    <Menu.Item className="menu-item more-searches" onClick={() => { setVia('more'); setSearchesOpen(true); }}>Searches…</Menu.Item>
+                                    <Menu.Item className="menu-item more-searches" render={<Link to="/searches" />}>Searches</Menu.Item>
                                     <Menu.Item className="menu-item" onClick={() => setModelsOpen(true)}>Models…</Menu.Item>
                                 </Menu.Popup>
                             </Menu.Positioner>
                         </Menu.Portal>
                     </Menu.Root>
                     <ModelsDialog open={modelsOpen} onOpenChange={setModelsOpen} />
-                    <SearchesPanel
-                        open={searchesOpen} setOpen={(o) => { if (o) setVia('bar'); setSearchesOpen(o); }} anchor={via === 'more' ? more : undefined}
-                        onStarted={() => setTimeout(() => setPoke((x) => x + 1), 4000)}
-                    />
                     <StatusBar
                         poke={poke}
                         onDone={() => { toast('Run finished. Showing the newest results.'); client.invalidateQueries(); }}
@@ -189,7 +184,7 @@ export function AppShell() {
                 </div>
             </header>
             <TokenNotice />
-            <main className="shell"><Outlet /></main>
+            <main className="shell"><Outlet context={{ onStarted }} /></main>
             <ToTop />
             <ScrollRestoration />
         </>
