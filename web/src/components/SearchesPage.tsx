@@ -9,8 +9,8 @@ import { searchSummary, useModels } from '../models';
 import { failedSearchers } from '../status';
 import { ActionModal } from './ActionModal';
 
-// id, name, whether models run. When each starts on its own comes from data/schedule.json (UTC), shown in the browser's time zone (scheduleText).
-export const WORKFLOWS: { id: string; label: string; about: string; models: boolean }[] = [
+// id, name, what it does, whether models run (and get a picker), whether it's a script with no model at all. When each starts on its own comes from data/schedule.json (UTC), shown in the browser's time zone (scheduleText).
+export const WORKFLOWS: { id: string; label: string; about: string; models: boolean; script?: boolean }[] = [
     { id: 'daily', label: 'Find new roles', about: 'Models search the web for roles that fit your profile. Finds go to New.', models: true },
     { id: 'tracked', label: 'Review tracked companies', about: 'Judges new roles the sweep found, and checks the careers pages of your leads and applications.', models: true },
     { id: 'links', label: 'Find careers links', about: 'Finds the careers page and job board of companies that have none on file.', models: true },
@@ -18,9 +18,9 @@ export const WORKFLOWS: { id: string; label: string; about: string; models: bool
     { id: 'vertical', label: 'Search by industry', about: 'Covers the three industries on your list searched longest ago.', models: true },
     { id: 'vertical-preferred', label: 'Search preferred industries', about: 'The same, limited to your Preferred industries.', models: true },
     { id: 'reconcile', label: 'Weekly record check', about: 'Checks every company record against its history and flags missing re-checks.', models: true },
-    { id: 'sweep', label: 'Sweep job boards', about: 'Lists new roles from tracked companies\' boards and remote-job feeds. No model.', models: false },
-    { id: 'resolve', label: 'Find boards behind careers pages', about: 'Reads careers pages for an embedded job board. No model.', models: false },
-    { id: 'find-boards', label: 'Find boards with a browser', about: 'Opens careers pages in a real browser to catch boards the page reader misses.', models: false },
+    { id: 'sweep', label: 'Sweep job boards', about: 'Lists new roles from tracked companies\' boards and remote-job feeds.', models: false, script: true },
+    { id: 'resolve', label: 'Find boards behind careers pages', about: 'Reads careers pages for an embedded job board.', models: false, script: true },
+    { id: 'find-boards', label: 'Find boards with a browser', about: 'Opens careers pages in a real browser to catch boards the page reader misses.', models: false, script: true },
     { id: 'tune', label: 'Tune search rules', about: 'Suggests edits to your search rules from your skip and save reasons.', models: false },
     { id: 'triage', label: 'Triage new board roles', about: 'A model reads each swept posting and drops the ones that don\'t fit. Runs after each sweep.', models: false },
     { id: 'rescore', label: 'Re-score saved jobs', about: 'Scores saved and flagged jobs again against your current rules. No web search.', models: false },
@@ -105,6 +105,7 @@ function Card({ row, onRun, onOther }: { row: Row; onRun: (row: Row) => void; on
         <article className={`search-card${last?.failed ? ' failed' : ''}`} aria-labelledby={id}>
             <div className="search-card-head">
                 <h3 id={id}>{row.label}</h3>
+                {row.script && <span className="tag">Script only</span>}
                 {live && <span className="search-live"><span className="pulse" />{live}</span>}
             </div>
             <p className="search-about">{row.about}</p>

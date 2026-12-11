@@ -229,6 +229,8 @@ test('script searches have no models line or other-models button; Run now posts 
     open('/searches');
     const sweep = await card('Sweep job boards');
     expect(sweep).not.toHaveTextContent('Claude');
+    expect(sweep).toHaveTextContent('Script only');
+    expect(await card('Triage new board roles')).not.toHaveTextContent('Script only');
     expect(within(sweep).queryByRole('button', { name: 'Other models…' })).toBeNull();
     await press('Sweep job boards', 'Run now');
     await waitFor(() => expect(posts).toEqual([{ type: 'run', workflow: 'sweep' }]));
