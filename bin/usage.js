@@ -28,10 +28,16 @@ async function codexLogs(max = 10) {
     return out;
 }
 
+// No numbers: say what the command printed instead (first lines only).
+const fail = (out) => { throw new Error(`no numbers in: ${out.trim().split('\n').slice(0, 3).join(' | ').slice(0, 200)}`); };
+
 const CHECKS = {
     claude: async (now) => {
-        const env = { ...process.env, CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
-        return parseClaude((await run('claude', ['-p', '--setting-sources', 'project', '--strict-mcp-config', '/usage'], { ...opts, env })).stdout, now);
+        // A long-lived CLAUDE_CODE_OAUTH_TOKEN (runner .env) makes /usage print only this session's cost,
+        // so this call uses the owner's own login instead.
+        const { CLAUDE_CODE_OAUTH_TOKEN: _token, ...env } = { ...process.env, CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
+        const out = (await run('claude', ['-p', '--setting-sources', 'project', '--strict-mcp-config', '/usage'], { ...opts, env })).stdout;
+        return parseClaude(out, now) ?? fail(out);
     },
     codex: async (now) => {
         for (const f of await codexLogs()) {
@@ -40,7 +46,7 @@ const CHECKS = {
         }
         return null;
     },
-    gemini: async (now) => parseAgy((await run('agy', ['usage'], opts)).stdout, now),
+    gemini: async (now) => { const out = (await run('agy', ['usage'], opts)).stdout; return parseAgy(out, now) ?? fail(out); },
     glm: async (now) => {
         const auth = JSON.parse(await readFile(join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local/share'), 'opencode/auth.json'), 'utf8'));
         const key = auth['zai-coding-plan']?.key;
