@@ -220,6 +220,27 @@ test('finish twice → patches applied once, rows and versions unchanged the sec
     assert.equal(index[0].run, '2026-11-13-daily');
 });
 
+test('finish: a lead whose posting is already down is marked gone; a live one and an unreadable one stay', async () => {
+    const r = await repo();
+    const runDir = join(r, 'runs', '2026-11-13-daily');
+    await prepareRun(db, r, runDir, 'daily', '2026-11-13');
+    const ashby = (id) => `https://jobs.ashbyhq.com/ostrander/${id}`;
+    const gone = '11111111-1111-4111-8111-111111111111', live = '22222222-2222-4222-8222-222222222222';
+    const cands = [
+        { company: 'Ostrander', role: 'Staff Engineer', url: ashby(gone), verdict: 'Worth interviewing' },
+        { company: 'Ostrander', role: 'Senior Engineer', url: ashby(live), verdict: 'Worth interviewing' },
+        { company: 'Aimwell', role: 'Staff', url: 'https://aimwell.example/careers/staff', verdict: 'Human review needed' },
+    ];
+    model(runDir, 'claude', { 'status.txt': 'ok', 'candidates.json': JSON.stringify(cands) });
+    const fetchImpl = async (url) => String(url).startsWith('https://api.ashbyhq.com/')
+        ? new Response(JSON.stringify({ jobs: [{ id: live, title: 'Senior Engineer' }] }))
+        : new Response('', { status: 503 });
+    const report = await finishRun(db, r, runDir, '2026-11-13T06:12:00Z', { fetchImpl, lookup: none.lookup });
+    const posted = Object.fromEntries((await readPostings()).map((p) => [p.role, p.posted]));
+    assert.deepEqual(posted, { 'Staff Engineer': 'no', 'Senior Engineer': 'yes', Staff: 'unknown' });
+    assert.match(report.notes.join(' '), /Already closed, kept out of New: Ostrander — Staff Engineer\./);
+});
+
 test('finish: rotation companies get attempts only, protected facts stay, postings are rows not company fields', async () => {
     const r = await repo();
     const runDir = join(r, 'runs', '2026-11-13-tracked');
