@@ -567,7 +567,7 @@ test('legacy run folder without route.json finishes and renders', async () => {
     assert.deepEqual(Object.keys(report.models), ['claude', 'codex']);
     assert.equal(report.leads[0].opinions.claude.verdict, 'Worth interviewing');
     const md = readFileSync(join(runDir, 'report.md'), 'utf8');
-    assert.match(md, /- Claude: Worth interviewing/);
+    assert.match(md, /- Claude Sonnet: Worth interviewing/);
     assert.match(md, /- Codex: Worth interviewing/);
 });
 

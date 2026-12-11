@@ -10,7 +10,7 @@ export type Defaults = { search: SearchDefault; ask: { model: string }; fill: { 
 
 // What the page assumes until data/models.json loads (or when it can't be read).
 const FALLBACK: { models: ModelEntry[]; defaults: Defaults } = {
-    models: [{ id: 'claude', label: 'Claude', runner: 'claude' }, { id: 'codex', label: 'Codex', runner: 'codex' }],
+    models: [{ id: 'claude', label: 'Claude Sonnet', runner: 'claude', model: 'sonnet' }, { id: 'opus', label: 'Claude Opus', runner: 'claude', model: 'opus' }, { id: 'codex', label: 'Codex', runner: 'codex' }],
     defaults: { search: { searchers: ['claude'], reviewer: 'none' }, ask: { model: 'both' }, fill: { model: 'claude' } },
 };
 
