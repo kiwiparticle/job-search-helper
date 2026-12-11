@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { crc32 } from 'node:zlib';
 
@@ -44,7 +44,10 @@ function run(files, { terms = '# owner\nJane Q Owner\nZZ\n', allow = '' } = {}) 
     mkdirSync(tree);
     if (terms != null) writeFileSync(join(data, 'privacy-terms.txt'), terms);
     if (allow) writeFileSync(join(data, 'privacy-allow.txt'), allow);
-    for (const [name, body] of Object.entries(files)) writeFileSync(join(tree, name), body);
+    for (const [name, body] of Object.entries(files)) {
+        mkdirSync(dirname(join(tree, name)), { recursive: true });
+        writeFileSync(join(tree, name), body);
+    }
     return spawnSync('node', [script, tree], { encoding: 'utf8', env: { ...process.env, PRIVACY_DATA: data } });
 }
 
@@ -73,6 +76,11 @@ test('short uppercase terms match case-sensitively; a clean tree exits 0', () =>
     const r = run({ 'a.txt': 'lives in ZZ\n' });
     assert.equal(r.status, 1);
     assert.match(r.stdout, /a\.txt:1: ZZ/);
+});
+
+test('the local build in dist/ is skipped; the same text elsewhere still hits', () => {
+    assert.equal(run({ 'dist/assets/app.js': 'Jane Q Owner\n' }).status, 0);
+    assert.equal(run({ 'web/dist/app.js': 'Jane Q Owner\n' }).status, 1);
 });
 
 test('a term in an unpushed commit message is flagged', () => {
