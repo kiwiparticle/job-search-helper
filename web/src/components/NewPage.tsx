@@ -3,7 +3,7 @@ import { CompanyLink, OutstandingMark } from './CompanyLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { notesOf } from '../../../lib/notes.js';
-import { belowFloor, dayText, FIT_LABEL, fitIndex, fingerprintScore, isOutstanding, rowStamp, utcClock } from '../format';
+import { belowFloor, companyLine, dayText, FIT_LABEL, fitIndex, fingerprintScore, isOutstanding, rowStamp, utcClock } from '../format';
 import { rescoreCount } from '../../../lib/newQueue.js';
 import { JUDGE_ROLES } from '../actions';
 import { OpenAction } from './OpenAction';
@@ -78,12 +78,13 @@ function SavedBlock({ group, company, byId, selId, select }: { group: SavedGroup
     const floor = useFloor();
     const score = fingerprintScore(company.fingerprint);
     const head = `savedco:${group.key}`;
-    const line = [company.domain, company.size, company.founded].filter(Boolean).join(' · ');
+    const line = companyLine(company);
     return (
         <section className="saved-co" aria-label={group.company}>
             <button type="button" className="saved-head" aria-current={head === selId} onClick={() => select(head)}>
                 <span className="q-line"><span className="q-co">{group.company}{isOutstanding(company) && <OutstandingMark />}</span><span className="muted small nowrap">fp {score === null ? '—' : `${score}/5`}</span></span>
                 {company.culture && <span className="saved-line">{company.culture}</span>}
+                {company.domain && <span className="saved-line">{company.domain}</span>}
                 {line && <span className="saved-line">{line}</span>}
             </button>
             <ul className="queue">
@@ -252,6 +253,7 @@ export function NewPage() {
                         {posting && <span className={belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}><Pay posting={posting} suffix /></span>}
                     </span>
                     {posting && company.domain && <span className="saved-line">{company.domain}</span>}
+                    {posting && companyLine(company) && <span className="saved-line">{companyLine(company)}</span>}
                     {posting?.recovery?.state === 'recovered' && <span className="q-line"><span className="muted small">{posting.recovery.reason}</span></span>}
                     {found.item.watched && <span className="q-line"><span className="q-role muted small">New at a flagged company{posting?.modelSays === 'lead' ? ': lead' : posting?.modelSays === 'pass' ? ': passed' : ': not judged yet'}</span></span>}
                     {found.item.kind === 'updated' && posting?.update && <span className="q-line"><span className="q-role muted small">Saved · {posting.update.what.join(', ')}</span></span>}

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { belowFloor, companyAge, fingerprintScore, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
+import { belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintScore, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
 
 const now = new Date('2026-11-18');
 
@@ -130,4 +130,28 @@ test('a pay note with no number reads as no pay, so the estimate shows', () => {
 
 test('shortPay: a single salary inside a sentence shows the amount', () => {
     expect(shortPay({ pay: 'US base $181,130 + 15% target bonus (~$27,170)' })).toBe('$181,130');
+});
+
+test('shortSize', () => {
+    expect(shortSize('51–200 employees (investor directory band; current count unverified)')).toBe('51–200 ppl');
+    expect(shortSize('About 1,100–1,200 people (Built In, April 2026); about 250 engineers')).toBe('1,100–1,200 ppl');
+    expect(shortSize('About 20 people (company page)')).toBe('~20 ppl');
+    expect(shortSize('Under 40 people in October 2026 founder interview')).toBe('<40 ppl');
+    expect(shortSize('Over 75 people')).toBe('75+ ppl');
+    expect(shortSize('Not stated; established K-12 vendor serving 1,800+ districts')).toBe('');
+    expect(shortSize('Unverified')).toBe('');
+});
+
+test('shortOwnership: the earliest match wins', () => {
+    expect(shortOwnership('Owned by a bigger company: Cyncly, which is private equity-owned')).toBe('Subsidiary');
+    expect(shortOwnership('Private-equity-owned (Francisco Partners, acquired Dec 2021)')).toBe('PE-owned');
+    expect(shortOwnership('Founder-owned private company; no outside funding found. The venture-backed one is another')).toBe('Bootstrapped');
+    expect(shortOwnership('Company claim: 100% employee-owned')).toBe('Employee-owned');
+    expect(shortOwnership('Venture-backed; current profitability unverified')).toBe('VC-backed');
+    expect(shortOwnership('Not verified')).toBe('');
+});
+
+test('companyLine', () => {
+    expect(companyLine({ size: '11–50 people (LinkedIn band)', founded: '2016', funding: 'Bootstrapped' }, now)).toBe('11–50 ppl · 10 yrs · Bootstrapped');
+    expect(companyLine({ size: 'Unknown', founded: 'early 2000s', funding: '' }, now)).toBe('');
 });

@@ -1,7 +1,7 @@
 import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useFloor, useJobs, useKits } from '../data';
-import { belowFloor, fingerprintScore, payRange, rowStamp, scoreColor, weakEvidence } from '../format';
+import { belowFloor, companyLine, fingerprintScore, payRange, rowStamp, scoreColor, weakEvidence } from '../format';
 import { Tip } from './ui';
 import { Decide } from './Decide';
 import { PostingLink, Pay } from '../text';
@@ -67,7 +67,7 @@ export function JobsPage() {
                             <tbody>
                                 {shown.map(({ company, posting: p }) => (
                                     <LinkRow key={p.id} to={`/jobs/${p.id}`}>
-                                        <td className="job-cell"><Link to={`/jobs/${p.id}`}><strong>{p.role}</strong></Link> <PostingLink url={p.url} /><div className="co muted"><CompanyLink company={company} /><PostedNote posting={p} /></div></td>
+                                        <td className="job-cell"><Link to={`/jobs/${p.id}`}><strong>{p.role}</strong></Link> <PostingLink url={p.url} /><div className="co muted"><CompanyLink company={company} />{companyLine(company) && <span className="meta small">{companyLine(company)}</span>}<PostedNote posting={p} /></div></td>
                                         <td className={belowFloor(p, floor) ? 'small nowrap low' : 'small nowrap'}><Pay posting={p} /></td>
                                         <td className="small"><Score score={p.fit} /></td>
                                         <td className="small"><Fingerprint text={company.fingerprint} /></td>

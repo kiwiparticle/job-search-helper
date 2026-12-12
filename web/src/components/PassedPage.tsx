@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { getJson } from '../api';
 import { opinionsOf, useModels } from '../models';
 import { isSweepRun, useAct, useFloor, usePassed } from '../data';
-import { belowFloor, dayText } from '../format';
+import { belowFloor, companyLine, dayText } from '../format';
 import type { Company, Posting, Report } from '../model';
 import { PostingLink, RichText, Pay } from '../text';
 import { CompanyLink } from './CompanyLink';
@@ -103,7 +103,7 @@ export function PassedPage() {
                         <tbody>
                             {jobs.map(({ p, company }) => (
                                 <tr key={p.id}>
-                                    <td className="job-cell"><Link to={`/jobs/${p.id}`}><strong>{p.role}</strong></Link> <PostingLink url={p.url} /><div className="co muted"><CompanyLink company={company} /><PostedNote posting={p} /></div><div className="meta">{says(p)}</div></td>
+                                    <td className="job-cell"><Link to={`/jobs/${p.id}`}><strong>{p.role}</strong></Link> <PostingLink url={p.url} /><div className="co muted"><CompanyLink company={company} />{companyLine(company) && <span className="meta small">{companyLine(company)}</span>}<PostedNote posting={p} /></div><div className="meta">{says(p)}</div></td>
                                     <td className={belowFloor(p, floor) ? 'small nowrap low' : 'small nowrap'}><Pay posting={p} /></td>
                                     <td className="small">{worthAnotherLook(p) && <><span className="tag">Worth another look</span>{' '}</>}{p.filteredBy != null ? <><span className="tag">Filtered</span> {p.filterReason}</> : p.triage?.keep === false ? <><span className="tag">Triaged out</span> {p.triage.reason}</> : <RichText text={reasonOf(p)} />}</td>
                                     <td>

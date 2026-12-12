@@ -27,6 +27,48 @@ export function companyAge(founded?: string, now = new Date()): string {
     return age < 1 ? `founded ${year}` : `${age} ${age === 1 ? 'yr' : 'yrs'} (${year})`;
 }
 
+// "51–200 ppl", "~20 ppl", "<50 ppl", "75+ ppl" from the first headcount in free-text size.
+// Empty when the text has no number or opens with "Unknown", "Not stated" and the like.
+export function shortSize(size?: string): string {
+    const t = (size ?? '').trim().replace(/(\d),(\d{3})/g, '$1$2');
+    if (/^(unknown|not |unverified|n\/a)/i.test(t)) return '';
+    const m = t.match(/\b(under|fewer than|less than|over|more than)?\s*(\d+)(\+)?(?:\s*(?:[–—-]|to)\s*(\d+))?/i);
+    if (!m) return '';
+    const n = (s: string) => Number(s).toLocaleString('en-US');
+    if (m[4]) return `${n(m[2])}–${n(m[4])} ppl`;
+    if (/under|fewer|less/i.test(m[1] ?? '')) return `<${n(m[2])} ppl`;
+    if (m[1] || m[3]) return `${n(m[2])}+ ppl`;
+    return `~${n(m[2])} ppl`;
+}
+
+// Ownership in a word or two from free-text funding. The rule matching earliest in the text wins:
+// "Owned by a bigger company: X, which is private equity-owned" is a subsidiary,
+// "Private-equity-owned (Francisco Partners, acquired 2021)" is PE.
+const OWNERSHIP: [RegExp, string][] = [
+    [/employee[- ]owned|\bESOP\b/i, 'Employee-owned'],
+    [/family[- ]owned/i, 'Family-owned'],
+    [/private[- ]equity|\bPE[- ](?:owned|backed|firm)|growth (?:equity|investment)/i, 'PE-owned'],
+    [/subsidiary|owned by|bought by|acquired|part of|parent|\w-owned since/i, 'Subsidiary'],
+    [/non-?profit/i, 'Nonprofit'],
+    [/bootstrap|self-funded|no outside|founder-owned/i, 'Bootstrapped'],
+    [/venture|\bVC\b|investor-backed|investment-backed|seed|series [a-f]\b/i, 'VC-backed'],
+    [/^public|publicly traded|\b(?:NYSE|NASDAQ|TSX|LSE)\b/i, 'Public'],
+];
+export function shortOwnership(funding?: string): string {
+    let best = { at: Infinity, label: '' };
+    for (const [re, label] of OWNERSHIP) {
+        const at = (funding ?? '').search(re);
+        if (at >= 0 && at < best.at) best = { at, label };
+    }
+    return best.label;
+}
+
+// One short line for list rows: "51–200 ppl · 10 yrs · VC-backed". Skips what's unknown.
+export function companyLine(c: { size?: string; founded?: string; funding?: string }, now = new Date()): string {
+    const age = companyAge(c.founded, now);
+    return [shortSize(c.size), /^\d+ yrs? \(/.test(age) ? age.replace(/ \(\d{4}\)$/, '') : '', shortOwnership(c.funding)].filter(Boolean).join(' · ');
+}
+
 export { fingerprintScore } from '../../lib/companies.js';
 import { fingerprintScore } from '../../lib/companies.js';
 
