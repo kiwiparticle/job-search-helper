@@ -373,10 +373,26 @@ test('Companies: the Ruled out chip shows only Ruled out, and held new companies
     expect(screen.queryByText('Company', { selector: '.kind' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'site' })).toBeNull();
     expect(screen.queryByRole('link', { name: /website/i })).toBeNull();
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Company', 'Stance', 'What they do', 'Postings', 'Board monitoring']);
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Company ↑', 'Stance', 'What they do', 'Best fit', 'Fingerprint', 'Open jobs', 'Postings', 'Board monitoring']);
     await userEvent.click(screen.getByRole('button', { name: /^Ruled out/ }));
     expect(screen.queryByText('W Co')).toBeNull();
     expect(screen.getByText('P Co')).toBeInTheDocument();
+});
+
+test('Companies: sorts by a number column and filters on a minimum fingerprint', async () => {
+    companies = [company({ name: 'A Co', key: 'a', fingerprint: '2/5' }), company({ name: 'B Co', key: 'b', fingerprint: '4/5' }), company({ name: 'C Co', key: 'c' })];
+    postings = [lead({ id: 'pa', companyKey: 'a', fit: 3 }), lead({ id: 'pb', companyKey: 'b', fit: 5 })];
+    wrap(<CompaniesPage />);
+    const names = () => screen.getAllByRole('row').slice(1).map((r) => r.querySelector('strong')?.textContent);
+    expect(await screen.findByText('C Co')).toBeInTheDocument();
+    expect(names()).toEqual(['A Co', 'B Co', 'C Co']);
+    await userEvent.click(screen.getByRole('button', { name: 'Best fit' }));
+    expect(names()).toEqual(['B Co', 'A Co', 'C Co']);
+    await userEvent.click(screen.getByRole('button', { name: 'Fingerprint' }));
+    expect(names()).toEqual(['B Co', 'A Co', 'C Co']);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Minimum fingerprint' }));
+    await userEvent.click(await screen.findByRole('option', { name: '3+' }));
+    expect(names()).toEqual(['B Co']);
 });
 
 test('Unread: first visit marks existing jobs read, a job added later is unread until opened', async () => {

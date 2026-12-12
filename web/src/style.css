@@ -264,7 +264,7 @@ main.shell { padding-block: var(--s4) 64px; padding-left: max(24px, env(safe-are
 .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s4); margin-bottom: var(--s3); }
 .head h1 { font-size: 26px; }
 .head-end { margin-left: auto; }
-.chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s3); }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s3); }
 .chip { border-radius: 18px; min-height: 34px; font-size: 15px; }
 .chip .n { font-weight: 400; margin-left: var(--s1); opacity: 0.8; }
 .note { max-width: 70ch; color: var(--muted); font-size: 15px; margin: 0 0 var(--s3); }

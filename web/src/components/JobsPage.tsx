@@ -10,10 +10,10 @@ import { applicationFor } from '../../../lib/tags.js';
 
 const FILTERS = [['all', 'All'], ['saved', 'Saved'], ['unsaved', 'Not saved']] as const;
 
-const Score = ({ score }: { score: number | null | undefined }) => score == null ? <span className="muted">—</span> : <span style={{ color: scoreColor(score) }}>{score}</span>;
+export const Score = ({ score }: { score: number | null | undefined }) => score == null ? <span className="muted">—</span> : <span style={{ color: scoreColor(score) }}>{score}</span>;
 
 // The company's fingerprint score; * when the model hedged it (thin, mixed, unverified…). The tip has the write-up.
-function Fingerprint({ text }: { text?: string }) {
+export function Fingerprint({ text }: { text?: string }) {
     if (!text) return <span className="muted">—</span>;
     return <Tip text={text}><span tabIndex={0}><Score score={fingerprintScore(text)} />{weakEvidence(text) && <span className="muted" aria-label="thin evidence">*</span>}</span></Tip>;
 }
