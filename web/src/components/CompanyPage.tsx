@@ -262,6 +262,7 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
             <Notes company={company} />
             <dl className="overview">
                 {company.domain && <div className="wide"><dt>What they do</dt><dd><RichText text={company.domain} /></dd></div>}
+                {company.vertical && <div className="wide"><dt>Vertical</dt><dd>{company.vertical}</dd></div>}
                 <div><dt>Age</dt><dd>{companyAge(company.founded) || <span className="muted">not recorded{company.size && <> {fill('Fill in')}</>}</span>}</dd></div>
                 <div><dt>Size</dt><dd>{company.size || <span className="muted">not recorded {fill('Fill in company facts')}</span>}</dd></div>
                 {company.funding && <div><dt>Funding</dt><dd>{company.funding}</dd></div>}

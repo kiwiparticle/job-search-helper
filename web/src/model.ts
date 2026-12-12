@@ -97,6 +97,7 @@ export type Company = {
     passedSeen?: string; // the verdict the owner marked read on the Passed page
     fingerprint: string;
     domain: string;
+    vertical?: string; // the vertical run that first found it, from data/verticals.json
     awards: string;
     reason: string;
     recheckTrigger: string;

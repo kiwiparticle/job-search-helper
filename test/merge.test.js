@@ -252,3 +252,14 @@ test('the searcher\'s kind rides on the merged find, so a Skip on a non-board li
     const [plain] = mergeCandidates({ claude: ok([{ ...c, kind: undefined }]), codex: ok([]) });
     assert.equal('kind' in plain, false);
 });
+
+test('vertical: kept only when it names an assigned vertical, stored as the assigned name; attachRun fills it on a company without one', async () => {
+    const assigned = ['Animal care and welfare'];
+    const run = (vertical) => merge({ outputs: { claude: ok([{ ...brindle, vertical }]) }, route: { searchers: ['claude'] }, verticals: assigned })[0];
+    assert.equal(run(' animal care and welfare').vertical, 'Animal care and welfare');
+    assert.equal('vertical' in run('Pets'), false);
+    assert.equal('vertical' in merge({ outputs: { claude: ok([{ ...brindle, vertical: assigned[0] }]) }, route: { searchers: ['claude'] } })[0], false);
+    const { attachRun } = await import('../lib/postings.js');
+    const att = attachRun({ companies: [], postings: [] }, { run: '2026-12-11-vertical-1', nearMisses: [{ ...run(assigned[0]), role: '' }] });
+    assert.equal(att.companies[0].vertical, 'Animal care and welfare');
+});
