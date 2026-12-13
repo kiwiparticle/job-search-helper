@@ -1,26 +1,26 @@
 :root {
     color-scheme: dark;
-    --ground: #17151C;
-    --surface: #1E1B25;
-    --ink: #F3F1F7;
-    --ink-2: #DCD8E4;
-    --muted: #A9A4B6;
-    --rule: #2E2A37;
-    --rule-strong: #463F52;
-    --head-fill: #221F29;
-    --control: #2A2632; /* buttons, chips, dropdowns */
-    --control-hover: #332E3C;
-    --control-edge: #463F52;
+    --ground: #0E1220;
+    --surface: #141A2C;
+    --ink: #E6E9F4;
+    --ink-2: #C0C6DA;
+    --muted: #9AA3BD;
+    --rule: #252C44;
+    --rule-strong: #3A4360;
+    --head-fill: #1B2135;
+    --control: #20263A; /* buttons, chips, dropdowns */
+    --control-hover: #283049;
+    --control-edge: #3A4360;
     --hover: rgba(255, 255, 255, 0.05); /* faint row hover */
-    --action: #A173F5;
-    --action-hover: #BC98F9;
+    --action: #A98BFA;
+    --action-hover: #C2ABFC;
     --amber: #E0A04A;
     --amber-ink: #F0C27F;
     --amber-tint: #3A2A12;
-    --ok: #6FCF97;
+    --ok: #7DDB8F;
     --bad: #E5736B;
-    --on-action: #12081F; /* text on --action and on --ok / --amber-ink fills */
-    --on-ink: #17151C; /* text on --ink fills (pressed chip, toast) */
+    --on-action: #120B2B; /* text on --action and on --ok / --amber-ink fills */
+    --on-ink: #0E1220; /* text on --ink fills (pressed chip, toast) */
     --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
     --fs: 15px; --fs-small: 13px; --control-h: 30px; --r: 6px; --r-panel: 8px;
 }
