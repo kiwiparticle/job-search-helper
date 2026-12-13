@@ -133,6 +133,11 @@ table.checks tr.differs th, table.checks tr.differs td { background: var(--amber
 .ask { display: flex; flex-direction: column; gap: var(--s3); padding-top: var(--s4); border-top: 1px solid var(--rule); }
 .thread { display: flex; flex-direction: column; gap: var(--s2); }
 .msg { padding: var(--s2) var(--s3); border-radius: var(--r); background: var(--ground); max-width: 72ch; }
+.exchange { display: flex; flex-direction: column; gap: var(--s2); }
+.exchange > summary { display: flex; justify-content: flex-end; list-style: none; cursor: pointer; }
+.exchange > summary::-webkit-details-marker { display: none; }
+.exchange[open] .folded-note { display: none; }
+.folded-note { font-weight: 400; }
 .msg-owner { background: var(--control); align-self: flex-end; }
 .msg-failed { background: var(--amber-tint); }
 .msg-by { margin: 0 0 var(--s1); font-size: 13px; font-weight: 700; color: var(--muted); }

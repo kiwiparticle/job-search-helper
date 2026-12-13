@@ -17,6 +17,17 @@ async function getThread(company: string): Promise<Message[]> {
     return (await res.json()).messages;
 }
 
+// Each question with the answers that follow it. Answers before any question (none expected) get a group with no question.
+function exchanges(messages: Message[]) {
+    const out: { i: number; q?: Message; answers: Message[] }[] = [];
+    messages.forEach((m, i) => {
+        if (m.by === 'owner') out.push({ i, q: m, answers: [] });
+        else if (!out.length) out.push({ i, answers: [m] });
+        else out[out.length - 1].answers.push(m);
+    });
+    return out;
+}
+
 // The per-company conversation: thread, proposals, and the Ask button. `open` drops the fold (the job pane's Ask tab holds nothing else).
 export function AskPanel({ company, open }: { company: string; open?: boolean }) {
     const toast = useToast();
@@ -51,18 +62,26 @@ export function AskPanel({ company, open }: { company: string; open?: boolean })
         return () => { live = false; };
     }, [asking, company, toast, client]);
 
+    const msg = (m: Message, key: number, n?: number) => (
+        <div key={key} className={`msg msg-${m.by}${m.failed ? ' msg-failed' : ''}`}>
+            <p className={`msg-by${m.by === 'owner' ? '' : ` mark ${m.by}`}`}>{label(m.by)}{n ? <span className="folded-note"> · {n} {n === 1 ? 'answer' : 'answers'} hidden</span> : null}</p>
+            <p className="msg-text"><RichText text={m.text} /></p>
+        </div>
+    );
+
     const body = (
         <>
             <div className="thread">
                 {error ? <p className="meta">{error}</p>
                     : !messages ? <p className="meta">Loading…</p>
                         : !messages.length ? <p className="meta">No questions about {name} yet. Ask one below.</p>
-                            : messages.map((m, i) => (
-                                <div key={i} className={`msg msg-${m.by}${m.failed ? ' msg-failed' : ''}`}>
-                                    <p className={`msg-by${m.by === 'owner' ? '' : ` mark ${m.by}`}`}>{label(m.by)}</p>
-                                    <p className="msg-text"><RichText text={m.text} /></p>
-                                </div>
-                            ))}
+                            : exchanges(messages).map((x) => x.q
+                                // Click the question to fold its answers away.
+                                ? <details key={x.i} className="exchange" open>
+                                    <summary title="Show or hide the answers">{msg(x.q, 0, x.answers.length)}</summary>
+                                    {x.answers.map((m, k) => msg(m, k))}
+                                </details>
+                                : <div key={x.i} className="exchange">{x.answers.map((m, k) => msg(m, k))}</div>)}
             </div>
             <OpenAction def={ASK} ctx={{ company }} className="primary">Ask a question</OpenAction>
         </>
