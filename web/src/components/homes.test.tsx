@@ -144,12 +144,16 @@ test('a saved job with no posting row opens the company pane and shows no pay', 
     expect(await within(detail()).findByRole('heading', { level: 2, name: /^Sav Co/ })).toBeInTheDocument();
 });
 
-test('New rows hold no actions; the detail pane has every action', async () => {
+test('New lead rows offer only Save; the detail pane has every action', async () => {
     fixture();
     wrap(<NewPage />);
     const li = await row(/Lead Co/);
     const job = { company: 'Lead Co', postingId: 'l1', leadKey: 'lk', role: 'Lead Role', url: 'https://lead.example/1' };
-    for (const name of ['Save', 'Skip this role']) expect(within(li).queryByRole('button', { name })).toBeNull();
+    expect(within(li).queryByRole('button', { name: 'Skip this role' })).toBeNull();
+    await userEvent.click(within(li).getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save without a reason' }));
+    await waitFor(() => expect(posts).toEqual([{ type: 'saveJob', ...job }]));
+    posts.length = 0;
     expect(within(li).queryByRole('link')).toBeNull();
     expect(within(li).queryByText('Job', { selector: '.kind' })).toBeNull();
     await userEvent.click(within(li).getByRole('button', { name: /Lead Role/ }));
@@ -438,7 +442,7 @@ test('Unread: first visit marks existing jobs read, a job added later is unread 
     wrap(<NewPage />);
     const fresh = await row(/Fresh Role/);
     expect(fresh).toHaveClass('unread');
-    await userEvent.click(within(fresh).getByRole('button'));
+    await userEvent.click(within(fresh).getByRole('button', { name: /Fresh Role/ }));
     await waitFor(() => expect(fresh).not.toHaveClass('unread'));
 });
 
