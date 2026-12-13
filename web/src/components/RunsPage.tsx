@@ -1,7 +1,8 @@
 import { CompanyLink } from './CompanyLink';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { findCompany } from '../../../lib/companies.js';
-import { useAct, useCompanies, usePostings, useReport, useRuns, useUnfiled } from '../data';
+import Markdown from 'react-markdown';
+import { useAct, useCompanies, usePostings, useReport, useRuns, useUnfiled, useWriteups } from '../data';
 import { formatDuration } from '../format';
 import type { Company, Posting, Report, RunLead } from '../model';
 import { ExtLink, PostingLink, RichText } from '../text';
@@ -68,6 +69,17 @@ export function RunsPage() {
 }
 
 // A searcher that didn't finish ok contributed nothing to this run: say which and why, above the results.
+// What each searcher wrote in its own words: the roles it read and why it passed on them.
+export function Writeups({ run, report, defaultOpen = false }: { run: string; report: Report; defaultOpen?: boolean }) {
+    const { label } = useModels();
+    const { data = [] } = useWriteups(run, Object.keys(report.models ?? {}));
+    return data.map((w) => (
+        <Fold key={w.model} heading="h3" defaultOpen={defaultOpen} className="writeup" title={`Write-up, ${label(w.model)}`}>
+            <div className="md"><Markdown>{w.text}</Markdown></div>
+        </Fold>
+    ));
+}
+
 export function SearcherFailures({ report }: { report: Report }) {
     const { label } = useModels();
     const failed = failedSearchers(report.models);
@@ -203,6 +215,7 @@ export function RunPage() {
             {report && <SearcherFailures report={report} />}
             {report?.discovery && <DiscoveryCoverage discovery={report.discovery} />}
             {report?.notes?.map((note, i) => <p key={i} className="muted small">{note}</p>)}
+            {report && <Writeups run={run} report={report} />}
             <Tabs.Root value={tab} onValueChange={(id) => setParams({ tab: id }, { replace: true })}>
             <Tabs.List className="folder" aria-label="Run results">
                 {TABS.map(([id, label]) => (

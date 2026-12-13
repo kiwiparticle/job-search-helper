@@ -99,6 +99,15 @@ export const isSweepRun = (run?: string) => Boolean(run?.includes('-sweep-'));
 export const useReport = (run: string | undefined) =>
     useQuery({ queryKey: ['report', run], queryFn: () => (isSweepRun(run) ? null : getJson<Report>(`runs/${run}/report.json`)), enabled: Boolean(run) });
 
+// Each searcher's own write-up (runs/<run>/<model>/report.md), which report.json leaves out. A missing file is skipped.
+export const useWriteups = (run: string, models: string[]) =>
+    useQuery({
+        queryKey: ['writeups', run, models],
+        queryFn: async () => (await Promise.all(models.map(async (model) => ({ model, text: await getText(`runs/${run}/${model}/report.md`).catch(() => '') }))))
+            .filter((w) => w.text.trim()),
+        enabled: models.length > 0,
+    });
+
 // Lines the migration could not file under a company. The file doesn't exist before cutover: that is just "nothing".
 export const useUnfiled = () =>
     useQuery({

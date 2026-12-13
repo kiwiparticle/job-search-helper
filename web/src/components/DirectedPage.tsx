@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { DIRECTED_SEARCH } from '../actions';
 import { useAct, useActiveRuns, useCompanies, useReport, useRuns } from '../data';
 import type { RunSummary } from '../model';
-import { LeadsTable, SearcherFailures } from './RunsPage';
+import { LeadsTable, SearcherFailures, Writeups } from './RunsPage';
 import { OpenAction } from './OpenAction';
 import { Button, Fold } from './ui';
 
@@ -19,6 +19,7 @@ function Results({ run }: { run: string }) {
         <>
             <SearcherFailures report={report} />
             {report.leads.length ? <LeadsTable rows={report.leads} companies={companies} /> : <p className="empty">No leads from this search.</p>}
+            <Writeups run={run} report={report} defaultOpen />
             <p className="small"><Link to={`/runs/${run}`}>Full report</Link>, with what it skipped ({report.nearMisses.length}) and what it changed ({report.changes.length})</p>
         </>
     );
