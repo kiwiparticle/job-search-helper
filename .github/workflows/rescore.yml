@@ -5,7 +5,7 @@ run-name: rescore
 on:
   workflow_dispatch:
     inputs:
-      scope: { type: string, default: 'saved', description: 'saved, or wide (Re-check all: also open leads and near misses, in batches)' }
+      scope: { type: string, default: 'saved', description: 'saved, wide (Re-check all: also open leads and near misses, in batches) or list (the ids in data/rescore-list.json, in batches)' }
       since: { type: string, default: '', description: 'Re-check all: when the first batch started (set by the chain)' }
       batches: { type: string, default: '9', description: 'Re-check all: how many more batches may follow' }
 
@@ -142,11 +142,12 @@ jobs:
           /usr/bin/env -i /bin/bash bin/collect-output.sh "$RUNNER_TEMP/raw" "$RUNNER_TEMP/fin" rescore.json status.txt || true
           node bin/rescore-finish.js "$RUNNER_TEMP/fin" "$RUNNER_TEMP/ctx" >> "$GITHUB_OUTPUT"
       - name: Next batch
-        if: inputs.scope == 'wide' && steps.s.outputs.next == '1' && inputs.batches != '0'
+        if: (inputs.scope == 'wide' || inputs.scope == 'list') && steps.s.outputs.next == '1' && inputs.batches != '0'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SINCE: ${{ needs.prepare.outputs.since }}
           BATCHES: ${{ inputs.batches }}
+          SCOPE: ${{ inputs.scope }}
         run: |
-          gh workflow run rescore.yml -f scope=wide -f since="$SINCE" -f batches="$((BATCHES - 1))"
+          gh workflow run rescore.yml -f scope="$SCOPE" -f since="$SINCE" -f batches="$((BATCHES - 1))"

@@ -39,6 +39,16 @@ test('pickJobs wide adds open leads and near misses, saved first, and skips what
     assert.equal(wide.left, 0);
 });
 
+test('pickJobs with ids takes exactly the listed jobs the owner has not decided on, batched', () => {
+    const cs = [co('a', { jobs: { k1: { state: 'skipped', leadKey: 'k1' } } }), co('b', { stance: 'Ruled out' })];
+    const pass = (id, over = {}) => post(id, { modelSays: 'pass', wasLead: false, fit: 1, ...over });
+    const ps = [pass('x1'), pass('x2'), pass('off'), pass('k1'), pass('g1', { goneAt: '2026-12-01' }), pass('r1', { companyKey: 'b' }),
+        pass('done', { rescore: { at: '2026-12-10T10:00:00Z' } })];
+    const out = pickJobs(cs, ps, { ids: new Set(['x1', 'x2', 'k1', 'g1', 'r1', 'done']), since: '2026-12-10T09:00:00Z' });
+    assert.deepEqual(out.jobs.map((j) => j.postingId).sort(), ['x1', 'x2']);
+    assert.equal(out.left, 0);
+});
+
 test('applyRescore makes a near miss that now scores 4+ a lead', () => {
     const p = post('n3', { modelSays: 'pass', wasLead: false, fit: 3 });
     const up = applyRescore(p, co('a'), { fit: 4, why: 'size no longer counts' }, null, { by: 'claude', at: 'T' });
