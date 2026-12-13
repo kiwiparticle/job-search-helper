@@ -1,8 +1,9 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useCompanies } from '../data';
+import { postingsOf } from '../../../lib/tags.js';
+import { useCompanies, usePostings } from '../data';
 import { clockText, dayText } from '../format';
-import type { Company } from '../model';
+import type { Company, Posting } from '../model';
 import { CompanyLink } from './CompanyLink';
 import { Button, Choice } from './ui';
 
@@ -14,23 +15,47 @@ const FIRST = 200;
 
 type Row = { key: string; date: string; at?: string; mine: boolean; text: string; why?: string; postingId?: string; company: Company; lower: string };
 
-function activityRows(companies: Company[]): Row[] {
-    const rows = companies.flatMap((c) => (c.events ?? []).map((e, i) => ({
+// An event with no postingId (older ones, or actions that don't record it) links to the job whose title it names:
+// the company's job entries and applications first, then its postings, longest title first so "Senior Engineer"
+// beats "Engineer". Only companies with events are indexed.
+function jobFinder(c: Company, postings: Posting[]): (text: string) => string | undefined {
+    const seen = new Set<string>();
+    const roles = [
+        ...Object.entries(c.jobs ?? {}).map(([id, j]) => ({ id, role: j.role })),
+        ...(c.applications ?? []).flatMap((a) => (a.postingId ? [{ id: a.postingId, role: a.role }] : [])),
+        ...postings.map((p) => ({ id: p.id, role: p.role })),
+    ].flatMap(({ id, role }) => {
+        const lower = role?.trim().toLowerCase();
+        if (!lower || lower.length < 4 || seen.has(lower)) return [];
+        seen.add(lower);
+        return [{ id, lower }];
+    }).sort((a, b) => b.lower.length - a.lower.length);
+    return (text) => { const t = text.toLowerCase(); return roles.find((r) => t.includes(r.lower))?.id; };
+}
+
+function activityRows(companies: Company[], postings: Posting[]): Row[] {
+    const of = postingsOf(postings);
+    const rows = companies.flatMap((c) => {
+        if (!c.events?.length) return [];
+        const find = jobFinder(c, of(c));
+        return c.events.map((e, i) => ({
         key: `${c.key}:${i}`, date: e.date, at: e.at, mine: e.by ? e.by === 'owner' : !e.run && !RUN_TEXT.test(e.text),
-        text: e.text, why: e.why, postingId: e.postingId, company: c, lower: `${c.name} ${e.text} ${e.why ?? ''}`.toLowerCase(), i,
-    })));
+        text: e.text, why: e.why, postingId: e.postingId ?? find(e.text), company: c, lower: `${c.name} ${e.text} ${e.why ?? ''}`.toLowerCase(), i,
+        }));
+    });
     // Newest day first; within a day, timed events by time, untimed ones (older) after, each company's own order kept.
     return rows.sort((a, b) => b.date.localeCompare(a.date) || (b.at ?? '').localeCompare(a.at ?? '') || b.i - a.i);
 }
 
 export function ActivityPage() {
     const { data, isPending, isError } = useCompanies();
+    const { data: postings } = usePostings();
     const [params, setParams] = useSearchParams();
     const who = params.get('who') ?? 'mine';
     const [text, setText] = useState('');
     const q = useDeferredValue(text.trim().toLowerCase());
     const [showAll, setShowAll] = useState(false);
-    const all = useMemo(() => activityRows(data ?? []), [data]);
+    const all = useMemo(() => activityRows(data ?? [], postings ?? []), [data, postings]);
     const rows = useMemo(() => all.filter((r) => (who === 'all' || r.mine === (who === 'mine')) && (!q || r.lower.includes(q))), [all, who, q]);
     if (isPending) return <p className="empty">Loading…</p>;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;

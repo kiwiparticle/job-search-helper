@@ -1048,6 +1048,7 @@ test('Activity lists events newest first, mine by default; Runs and search filte
         ] }),
         company({ name: 'Beta', key: 'beta', events: [{ date: '2026-12-12', text: 'Re-check: Lead fit 3 → 4' }] }),
     ];
+    postings = [posting({ id: 'p9', companyKey: 'acme', role: 'Old Role' })];
     wrap(<ActivityPage />);
     const skipped = await screen.findByRole('link', { name: 'Skipped Staff Engineer' });
     expect(skipped).toHaveAttribute('href', '/jobs/p1');
@@ -1057,5 +1058,6 @@ test('Activity lists events newest first, mine by default; Runs and search filte
     expect(screen.queryByText(/Re-check/)).toBeNull();
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search activity' }), 'old');
     await waitFor(() => expect(screen.queryByText('Skipped Staff Engineer')).toBeNull());
-    expect(screen.getByText('Saved Old Role')).toBeInTheDocument();
+    // An older event with no posting id links to the job its text names.
+    expect(screen.getByRole('link', { name: 'Saved Old Role' })).toHaveAttribute('href', '/jobs/p9');
 });
