@@ -305,6 +305,7 @@ export function NewPage() {
                             return (
                                 <Fold key={kind} className="group" defaultOpen heading="h2" label={label} title={<>{label}<span className="n">{group.length}</span></>}
                                     aside={kind === 'unjudged' ? (judging ? <Button disabled>{judgingText(judging)}</Button> : <OpenAction def={JUDGE_ROLES} ctx={{ company: '', workflow: 'tracked' }}>Judge roles…</OpenAction>)
+                                        : kind === 'lead' ? <RecheckButton count={recheckCount} wideCount={recheckAll} running={rechecking} />
                                         : kind === 'gone' ? <ActionButton title="Acknowledge every taken-down posting in this list." action={() => markSeen(group)}>Mark all seen</ActionButton>
                                         : kind === 'updated' ? <ActionButton title="Clear every update in this list. The jobs stay saved." action={() => markUpdatesSeen(group)}>Mark all seen</ActionButton> : null}>
                                     {why && <p className="small muted group-why">{why}</p>}

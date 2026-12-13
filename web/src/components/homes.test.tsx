@@ -620,12 +620,12 @@ test('New: a job flag with no posting row can still be unflagged', async () => {
 test('Re-check asks first, then dispatches saved or all', async () => {
     savedFixture();
     wrap(<NewPage />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Re-check…' }));
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Re-check…' }))[0]);
     expect(await screen.findByText(/your 2 saved, applying and flagged jobs/)).toBeInTheDocument();
     expect(posts.some((b) => b.workflow === 'rescore')).toBe(false);
     await userEvent.click(await screen.findByRole('button', { name: 'Re-check saved (2)' }));
     await waitFor(() => expect(posts.at(-1)).toEqual({ type: 'run', workflow: 'rescore' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Re-check…' }));
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Re-check…' }))[0]);
     await userEvent.click(await screen.findByRole('button', { name: /^Re-check all \(\d+\)$/ }));
     await waitFor(() => expect(posts.at(-1)).toEqual({ type: 'run', workflow: 'rescore', scope: 'wide' }));
 });
@@ -634,7 +634,7 @@ test('Re-check button is disabled while a rescore runs', async () => {
     savedFixture();
     activeRuns = [{ id: 2, workflow: 'rescore.yml', title: 'rescore', status: 'in_progress' }];
     wrap(<NewPage />);
-    expect(await screen.findByRole('button', { name: 'Re-checking…' })).toBeDisabled();
+    for (const b of await screen.findAllByRole('button', { name: 'Re-checking…' })) expect(b).toBeDisabled();
 });
 
 test('New lists Applying after Flagged with the kit status', async () => {
