@@ -32,6 +32,13 @@ test('cleanClassify keeps known keys once, with a listed vertical stored as writ
     assert.equal(out.dropped, 3);
 });
 
+test('cleanClassify takes the vertical as its number in the list, 1 first', () => {
+    const ctx = { verticals: [...NAMES, 'Other'], companies: [co('a'), co('b'), co('c'), co('d')] };
+    const out = cleanClassify([{ key: 'a', vertical: 1 }, { key: 'b', vertical: 3 }, { key: 'c', vertical: 4 }, { key: 'd', vertical: 0 }], ctx);
+    assert.deepEqual([...out.verticals], [['a', NAMES[0]], ['b', 'Other']]);
+    assert.equal(out.dropped, 2);
+});
+
 test('finishClassify writes once per run and never over a vertical set meanwhile', async () => {
     const db = sqliteD1();
     await applySchema(db);
