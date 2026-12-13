@@ -25,7 +25,7 @@ Write two files in `{{OUT}}/`:
     "questions": [{ "question": "one clear question for the owner", "why": "what a yes would let the resume say" }]
   }
   ```
-  `questions`: at most 5. Ask only what could make the resume stronger and true: a posting requirement the master is silent on (did they use it?), or a thin or unclear item they could expand. Never ask what the master or owner facts already answer, or anything in the already-asked list above. Use an empty list when there's nothing worth asking.
+  `questions`: at most 2, and usually none. Ask only about a must-have requirement of the posting that the draft can't cover from the master or owner facts (did they use it?). Never ask for numbers, scope, examples or detail on something the draft already covers, and never about a preferred or nice-to-have item. Never ask what the master or owner facts already answer, or anything in the already-asked list above. If the already-asked list is not empty, the owner has been through this before: ask only when a must-have is still missing entirely. An empty list is the normal answer.
   `state` is `used`, `missing` (the master supports it but the draft doesn't use it) or `not-in-master`.
 
 Write only those two files.
