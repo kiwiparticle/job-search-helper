@@ -103,7 +103,8 @@ fieldset label { flex-direction: row; align-items: center; font-weight: 500; }
 
 .running { margin: 0; padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--control); color: var(--ink-2); border: 1px solid var(--rule-strong); display: flex; flex-wrap: wrap; gap: var(--s1); align-items: center; }
 /* Run status floats bottom-right over the page, so it never moves the layout. One card per run, stacked. */
-.status { position: fixed; right: 16px; bottom: 16px; z-index: 20; width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: var(--s2); white-space: normal; }
+.status { position: fixed; right: 16px; bottom: 16px; z-index: 20; width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: var(--s2); white-space: normal; pointer-events: none; }
+.status > * { pointer-events: auto; }
 .status:empty { display: none; }
 .status .running { display: block; padding: var(--s2) var(--s3); background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong); box-shadow: 0 4px 16px rgb(0 0 0 / 0.35); }
 .status-pill { align-self: flex-end; min-height: 28px; padding: 0 var(--s3); border-radius: 14px; border: 1px solid var(--rule-strong); background: var(--control); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; box-shadow: 0 4px 16px rgb(0 0 0 / 0.35); }
