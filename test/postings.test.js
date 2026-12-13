@@ -141,6 +141,12 @@ test('each run that records a find is added to the posting runs list, once', () 
     assert.deepEqual(b.postings[0].runs, ['r1', 'r2']);
 });
 
+test('solo evidence is kept on the posting; a later run without it keeps it', () => {
+    const first = go(empty, 'r1', [lead({ solo: 'Only developer.' })]);
+    assert.equal(first.postings[0].solo, 'Only developer.');
+    assert.equal(go(first, 'r2', [lead()]).postings[0].solo, 'Only developer.');
+});
+
 test('a lead pay estimate is kept on the posting; a later run without one keeps it', () => {
     const est = { range: '$165–190k', confidence: 'low', basis: 'comparables' };
     const first = go(empty, 'r1', [lead({ payEstimate: est })]);

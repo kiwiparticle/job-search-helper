@@ -152,6 +152,7 @@ td.job-cell a.posting { display: inline-block; margin: 0 0 0 var(--s2); }
 /* Tags side by side: space between them only, never after the last. Flex rows (.head-who) space them with gap. */
 .tag + .tag { margin-left: var(--s1); }
 .tag-bad { color: var(--bad); border-color: var(--bad); }
+.tag.solo { border-color: var(--ok); color: var(--ok); }
 .co-star { margin-left: 0.3em; color: var(--ok); font-weight: 400; } /* outstanding company, after its name */
 .run-failed { list-style: none; margin: var(--s2) 0; padding: var(--s2) var(--s3); border-left: 3px solid var(--bad); color: var(--ink-2); }
 .head-who > .tag + .tag { margin-left: 0; }

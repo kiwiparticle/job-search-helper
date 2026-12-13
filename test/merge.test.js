@@ -184,6 +184,12 @@ test('overview passes from the finder to the lead', () => {
     assert.equal(lead.overview, 'Builds checkout.');
 });
 
+test('solo evidence passes from the finder to the lead; none means no field', () => {
+    const [lead] = mergeCandidates({ claude: ok([{ ...cartwheel, solo: 'Sole engineer, reports to the CTO.' }]), codex: ok([]), reviews: {} });
+    assert.equal(lead.solo, 'Sole engineer, reports to the CTO.');
+    assert.equal('solo' in mergeCandidates({ claude: ok([cartwheel]), codex: ok([]), reviews: {} })[0], false);
+});
+
 test('both found: one lead, both opinions, reviewed', () => {
     const [lead] = mergeCandidates({ claude: ok([cartwheel]), codex: ok([{ ...cartwheel, note: 'Agrees.' }]), reviews: {} });
     assert.equal(lead.foundBy, 'both');

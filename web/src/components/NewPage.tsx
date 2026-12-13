@@ -249,6 +249,7 @@ export function NewPage() {
                 <button type="button" aria-current={id === selId} onClick={() => select(id, posting?.id)}>
                     <span className="q-line"><CompanyLink plain className="q-co" company={company} /><span className="muted small nowrap">{rowStamp(posting?.firstRun)}</span></span>
                     <span className="q-line">
+                        {posting?.solo && <span className="tag solo">Solo</span>}
                         <span className="q-role">{posting ? posting.role : company.domain || company.facts.match(/^.*?[.!?](?=\s|$)/)?.[0] || company.facts || 'New company'}</span>
                         {posting && <span className={belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}><Pay posting={posting} suffix /></span>}
                     </span>

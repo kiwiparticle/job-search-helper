@@ -57,6 +57,7 @@ Write these five outputs into `{{OUT}}/`: `report.md`, the `candidates/` folder,
      "url": "official posting URL",
      "verdict": "one verdict name from the instructions, or \"Skip\"",
      "fit": 4,
+     "solo": "roles only, when the owner would work alone: a short quote or fact that shows it; leave out otherwise",
      "pay": "posted base range, or \"Not posted\"",
      "domain": "what it builds, and the domain tier",
      "vertical": "vertical runs only: the exact `name` of the context.discovery assignment you found it under; leave out otherwise",
@@ -98,6 +99,7 @@ Write these five outputs into `{{OUT}}/`: `report.md`, the `candidates/` folder,
    `payEstimate` is only for a role whose opened posting shows no salary: a cautious base-salary range from comparable postings (same level, similar company size and stage, in the location the owner wants: {{PROFILE_LOCATION}}), with the comparables named in `basis`. It is unverified guidance. Leave it out whenever a posting states pay, and never let it stand in for posted pay in `pay`, `verdict` or `checks`.
    `fit` is how much the owner would want this job, a whole number 1-5. The owner reads New best fit first and stops when scores get low, so spread them out and use 5. Score the fit, not how much you could verify: unposted pay, thin culture evidence or unstated on-call is an `unknown`, never a lower score.
    {{PROFILE_FIT_RUBRIC}}
+   `solo` marks a role where the owner would not be part of a team: the only or sole engineer or developer, a team of one, a one-person software unit at a non-tech company, an independent contractor who delivers alone. Quote what shows it, from the posting or a source you opened, e.g. "You'll be our only developer, reporting to the COO." Leave it out for a role on a team (squads, pods, pairing, "join our team of 8 engineers"), for a founding engineer who will hire a team, and when you can't tell. An IC title alone is not solo.
    {{PROFILE_TIE_BREAK}}
    A company candidate gets a fit too: how much the owner should want to work there.
    `checks` uses exactly those nine labels. Each `value` is a few plain words, with a short quote only where it decides the mark. `mark` is `good`, `concern` or `unknown`. Use `unknown` whenever you couldn't verify it, never a guess.
