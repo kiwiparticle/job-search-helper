@@ -57,7 +57,9 @@ export async function handleData(path, { gh, when }) {
     }
 }
 
-const NDJSON = 'application/x-ndjson';
+// JSON Lines sent as text/plain: Cloudflare compresses text/plain on the way out but not application/x-ndjson,
+// and a full load is ~10 MB raw, ~2 MB gzipped.
+const NDJSON = 'text/plain; charset=utf-8';
 
 async function ndjson(read) {
     try {

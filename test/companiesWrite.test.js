@@ -71,7 +71,7 @@ test('GET companies pages through every row byte for byte', async () => {
     let pages = 0;
     for (;;) {
         const res = await handleCompanies({ db, after });
-        assert.equal(res.headers.get('content-type'), 'application/x-ndjson');
+        assert.equal(res.headers.get('content-type'), 'text/plain; charset=utf-8'); // compressible at the edge
         text += await res.text();
         pages++;
         after = res.headers.get('x-next-after');

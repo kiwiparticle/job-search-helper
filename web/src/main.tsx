@@ -11,10 +11,11 @@ import { routes } from './routes';
 import { ToastProvider } from './toast';
 import './style.css';
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: true, staleTime: 30_000, gcTime: 24 * 3600_000 } } });
+const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: true, staleTime: 30_000, gcTime: 7 * 24 * 3600_000 } } });
 
-// Cached data paints at once, then refetches. A new deploy changes the buster and drops the old cache.
-declare const __BUILD__: string;
+// Cached data paints at once, then refetches only what changed (delta reads). The cache survives deploys: bump
+// CACHE_VERSION only when the shape of cached query data changes, since dropping it means a full ~10 MB reload.
+const CACHE_VERSION = '1';
 // IndexedDB, not localStorage: the cache outgrew localStorage's ~5 MB (a failed save meant a full reload on every
 // open), and IndexedDB stores the objects as they are, so there's no big JSON.stringify on the main thread.
 const db = new Promise<IDBDatabase>((resolve, reject) => {
@@ -48,7 +49,7 @@ try { localStorage.removeItem('REACT_QUERY_OFFLINE_CACHE'); } catch { /* private
 
 createRoot(document.getElementById('root')!).render(
     <StrictMode>
-        <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, buster: __BUILD__, maxAge: 24 * 3600_000 }}>
+        <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, buster: CACHE_VERSION, maxAge: 7 * 24 * 3600_000 }}>
             <ToastProvider>
                 <RouterProvider router={createHashRouter(routes)} />
             </ToastProvider>
