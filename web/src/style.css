@@ -536,23 +536,31 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 
 .clamp1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* New leads: fit buckets, low-fit fold, "Skip the rest" bar */
-.bucket { margin-top: var(--s2); }
-.bucket-head { margin: 0 0 var(--s2); font-size: 15px; font-weight: 500; color: var(--ink-2); }
-/* New: each section is a box with a heading a step above the fit-bucket labels inside it. */
-.split-list > .group { border: 1px solid var(--rule); border-radius: 10px; padding: var(--s1) var(--s3) var(--s3); }
-/* Heading row: label and count on the left, the group's one button on the right; the button drops under the label when both don't fit. */
-.split-list > .group { display: flex; flex-wrap: wrap; column-gap: var(--s3); align-items: center; }
-.split-list > .group > .group-label { flex: 1 1 auto; }
+/* New: the queue's groups as a segmented control, then the open group's list. */
+.seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--r-panel); background: var(--surface); border: 1px solid var(--rule); }
+.seg-tab { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 32px; padding: 0 var(--s3); border: 0; border-radius: var(--r); background: transparent; color: var(--muted); font-weight: 600; }
+button.seg-tab:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.seg-tab[data-active] { background: var(--control); color: var(--ink); }
+.seg-tab .n { font-weight: 500; color: var(--muted); }
+.seg-panel { display: flex; flex-direction: column; gap: var(--s3); padding-top: var(--s3); }
+.group-top { display: flex; align-items: flex-start; gap: var(--s3); }
+.group-top > :last-child:not(p) { margin-left: auto; }
+.group-top + .bucket, .group-top + .queue { margin-top: calc(-1 * var(--s1)); }
+/* Fit buckets: the heading in the bucket's colour over a rule of the same hue, with its pips and count. */
+.bucket + .bucket { margin-top: var(--s4); }
+.bucket-head { display: flex; align-items: center; gap: var(--s3); margin: 0; padding: 0 0 var(--s2); font-size: 17px; font-weight: 700; color: var(--ink); border-bottom: 1px solid var(--rule-strong); }
+.bucket-head .pips i { height: 11px; }
+.bucket-n { margin-left: auto; font-size: var(--fs-small); font-weight: 500; color: var(--muted); }
+.bucket-0 .bucket-head { color: #8FE6A0; border-color: #1F5A33; }
+.bucket-1 .bucket-head { color: #D0EAD4; border-color: #2E4A3A; }
+.bucket-3 .bucket-head, .bucket-4 .bucket-head { color: var(--ink-2); }
+.bucket-3 .bucket-head .pips i.on { background: var(--muted); }
+.bucket .queue { border-top: 0; }
+/* A box above the tabs (TuneBox): heading row with its one button on the right. */
+.split-list > .group { display: flex; flex-wrap: wrap; column-gap: var(--s3); align-items: center; border: 1px solid var(--rule); border-radius: 10px; padding: var(--s1) var(--s3) var(--s3); }
+.split-list > .group > .group-label { flex: 1 1 auto; font-size: 17px; color: var(--ink); }
 .split-list > .group > .fold-aside { margin-top: 4px; margin-left: auto; }
 .split-list > .group > .fold-panel { flex-basis: 100%; min-width: 0; }
-.split-list > .group > .group-label { font-size: 17px; color: var(--ink); }
-.split-list > .group .bucket + .bucket { margin-top: var(--s3); }
-/* The section heading spans the box; hover brightens the caret instead of filling a button. */
-/* The tinted row sits 8px into the box padding on each side so the text stays aligned with the rows below. */
-.split-list > .group > .group-label > .fold-trigger { width: calc(100% + 16px); margin: 4px -8px 0; padding: 0 var(--s2); border-radius: var(--r); }
-.split-list > .group > .group-label > .fold-trigger:hover:not(:disabled) { background: var(--hover); }
-.split-list > .group > .group-label > .fold-trigger:hover::before { color: var(--ink); }
 .split.fill .split-list { padding-right: var(--s2); }
 
 /* Skip / Save reasons: chips open under the row */
@@ -581,7 +589,7 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 .scorecard { display: grid; grid-template-columns: 260px 160px minmax(0, 1fr); border: 1px solid var(--rule); border-radius: var(--r-panel); }
 .sc-cell { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s3) var(--s4); min-width: 0; }
 .sc-cell + .sc-cell { border-left: 1px solid var(--rule); }
-.sc-label { font-size: 11px; color: var(--action-hover); font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em; }
+.sc-label { font-size: var(--fs-small); color: var(--muted); font-weight: 600; }
 .sc-big { font-size: 20px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .sc-marks { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); font-size: var(--fs-small); }
 .sc-check { white-space: nowrap; cursor: help; }
@@ -622,17 +630,25 @@ button.tab:hover:not(:disabled) { color: var(--ink); background: transparent; }
 @media (max-width: 900px) { .job-cols { grid-template-columns: minmax(0, 1fr); } }
 
 /* Applications pipeline: four stage columns and a narrow Closed column. Cards don't drag. */
-.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 140px; gap: var(--s3); align-items: start; margin-bottom: var(--s5); }
-.board-col { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
-.board-head { display: flex; align-items: baseline; gap: var(--s2); font-size: 15px; font-weight: 650; margin: 0 0 var(--s1); }
-.board-head .n { font-weight: 400; color: var(--muted); }
-.board-closed { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); padding: var(--s2) var(--s3); text-align: left; }
+/* Applications: stage counts in one strip, then Needs you and Waiting on them as lists. */
+.stage-strip { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s5); }
+.stage { flex: 1 1 120px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--s3) var(--s4); border: 1px solid var(--rule); border-radius: var(--r-panel); background: var(--surface); color: var(--ink-2); font-weight: 600; text-align: left; }
+.stage-n { font-size: 24px; line-height: 1.1; font-weight: 700; color: var(--ink); }
+.stage-closed { flex-grow: 2; min-height: 0; }
+.app-section { margin-bottom: var(--s6); }
+.app-h { display: flex; align-items: baseline; gap: var(--s2); margin: 0 0 var(--s2); font-size: 20px; }
+.app-h .n { font-size: 15px; font-weight: 500; color: var(--muted); }
+.app-h .small { margin-left: var(--s2); font-weight: 400; }
+.app-h.needs { color: var(--amber-ink); }
+.app-list { display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
+.app-list .app-card { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: var(--s1) var(--s5); align-items: start; padding: var(--s3) 0; background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
+.app-list .app-card > .actions { margin-top: 0; justify-content: flex-end; }
+.app-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+@media (max-width: 900px) { .app-list .app-card { grid-template-columns: minmax(0, 1fr); } .app-list .app-card > .actions { justify-content: flex-start; } }
 .app-card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s1); min-width: 0; overflow-wrap: anywhere; }
 .app-top { display: flex; justify-content: space-between; gap: var(--s2); }
 .app-card .actions { margin-top: var(--s1); flex-wrap: wrap; }
 .company-apps { display: grid; gap: var(--s3); margin-bottom: var(--s4); }
-.closed-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s3); }
-@media (max-width: 900px) { .board { grid-template-columns: 1fr; } }
 
 /* Directed searches: the box on top, then one fold per search, newest open */
 .directed-form { display: grid; gap: var(--s2); max-width: 760px; margin-bottom: var(--s5); }
@@ -671,7 +687,7 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 .saved-down { color: var(--amber); }
 .saved-facts { display: flex; flex-direction: column; gap: var(--s2); margin: 0; }
 .saved-facts > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--s3); align-items: baseline; }
-.saved-facts dt { font-size: 11px; color: var(--action-hover); font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em; }
+.saved-facts dt { font-size: var(--fs-small); color: var(--muted); font-weight: 600; }
 .saved-facts dd { margin: 0; overflow-wrap: anywhere; }
 
 /* Re-check (Saved header, Scorecard fit cell) */

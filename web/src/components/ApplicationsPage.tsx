@@ -32,7 +32,10 @@ export function ApplicationsPage() {
         .sort((a, b) => b.app.appliedOn.localeCompare(a.app.appliedOn));
     const open = all.filter((r) => r.app.outcome === 'applied');
     const closed = all.filter((r) => r.app.outcome !== 'applied');
-    const due = open.filter((r) => needsFollowUp(r.app, today)).length;
+    // Needs you: a follow-up is due, the one waiting longest first. Everything else open waits on the company.
+    const needsYou = open.filter((r) => needsFollowUp(r.app, today)).sort((a, b) => (a.app.stageOn ?? a.app.appliedOn).localeCompare(b.app.stageOn ?? b.app.appliedOn));
+    const waiting = open.filter((r) => !needsFollowUp(r.app, today));
+    const due = needsYou.length;
     const showClosed = params.get('show') === 'closed';
     const card = (r: Row) => <AppCard key={r.app.id} row={r} posting={postings.find((p) => p.id === r.app.postingId)} today={today} />;
 
@@ -45,27 +48,29 @@ export function ApplicationsPage() {
             </div>
             {due > 0 && <p className="muted">{due} need{due === 1 ? 's' : ''} a follow-up</p>}
             {all.length === 0 ? <p className="empty">No applications yet.</p> : (
-                <div className="board">
-                    {STAGES.map(([stage, label]) => {
-                        const rows = open.filter((r) => (r.app.stage ?? 'applied') === stage);
-                        return (
-                            <section key={stage} className="board-col" aria-label={label}>
-                                <h2 className="board-head">{label}<span className="n">{rows.length}</span></h2>
-                                {rows.map(card)}
-                            </section>
-                        );
-                    })}
-                    <Button type="button" className="board-closed" title={showClosed ? 'Hide closed applications' : 'List closed applications below the board'} aria-expanded={showClosed}
-                        onClick={() => setParams(showClosed ? {} : { show: 'closed' }, { replace: true })}>
-                        <span className="board-head">Closed<span className="n">{closed.length}</span></span>
-                        {CLOSED.map(([outcome, label]) => <span key={outcome} className="small muted">{label} {closed.filter((r) => r.app.outcome === outcome).length}</span>)}
-                    </Button>
-                </div>
+                <>
+                    <div className="stage-strip" role="region" aria-label="Stages">
+                        {STAGES.map(([stage, label]) => (
+                            <div key={stage} className="stage"><span className="stage-n">{open.filter((r) => (r.app.stage ?? 'applied') === stage).length}</span>{label}</div>
+                        ))}
+                        <Button type="button" className="stage stage-closed" title={showClosed ? 'Hide closed applications' : 'List closed applications at the bottom'} aria-expanded={showClosed}
+                            onClick={() => setParams(showClosed ? {} : { show: 'closed' }, { replace: true })}>
+                            <span className="stage-n">{closed.length}</span>Closed
+                            <span className="small muted">{CLOSED.map(([outcome, label]) => `${label} ${closed.filter((r) => r.app.outcome === outcome).length}`).join(' · ')}</span>
+                        </Button>
+                    </div>
+                    {[['Needs you', 'Follow-ups due, oldest first', needsYou], ['Waiting on them', 'Nothing to do yet', waiting]].map(([label, sub, rows]) => (rows as Row[]).length > 0 && (
+                        <section key={label as string} className="app-section" aria-label={label as string}>
+                            <h2 className={label === 'Needs you' ? 'app-h needs' : 'app-h'}>{label as string}<span className="n">{(rows as Row[]).length}</span><span className="muted small">{sub as string}</span></h2>
+                            <div className="app-list">{(rows as Row[]).map(card)}</div>
+                        </section>
+                    ))}
+                </>
             )}
             {showClosed && (
                 <section aria-label="Closed applications">
-                    <h2>Closed</h2>
-                    {closed.length ? <div className="closed-list">{closed.map(card)}</div> : <p className="empty">No closed applications.</p>}
+                    <h2 className="app-h">Closed<span className="n">{closed.length}</span></h2>
+                    {closed.length ? <div className="app-list">{closed.map(card)}</div> : <p className="empty">No closed applications.</p>}
                 </section>
             )}
         </>
@@ -91,6 +96,7 @@ export function AppCard({ row, posting, today = localToday(), onCompany }: { row
     );
     return (
         <article className="app-card">
+            <div className="app-who">
             <div className="app-top">
                 {onCompany ? <span><strong>{name}</strong> <PostingLink url={app.url} /></span> : <CompanyLink company={company}><strong>{company.name}</strong></CompanyLink>}
                 {isOpen && <span className="muted small nowrap">{Math.max(0, daysBetween(app.stageOn ?? app.appliedOn, today))}d</span>}
@@ -99,10 +105,11 @@ export function AppCard({ row, posting, today = localToday(), onCompany }: { row
             <div className="small muted">applied {app.approx && 'about '}{dayText(app.appliedOn)}</div>
             {posting && <div className={belowFloor(posting, floor) ? 'small low' : 'small'}><Pay posting={posting} /></div>}
             {posting?.posted === 'no' && <div className="small muted">No longer posted</div>}
+            </div>
             {isOpen ? (
-                <div className="small"><NextStep app={app} today={today} /></div>
+                <div className="small app-next"><NextStep app={app} today={today} /></div>
             ) : (
-                <div className="small muted">{CLOSED.find(([o]) => o === app.outcome)?.[1]}{app.outcomeOn && ` · ${app.outcomeOn}`}{app.reason && ` · ${app.reason}`}</div>
+                <div className="small muted app-next">{CLOSED.find(([o]) => o === app.outcome)?.[1]}{app.outcomeOn && ` · ${app.outcomeOn}`}{app.reason && ` · ${app.reason}`}</div>
             )}
             <div className="actions">
                 {isOpen ? (

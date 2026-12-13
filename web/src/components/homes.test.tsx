@@ -76,13 +76,14 @@ const fixture = () => {
     ];
 };
 const row = async (name: RegExp) => (await screen.findAllByText(name))[0].closest('li') as HTMLElement;
+// New's groups are tabs: the names in order, and opening one.
+const queueTabs = async () => within(await screen.findByRole('tablist', { name: 'Queue' })).getAllByRole('tab').map((t) => t.textContent);
+const openTab = async (name: RegExp) => userEvent.click(within(await screen.findByRole('tablist', { name: 'Queue' })).getByRole('tab', { name }));
 
-test('New shows its sections in order, each with a count', async () => {
+test('New shows its groups as tabs in order, each with a count', async () => {
     fixture();
     wrap(<NewPage />);
-    const list = await screen.findByRole('region', { name: 'Waiting for you' });
-    const heads = within(list).getAllByRole('heading').map((h) => h.textContent);
-    expect(heads).toEqual(['New leads2', 'Found on boards, not reviewed1', 'Postings taken down2', 'Proposals from your questions1', 'Saved2']);
+    expect(await queueTabs()).toEqual(['Leads2', 'Not reviewed1', 'Taken down2', 'Proposals1', 'Saved2']);
 });
 
 const savedFixture = () => {
@@ -103,9 +104,8 @@ const savedFixture = () => {
 test('New shows Saved grouped by company after the other groups, not counted in the nav', async () => {
     savedFixture();
     wrap(<NewPage />);
-    const list = await screen.findByRole('region', { name: 'Waiting for you' });
-    const heads = within(list).getAllByRole('heading').map((h) => h.textContent);
-    expect(heads).toEqual(['New leads1', 'Saved2']);
+    expect(await queueTabs()).toEqual(['Leads1', 'Saved2']);
+    await openTab(/^Saved/);
     const block = (await screen.findByRole('button', { name: /Sav Co/ })).closest('.saved-co') as HTMLElement;
     expect(block).toHaveTextContent('fp 4/5');
     expect(block).toHaveTextContent('Calm, remote-first');
@@ -118,6 +118,7 @@ test('New shows Saved grouped by company after the other groups, not counted in 
 test('Clicking a saved role opens its job pane; clicking the header opens the company pane', async () => {
     savedFixture();
     wrap(<NewPage />);
+    await openTab(/^Saved/);
     const block = (await screen.findByRole('button', { name: /Sav Co/ })).closest('.saved-co') as HTMLElement;
     await userEvent.click(within(block).getByRole('button', { name: /Platform Engineer/ }));
     const detail = () => document.querySelector('.split-detail') as HTMLElement; // remounts on each pick
@@ -131,6 +132,7 @@ test('Clicking a saved role opens its job pane; clicking the header opens the co
 test('switching between saved roles resets the pane to its Job tab', async () => {
     savedFixture();
     wrap(<NewPage />);
+    await openTab(/^Saved/);
     const block = (await screen.findByRole('button', { name: /Sav Co/ })).closest('.saved-co') as HTMLElement;
     const detail = () => document.querySelector('.split-detail') as HTMLElement; // remounts on each pick
     await userEvent.click(within(block).getByRole('button', { name: /Staff Engineer/ }));
@@ -144,6 +146,7 @@ test('a saved job with no posting row opens the company pane and shows no pay', 
     savedFixture();
     postings = postings.filter((p) => p.id !== 'key:s2');
     wrap(<NewPage />);
+    await openTab(/^Saved/);
     const block = (await screen.findByRole('button', { name: /Sav Co/ })).closest('.saved-co') as HTMLElement;
     await userEvent.click(within(block).getByRole('button', { name: /Platform Engineer/ }));
     const detail = () => document.querySelector('.split-detail') as HTMLElement; // remounts on each pick
@@ -203,6 +206,7 @@ test('New: a lead under the pay floor shows its pay in amber', async () => {
 test('New: an unjudged posting\'s pane has a Review button (and no Review… in Actions) that opens the modal and posts reviewJob', async () => {
     fixture();
     wrap(<NewPage />);
+    await openTab(/^Not reviewed/);
     const li = await row(/Unjudged Role/);
     expect(within(li).queryByRole('button', { name: 'Review' })).toBeNull();
     await userEvent.click(within(li).getByRole('button'));
@@ -229,6 +233,7 @@ test('Proposals send the proposal id, not a position', async () => {
 test('Mark all seen sends one markSeen with every posting', async () => {
     fixture();
     wrap(<NewPage />);
+    await openTab(/^Taken down/);
     await userEvent.click(await screen.findByRole('button', { name: 'Mark all seen' }));
     expect(posts).toEqual([{ type: 'markSeen', seen: [{ company: 'Gone Co', postingId: 'g1', leadKey: 'g', goneAt: '2026-11-15' }, { company: 'Gone Co', postingId: 'g2', leadKey: 'g2', goneAt: '2026-11-14' }] }]);
 });
@@ -236,6 +241,7 @@ test('Mark all seen sends one markSeen with every posting', async () => {
 test('Mark seen in a gone posting\'s pane sends just that posting', async () => {
     fixture();
     wrap(<NewPage />);
+    await openTab(/^Taken down/);
     const li = await row(/Older Role/);
     expect(within(li).queryByRole('button', { name: 'Mark seen' })).toBeNull();
     await userEvent.click(within(li).getByRole('button'));
@@ -362,7 +368,7 @@ test('Applications: Closed counts each outcome, lists closed cards with Reopen, 
     expect(await screen.findByText('1 open, 1 closed')).toBeInTheDocument();
     expect(screen.getByText('$150k - $160k')).toHaveClass('low');
     expect(screen.queryByText(/too much on-call/)).toBeNull();
-    const closed = screen.getByRole('button', { name: /^Closed/ });
+    const closed = screen.getByRole('button', { name: /Closed/ });
     expect(closed).toHaveTextContent('I passed 1');
     expect(closed).toHaveTextContent('Rejected 0');
     await userEvent.click(closed);
@@ -461,6 +467,7 @@ test('while a tracked run is active the Judge roles button gives way to a status
     fixture();
     activeRuns = [{ id: 1, workflow: 'search.yml', title: 'search tracked (judge all board roles, 4 more batches after this)', status: 'in_progress' }];
     wrap(<NewPage />);
+    await openTab(/^Not reviewed/);
     expect(await screen.findByRole('button', { name: 'Judging all in batches… (4 more after this)' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Judge roles…' })).toBeNull();
 });
@@ -468,6 +475,7 @@ test('while a tracked run is active the Judge roles button gives way to a status
 test('Judge roles: a count posts sweepRoles, All also asks for the chain', async () => {
     fixture();
     wrap(<NewPage />);
+    await openTab(/^Not reviewed/);
     await userEvent.click(await screen.findByRole('button', { name: 'Judge roles…' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
     await waitFor(() => expect(posts.at(-1)).toEqual({ type: 'run', workflow: 'tracked', sweepRoles: 30 }));
@@ -614,9 +622,7 @@ test('New lists Flagged first with the latest note', async () => {
     ];
     postings = [lead({ id: 'l1', companyKey: 'lead', leadKey: 'lk', role: 'Lead Role' }), lead({ id: 'p1', companyKey: 'flag', leadKey: 'fk', role: 'Flag Role' })];
     wrap(<NewPage />);
-    const list = await screen.findByRole('region', { name: 'Waiting for you' });
-    const heads = within(list).getAllByRole('heading');
-    expect(heads[0].textContent).toBe('Flagged1');
+    expect((await queueTabs())[0]).toBe('Flagged1');
     const li = await row(/Flag Co/);
     expect(within(li).getByText('latest')).toBeInTheDocument();
     expect(within(li).queryByText('first')).toBeNull();
@@ -659,8 +665,8 @@ test('New lists Applying after Flagged with the kit status', async () => {
     ];
     postings = [lead({ id: 'f1', companyKey: 'flag', leadKey: 'fk', role: 'Flag Role' }), lead({ id: 'a1', companyKey: 'apply', leadKey: 'ak', role: 'Apply Role' })];
     wrap(<NewPage />);
-    const list = await screen.findByRole('region', { name: 'Waiting for you' });
-    expect(within(list).getAllByRole('heading').map((h) => h.textContent).slice(0, 2)).toEqual(['Flagged1', 'Applying1']);
+    expect((await queueTabs()).slice(0, 2)).toEqual(['Flagged1', 'Applying1']);
+    await openTab(/^Applying/);
     const li = await row(/Apply Co/);
     expect(within(li).getByText('Apply Role')).toBeInTheDocument();
     expect(await within(li).findByText('No kit yet')).toBeInTheDocument();

@@ -17,18 +17,20 @@ import { JobPanel } from './JobPage';
 import { Decide } from './Decide';
 import { TuneBox } from './TuneBox';
 import { RecoveryProgress } from './RecoveryProgress';
-import { Button, Fold } from './ui';
+import { Button } from './ui';
 import { Popover } from '@base-ui/react/popover';
+import { Tabs } from '@base-ui/react/tabs';
 
+// Each group is a tab: [kind, tab name, what the group is].
 const GROUPS: [NewItem['kind'], string, string][] = [
     ['flagged', 'Flagged', 'Jobs and companies you flagged. A flagged company is watched: every new role found there shows here, judged or not.'],
     ['applying', 'Applying', 'You picked Apply. Send it, then Mark applied.'],
-    ['lead', 'New leads', ''],
+    ['lead', 'Leads', ''],
     ['recovered', 'Recovered', 'Leads a search passed on that the recovery run checked again and brought back.'],
     ['updated', 'Updated', 'Saved jobs a search changed since you last looked: new pay, a new fit score or a new verdict. They stay saved.'],
-    ['unjudged', 'Found on boards, not reviewed', 'A script found these on companies\' own job boards and on remote-job boards, and title triage kept them. Judge roles judges exactly this list; a Tracked run also judges 30 a day, highest fit first. Judge one yourself any time.'],
-    ['gone', 'Postings taken down', 'The daily check found these postings gone. They stay here until you mark them seen.'],
-    ['proposal', 'Proposals from your questions', ''],
+    ['unjudged', 'Not reviewed', 'Found on boards, not reviewed. A script found these on companies\' own job boards and on remote-job boards, and title triage kept them. Judge roles judges exactly this list; a Tracked run also judges 30 a day, highest fit first. Judge one yourself any time.'],
+    ['gone', 'Taken down', 'The daily check found these postings gone. They stay here until you mark them seen.'],
+    ['proposal', 'Proposals', 'Changes a model proposed when you asked about a company.'],
 ];
 
 // Below the two-column breakpoint (.split in style.css) the list and the picked item are separate screens:
@@ -49,8 +51,8 @@ function LeadBuckets({ group, row }: { group: Found[]; row: (found: Found) => Re
         const rows = group.filter((f) => fitRank(f) === i);
         if (!rows.length) return null;
         return (
-            <section key={name} className="bucket" aria-label={name}>
-                <h3 className="small bucket-head">{name} <span className="muted">{rows.length}</span></h3>
+            <section key={name} className={`bucket bucket-${i}`} aria-label={name}>
+                <h3 className="bucket-head">{name}{i < 4 && <span className="pips" aria-hidden="true">{[0, 1, 2, 3, 4].map((p) => <i key={p} className={p < 5 - i ? "on" : undefined} />)}</span>}<span className="bucket-n">{rows.length}</span></h3>
                 <ul className="queue">{rows.map(row)}</ul>
             </section>
         );
@@ -168,16 +170,23 @@ export function NewPage() {
         const id = [item.kind, company.key, item.postingId ?? item.proposalId].filter((x) => x !== undefined).join(':');
         return [{ item, id, company, posting: postings.find((p) => p.id === item.postingId) }];
     }).sort((a, b) => groupRank(a.item.kind) - groupRank(b.item.kind) || (['lead', 'recovered'].includes(a.item.kind) ? fitRank(a) - fitRank(b) : 0)); // same order as the list on screen
-    // Saved rows follow the queue rows: each company header, then its roles, in the order on screen.
+    // Saved rows: each company header, then its roles, in the order on screen.
     const savedIds = shown.flatMap(({ group: g }) => [`savedco:${g.key}`, ...g.roles.map((r) => `saved:${g.key}:${r.postingId}`)]);
-    const ids = [...rows.map((r) => r.id), ...savedIds];
-    // When the picked item leaves the queue (dismissed, saved...), land on the one that took its place, not the first.
+    // One tab per group with rows, then Saved. The picked item says which tab is open; with none, ?tab= or the first.
+    const tabs = [...GROUPS.filter(([kind]) => rows.some((r) => r.item.kind === kind)).map(([kind]) => kind as string), ...(savedIds.length ? ['saved'] : [])];
+    const tabIds = (t: string) => (t === 'saved' ? savedIds : rows.filter((r) => r.item.kind === t).map((r) => r.id));
+    const tabOf = (id: string | null) => (id ? tabs.find((t) => tabIds(t).includes(id)) : undefined);
+    const lastTab = useRef('');
+    const tab = tabOf(item) ?? (params.get('tab') && tabs.includes(params.get('tab')!) ? params.get('tab')! : tabs.includes(lastTab.current) ? lastTab.current : tabs[0] ?? '');
+    const ids = tabIds(tab);
+    // When the picked item leaves the queue (dismissed, saved...), land on the one that took its place in its tab, not the first.
     const lastIds = useRef<string[]>([]);
     const gone = item ? lastIds.current.indexOf(item) : -1;
-    const selId = item && ids.includes(item) ? item : gone >= 0 ? ids[Math.min(gone, ids.length - 1)] : ids[0];
+    const selId = item && ids.includes(item) ? item : gone >= 0 && ids.length ? ids[Math.min(gone, ids.length - 1)] : ids[0];
     const selected = rows.find((r) => r.id === selId);
     useEffect(() => {
         lastIds.current = ids;
+        lastTab.current = tab;
         // On a phone, deciding on the open item (skip, save…) goes back to the list where it was. Once only: renders
         // before the navigation lands would otherwise pick a neighbour and undo it.
         if (open && item && !ids.includes(item) && (leaving.current || gone >= 0)) {
@@ -294,35 +303,35 @@ export function NewPage() {
 
     return (
         <>
-            {ids.length === 0 ? <><RecoveryProgress compact /><TuneBox /><p className="empty">{`Nothing is waiting for you.${nextRun === undefined ? '' : ` The next run is at ${utcClock(nextRun)}.`}`}</p></> : (
+            {tabs.length === 0 ? <><RecoveryProgress compact /><TuneBox /><p className="empty">{`Nothing is waiting for you.${nextRun === undefined ? '' : ` The next run is at ${utcClock(nextRun)}.`}`}</p></> : (
                 <div className={`split fill${open ? ' split-open' : ''}`}>
                     <div className="split-list" role="region" aria-label="Waiting for you">
                         <RecoveryProgress compact /><TuneBox />
-                        {GROUPS.map(([kind, label, why]) => {
-                            const group = rows.filter((r) => r.item.kind === kind);
-                            if (!group.length) return null;
-                            return (
-                                <Fold key={kind} className="group" defaultOpen heading="h2" label={label} title={<>{label}<span className="n">{group.length}</span></>}
-                                    aside={kind === 'unjudged' ? (judging ? <Button disabled>{judgingText(judging)}</Button> : <OpenAction def={JUDGE_ROLES} ctx={{ company: '', workflow: 'tracked' }}>Judge roles…</OpenAction>)
-                                        : kind === 'lead' ? <RecheckButton count={recheckCount} wideCount={recheckAll} running={rechecking} />
-                                        : kind === 'gone' ? <ActionButton title="Acknowledge every taken-down posting in this list." action={() => markSeen(group)}>Mark all seen</ActionButton>
-                                        : kind === 'updated' ? <ActionButton title="Clear every update in this list. The jobs stay saved." action={() => markUpdatesSeen(group)}>Mark all seen</ActionButton> : null}>
-                                    {why && <p className="small muted group-why">{why}</p>}
-                                    {kind === 'lead' || kind === 'recovered' ? <LeadBuckets group={group} row={queueRow} /> : (
-                                        <ul className="queue">
-                                            {group.map(queueRow)}
-                                        </ul>
-                                    )}
-                                </Fold>
-                            );
-                        })}
-                        {shown.length > 0 && (
-                            <Fold className="group" defaultOpen heading="h2" label="Saved" title={<>Saved<span className="n">{shown.reduce((n, { group }) => n + group.roles.length, 0)}</span></>}
-                                aside={<RecheckButton count={recheckCount} wideCount={recheckAll} running={rechecking} />}>
-                                <p className="small muted group-why">Companies by their best saved role.</p>
-                                {shown.map(({ group, company }) => <SavedBlock key={group.key} group={group} company={company} byId={byId} selId={selId} select={select} />)}
-                            </Fold>
-                        )}
+                        <Tabs.Root value={tab} onValueChange={(t) => setParams({ tab: String(t) }, { replace: true })}>
+                            <Tabs.List className="seg" aria-label="Queue">
+                                {tabs.map((t) => {
+                                    const label = t === 'saved' ? 'Saved' : GROUPS.find(([k]) => k === t)![1];
+                                    const n = t === 'saved' ? shown.reduce((n, { group }) => n + group.roles.length, 0) : tabIds(t).length;
+                                    return <Tabs.Tab key={t} value={t} className="seg-tab">{label}<span className="n">{n}</span></Tabs.Tab>;
+                                })}
+                            </Tabs.List>
+                            {tabs.map((t) => {
+                                const [kind, , why] = GROUPS.find(([k]) => k === t) ?? ['saved', 'Saved', 'Companies by their best saved role.'];
+                                const group = rows.filter((r) => r.item.kind === kind);
+                                const aside = kind === 'unjudged' ? (judging ? <Button disabled>{judgingText(judging)}</Button> : <OpenAction def={JUDGE_ROLES} ctx={{ company: '', workflow: 'tracked' }}>Judge roles…</OpenAction>)
+                                    : kind === 'lead' || kind === 'saved' ? <RecheckButton count={recheckCount} wideCount={recheckAll} running={rechecking} />
+                                    : kind === 'gone' ? <ActionButton title="Acknowledge every taken-down posting in this list." action={() => markSeen(group)}>Mark all seen</ActionButton>
+                                    : kind === 'updated' ? <ActionButton title="Clear every update in this list. The jobs stay saved." action={() => markUpdatesSeen(group)}>Mark all seen</ActionButton> : null;
+                                return (
+                                    <Tabs.Panel key={t} value={t} className="seg-panel">
+                                        {(why || aside) && <div className="group-top">{why && <p className="small muted group-why">{why}</p>}{aside}</div>}
+                                        {kind === 'saved' ? shown.map(({ group: g, company }) => <SavedBlock key={g.key} group={g} company={company} byId={byId} selId={selId} select={select} />)
+                                            : kind === 'lead' || kind === 'recovered' ? <LeadBuckets group={group} row={queueRow} />
+                                            : <ul className="queue">{group.map(queueRow)}</ul>}
+                                    </Tabs.Panel>
+                                );
+                            })}
+                        </Tabs.Root>
                     </div>
                     <div className="split-detail" key={selId}>
                         <button type="button" className="link back-to-list" onClick={backToList}>← Back to the list</button>

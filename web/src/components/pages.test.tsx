@@ -409,16 +409,17 @@ const appMenu = async (item: string) => {
     fireEvent.click(await screen.findByRole('menuitem', { name: item }));
 };
 
-test('Applications: an interviewing application sits in the Interviewing column; changing its stage to Offer sends setStage', async () => {
+test('Applications: stages are counted in the strip; changing a stage to Offer sends setStage', async () => {
     companies = [company({ applications: [
         { id: 'a1', role: 'Staff Engineer', appliedOn: daysBefore(2), outcome: 'applied', stage: 'interviewing', stageOn: daysBefore(1) },
         { id: 'a2', role: 'Other', appliedOn: daysBefore(2), outcome: 'applied' },
     ] })];
     wrap(<ApplicationsPage />);
-    const col = await screen.findByRole('region', { name: 'Interviewing' });
-    expect(within(col).getByText('Staff Engineer')).toBeInTheDocument();
-    expect(within(col).getByText('1d')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Applied' })).getByText('Other')).toBeInTheDocument();
+    const strip = await screen.findByRole('region', { name: 'Stages' });
+    expect(within(strip).getByText('Interviewing').textContent).toBe('1Interviewing');
+    expect(within(strip).getByText('Applied').textContent).toBe('1Applied');
+    const col = screen.getByRole('region', { name: 'Waiting on them' });
+    expect(within(col).getByText('Staff Engineer').closest('article')).toHaveTextContent('1d');
     await userEvent.click(within(col).getByRole('combobox', { name: 'Stage for Staff Engineer' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Offer' }));
     expect(posts).toEqual([{ type: 'setStage', company: 'X Corp', applicationId: 'a1', stage: 'offer' }]);

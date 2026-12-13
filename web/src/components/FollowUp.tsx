@@ -34,7 +34,7 @@ export function FollowUpButton({ company, app, button = true, open: openProp, on
     const text = draft.data;
     return (
         <>
-            {button && <Button type="button" title="Draft a follow-up email for this application." onClick={() => setOpen(true)}>Draft follow-up</Button>}
+            {button && <Button type="button" className="primary" title="Draft a follow-up email for this application." onClick={() => setOpen(true)}>Draft follow-up</Button>}
             <Popup open={open} onOpenChange={setOpen} title={`Follow up: ${company.name}`} className="followup-pop">
                 <form className="form followup-to" onSubmit={(e) => { e.preventDefault(); if (sendTo.trim() !== (app.sendTo ?? '')) act({ type: 'setSendTo', ...ids, sendTo: sendTo.trim() }, 'Saved.'); }}>
                     <label>Send to (name or role)
