@@ -1,3 +1,4 @@
+import { useDeferredValue, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Choice } from './ui';
 import { fingerprintScore, OWNERSHIP_LABELS, shortOwnership, SIZE_BANDS, sizeBand } from '../format';
@@ -25,7 +26,10 @@ export function useVertical() {
 export function useCompanyFilters() {
     const [params, setParams] = useSearchParams();
     const set = (name: string, value: string | null) => setParams((p) => { if (value) p.set(name, value); else p.delete(name); return p; }, { replace: true });
-    const q = fold(params.get('q') ?? '');
+    // The box keeps its own text: the router applies URL changes in a transition, so a box fed from the URL drops
+    // keys typed while a long list renders. The list filters on a deferred copy, so typing stays quick.
+    const [text, setText] = useState(params.get('q') ?? '');
+    const q = fold(useDeferredValue(text));
     const size = params.get('size') ?? '';
     const own = params.get('own') ?? '';
     const vert = params.get('vertical') ?? '';
@@ -43,7 +47,7 @@ export function useCompanyFilters() {
 
     const bar = (
         <>
-            <input type="search" className="filter-q" aria-label="Search name or what they do" placeholder="Search" value={params.get('q') ?? ''} onChange={(e) => set('q', e.target.value || null)} />
+            <input type="search" className="filter-q" aria-label="Search name or what they do" placeholder="Search" value={text} onChange={(e) => { setText(e.target.value); set('q', e.target.value || null); }} />
             <span className="small muted">Vertical</span><Choice label="Vertical" value={vert} onChange={(v) => set('vertical', v || null)}
                 options={[any, ...vertical.names.map((n) => ({ value: shortVertical(n), label: shortVertical(n) })), unknown]} />
             <span className="small muted">Size</span><Choice label="Size" value={size} onChange={(v) => set('size', v || null)} options={SIZES} />

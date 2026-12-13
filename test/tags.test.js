@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blankCompany } from '../lib/companies.js';
 import { blankPosting } from '../lib/postingsFile.js';
-import { activeApplication, isProtected, jobEntry, applicationFor, companyFinder, companyOf, hasActiveLead, pastOutcomes, squash, sameRole } from '../lib/tags.js';
+import { activeApplication, isProtected, jobEntry, applicationFor, companyFinder, postingsOf, companyOf, hasActiveLead, pastOutcomes, squash, sameRole } from '../lib/tags.js';
 
 const co = (extra = {}) => ({ ...blankCompany('Acme'), ...extra });
 const post = (extra = {}) => ({ ...blankPosting({ id: 'key:abcd1234', companyKey: 'acme', leadKey: 'acme::seniorengineer', role: 'Senior Engineer', url: '', source: 'model' }), wasLead: true, ...extra });
@@ -67,4 +67,10 @@ test('squash and sameRole', () => {
     assert.equal(squash('Senior Engineer (Remote)'), 'seniorengineer');
     assert.equal(sameRole('seniorengineer', 'seniorengineerplatform'), true);
     assert.equal(sameRole('staff', 'seniorstaff'), false);
+});
+
+test('postingsOf groups a company\'s postings by its key and alias keys, as companyOf matches', () => {
+    const of = postingsOf([{ id: 1, companyKey: 'acme' }, { id: 2, companyKey: 'roadrunnerrobotics' }, { id: 3, companyKey: 'other' }]);
+    assert.deepEqual(of({ key: 'acme', aliases: ['Roadrunner Robotics'] }).map((p) => p.id), [1, 2]);
+    assert.deepEqual(of({ key: 'none' }), []);
 });

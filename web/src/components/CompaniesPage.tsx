@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useAct, useCompanies, useJobs, usePostings } from '../data';
@@ -8,7 +8,7 @@ import { Fingerprint, Score } from './JobsPage';
 import { RichText } from '../text';
 import { monitoringStatuses } from '../../../lib/monitoringStatus.js';
 import { activeApplication } from '../../../lib/tags.js';
-import type { Company } from '../model';
+import type { Company, Posting } from '../model';
 import { fingerprintScore, isOutstanding } from '../format';
 import { InlineForm } from './CompanyPage';
 import { useCompanyFilters } from './CompanyFilters';
@@ -25,14 +25,30 @@ const matches = (c: Company, f: string) => f === 'All' ? Boolean(c.stance) || Bo
         : f === 'Outstanding' ? isOutstanding(c) && c.stance !== 'Ruled out'
         : f === 'Not placed' ? !c.stance : c.stance === f;
 
+// Drawing every row of ~2,700 takes ~300 ms a render; the first FIRST rows of the sorted, filtered list cover the use.
+const FIRST = 200;
+const NONE: Posting[] = []; // a stable empty list keeps the useMemo below from rerunning while postings load
+
 export function CompaniesPage() {
     const { data, isPending, isError } = useCompanies();
-    const postings = usePostings().data ?? [];
+    const postings = usePostings().data ?? NONE;
     const [params, setParams] = useSearchParams();
     const { rows: jobs } = useJobs();
     const act = useAct();
     const [adding, setAdding] = useState(false);
+    const [showAll, setShowAll] = useState(false);
     const filters = useCompanyFilters();
+    // Per-company numbers, worked out once per data change, not on every keystroke or filter pick.
+    const { stats, postingCounts, monitoring } = useMemo(() => {
+        const stats = new Map<string, { fit: number; jobs: number }>();
+        for (const { company, posting } of jobs) {
+            const s = stats.get(company.key) ?? { fit: -1, jobs: 0 };
+            stats.set(company.key, { fit: Math.max(s.fit, posting.fit ?? -1), jobs: s.jobs + 1 });
+        }
+        const postingCounts = new Map<string, number>();
+        for (const p of postings) postingCounts.set(p.companyKey, (postingCounts.get(p.companyKey) ?? 0) + 1);
+        return { stats, postingCounts, monitoring: monitoringStatuses(data ?? [], postings, new Date().toISOString()) };
+    }, [data, postings, jobs]);
     if (isPending) return <p className="empty">Loading…</p>;
     if (isError) return <p className="empty" role="alert">Couldn't load. Reload to try again.</p>;
 
@@ -41,17 +57,11 @@ export function CompaniesPage() {
     const sort: SortId = SORTS.find(([id]) => id === params.get('sort'))?.[0] ?? 'name';
 
     // Best fit and count across the company's open jobs (the Jobs page's list).
-    const stats = new Map<string, { fit: number; jobs: number }>();
-    for (const { company, posting } of jobs) {
-        const s = stats.get(company.key) ?? { fit: -1, jobs: 0 };
-        stats.set(company.key, { fit: Math.max(s.fit, posting.fit ?? -1), jobs: s.jobs + 1 });
-    }
     const fitOf = (c: Company) => stats.get(c.key)?.fit ?? -1;
     const fpOf = (c: Company) => fingerprintScore(c.fingerprint) ?? -1;
-    const postingCount = (c: Company) => postings.filter((p) => p.companyKey === c.key).length;
+    const postingCount = (c: Company) => postingCounts.get(c.key) ?? 0;
     const key = (c: Company) => sort === 'fit' ? fitOf(c) : sort === 'fingerprint' ? fpOf(c) : sort === 'jobs' ? stats.get(c.key)?.jobs ?? 0 : postingCount(c);
 
-    const monitoring = monitoringStatuses(data ?? [], postings, new Date().toISOString());
     const all = (data ?? []).filter((c) => filters.test(c, fitOf(c) < 0 ? null : fitOf(c)));
     const match = (c: Company, f: string) => f === 'Needs board check' ? monitoring.get(c.key)?.needsAttention : matches(c, f);
     const rows = all.filter((c) => match(c, filter))
@@ -80,7 +90,7 @@ export function CompaniesPage() {
                     <table className="list">
                         <thead><tr>{head('name', 'Company')}<th scope="col">Stance</th><th scope="col">What they do</th>{SORTS.slice(1).map(([id, label]) => head(id, label))}<th scope="col">Board monitoring</th></tr></thead>
                         <tbody>
-                            {rows.map((c) => (
+                            {(showAll ? rows : rows.slice(0, FIRST)).map((c) => (
                                 <LinkRow key={c.key} to={`/companies/${c.key}`}>
                                     <td><CompanyLink company={c}><strong>{c.name}</strong></CompanyLink></td>
                                     <td className="small nowrap">{c.stance || 'Not placed'}</td>
@@ -94,6 +104,7 @@ export function CompaniesPage() {
                             ))}
                         </tbody>
                     </table>
+                    {!showAll && rows.length > FIRST && <p className="more-rows"><Button type="button" onClick={() => setShowAll(true)}>Show all {rows.length.toLocaleString('en-US')}</Button></p>}
                 </div>
             )}
         </>
