@@ -35,7 +35,6 @@ export function ApplicationsPage() {
     // Needs you: a follow-up is due, the one waiting longest first. Everything else open waits on the company.
     const needsYou = open.filter((r) => needsFollowUp(r.app, today)).sort((a, b) => (a.app.stageOn ?? a.app.appliedOn).localeCompare(b.app.stageOn ?? b.app.appliedOn));
     const waiting = open.filter((r) => !needsFollowUp(r.app, today));
-    const due = needsYou.length;
     const showClosed = params.get('show') === 'closed';
     const card = (r: Row) => <AppCard key={r.app.id} row={r} posting={postings.find((p) => p.id === r.app.postingId)} today={today} />;
 
@@ -46,7 +45,6 @@ export function ApplicationsPage() {
                 <p className="muted">{open.length} open, {closed.length} closed</p>
                 <ActionButton title="Check every saved and applied job to see if it is still posted. Script, no model." className="head-end" disabled={checking} action={() => act({ type: 'recheck' }, WAIT)}>{checking ? 'Checking…' : 'Re-check all postings'}</ActionButton>
             </div>
-            {due > 0 && <p className="muted">{due} need{due === 1 ? 's' : ''} a follow-up</p>}
             {all.length === 0 ? <p className="empty">No applications yet.</p> : (
                 <>
                     <div className="stage-strip" role="region" aria-label="Stages">

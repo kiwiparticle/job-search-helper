@@ -1,4 +1,7 @@
 import '@fontsource-variable/ibm-plex-sans';
+// Headings and big figures: Plex Sans Condensed fits long role names on one line.
+import '@fontsource/ibm-plex-sans-condensed/600.css';
+import '@fontsource/ibm-plex-sans-condensed/700.css';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider, type PersistedClient, type Persister } from '@tanstack/react-query-persist-client';
 import { StrictMode } from 'react';

@@ -22,6 +22,7 @@
     --bad: #E5736B;
     --on-action: #120B2B; /* text on --action and on --ok / --amber-ink fills */
     --on-ink: #0E1220; /* text on --ink fills (pressed chip, toast) */
+    --font-head: "IBM Plex Sans Condensed", "IBM Plex Sans Variable", system-ui, sans-serif; /* headings and big figures */
     --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
     --fs: 15px; --fs-small: 13px; --control-h: 30px; --r: 6px; --r-panel: 8px;
 }
@@ -533,6 +534,15 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 .status-section h2 { display: flex; align-items: baseline; gap: var(--s2); margin-bottom: var(--s2); }
 .status-section p { margin: 0; }
 .status-seen { min-height: 24px; margin-left: var(--s1); font-size: 13px; }
+/* Status: one row per run, a dot for where it stands. */
+.run-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.run-list > li { position: relative; padding: var(--s2) 0 var(--s2) 20px; border-bottom: 1px solid var(--rule); }
+.run-list > li::before { content: ""; position: absolute; left: 2px; top: calc(var(--s2) + 7px); width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; background: var(--muted); }
+.run-list > .rs-running::before { background: var(--amber); }
+.run-list > .rs-waiting::before { background: transparent; border: 1.5px solid var(--amber); }
+.run-list > .rs-done::before { background: var(--ok); }
+.run-list > .rs-failed::before, .run-list > .run-failed-row::before { background: var(--bad); }
+.run-why { list-style: none; margin: var(--s1) 0 0; padding: 0; color: var(--ink-2); }
 
 .clamp1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -638,7 +648,7 @@ button.tab:hover:not(:disabled) { color: var(--ink); background: transparent; }
 .app-section { margin-bottom: var(--s6); }
 .app-h { display: flex; align-items: baseline; gap: var(--s2); margin: 0 0 var(--s2); font-size: 20px; }
 .app-h .n { font-size: 15px; font-weight: 500; color: var(--muted); }
-.app-h .small { margin-left: var(--s2); font-weight: 400; }
+.app-h .small { margin-left: var(--s2); font-family: "IBM Plex Sans Variable", system-ui, sans-serif; font-weight: 400; }
 .app-h.needs { color: var(--amber-ink); }
 .app-list { display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
 .app-list .app-card { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: var(--s1) var(--s5); align-items: start; padding: var(--s3) 0; background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
@@ -794,3 +804,14 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 .pips.sq i.on { background: var(--ink-2); }
 .pips-word { margin-left: var(--s2); color: var(--ink-2); }
 @media (max-width: 600px) { .stage { flex-basis: 28%; padding: var(--s2) var(--s3); } .stage-n { font-size: 20px; } .stage-closed { flex-basis: 100%; } }
+
+/* Companies and Jobs filters: a chip per added filter (word, picker, remove), then + Filter for the rest. */
+.filter-chip { display: inline-flex; align-items: center; gap: var(--s1); padding: 2px 2px 2px var(--s3); border: 1px solid var(--rule-strong); border-radius: 18px; background: var(--surface); }
+.filter-chip .filter-x { min-height: 26px; width: 26px; padding: 0; border: 0; border-radius: 13px; background: transparent; color: var(--muted); font-size: 16px; }
+.filter-chip .filter-x:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.filter-add { min-height: 34px; padding: 0 var(--s3); border: 1px dashed var(--rule-strong); border-radius: 18px; background: transparent; color: var(--ink-2); font-weight: 600; }
+.filter-add:hover { color: var(--ink); background: var(--hover); }
+
+/* Headings and big figures in Plex Sans Condensed. */
+h1, h2, .section > h3, .section > .group-head > h3, .brand, .bucket-head, .stage-n, .sc-big, .app-h { font-family: var(--font-head); }
+h1 { letter-spacing: -0.01em; }

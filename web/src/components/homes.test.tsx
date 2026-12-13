@@ -77,6 +77,8 @@ const fixture = () => {
 };
 const row = async (name: RegExp) => (await screen.findAllByText(name))[0].closest('li') as HTMLElement;
 // New's groups are tabs: the names in order, and opening one.
+// A filter shows once added from + Filter.
+const addFilter = async (word: string) => { await userEvent.click(screen.getByRole('button', { name: '+ Filter' })); fireEvent.click(await screen.findByRole('menuitem', { name: word })); };
 const queueTabs = async () => within(await screen.findByRole('tablist', { name: 'Queue' })).getAllByRole('tab').map((t) => t.textContent);
 const openTab = async (name: RegExp) => userEvent.click(within(await screen.findByRole('tablist', { name: 'Queue' })).getByRole('tab', { name }));
 
@@ -325,7 +327,7 @@ test('Jobs lists rows with the company under the role, and the Saved chips filte
     expect(within(jobCell).getByText('Open Co')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Co' })).toHaveAttribute('href', '/companies/open'); // company page with the hover card, not the website
     expect(screen.queryByText('Job', { selector: '.kind' })).toBeNull();
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Job', 'Pay ↓', 'Fit', 'Fingerprint', 'Status', 'Added', 'Actions']);
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Job', 'Pay ↓', 'Fit', 'Fingerprint', 'Status', 'Added']); // rows carry no buttons: Skip is on the job page
     expect(screen.getByRole('button', { name: /^All\s*2$/ })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Jobs' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Both models liked' })).toBeNull();
@@ -409,7 +411,8 @@ test('Companies: sorts by a number column and filters on a minimum fingerprint',
     expect(names()).toEqual(['B Co', 'A Co', 'C Co']);
     await userEvent.click(screen.getByRole('button', { name: 'Fingerprint' }));
     expect(names()).toEqual(['B Co', 'A Co', 'C Co']);
-    await userEvent.click(screen.getByRole('combobox', { name: 'Minimum fingerprint' }));
+    await addFilter('Fingerprint');
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Minimum fingerprint' }));
     await userEvent.click(await screen.findByRole('option', { name: '3+' }));
     expect(names()).toEqual(['B Co']);
 });
@@ -423,12 +426,14 @@ test('Companies and Jobs: search, size and ownership filter on the company facts
     await userEvent.type(screen.getByRole('searchbox'), 'cnc');
     expect(names()).toEqual(['A Co']);
     await userEvent.clear(screen.getByRole('searchbox'));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Ownership' }));
+    await addFilter('Ownership');
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Ownership' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Unknown' }));
     expect(names()).toEqual(['B Co']);
     await userEvent.click(screen.getByRole('combobox', { name: 'Ownership' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Any' }));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Vertical' }));
+    await addFilter('Vertical');
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Vertical' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Digital fabrication and CNC' }));
     expect(names()).toEqual(['A Co']);
     await userEvent.click(screen.getByRole('combobox', { name: 'Vertical' }));
@@ -437,7 +442,8 @@ test('Companies and Jobs: search, size and ownership filter on the company facts
     view.unmount();
     wrap(<JobsPage />);
     expect(await screen.findByText('Staff Engineer')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('combobox', { name: 'Size' }));
+    await addFilter('Size');
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Size' }));
     await userEvent.click(await screen.findByRole('option', { name: '200–1,000' }));
     expect(screen.queryByText('Staff Engineer')).toBeNull();
     expect(screen.getByText('Platform Engineer')).toBeInTheDocument();

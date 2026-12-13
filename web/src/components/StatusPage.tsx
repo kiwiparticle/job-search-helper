@@ -14,6 +14,10 @@ const ago = (iso: string) => {
     return min < 1 ? 'just now' : min < 60 ? `${min} min ago` : min < 1440 ? `${Math.round(min / 60)} h ago` : `${Math.round(min / 1440)} d ago`;
 };
 
+// The dot before each run: amber running, hollow waiting, green done, red failed, grey cancelled or skipped.
+const tone = (r: ActivityRun) => r.status === 'in_progress' ? 'running' : r.status !== 'completed' ? 'waiting'
+    : r.conclusion === 'success' ? 'done' : r.conclusion === 'cancelled' || r.conclusion === 'skipped' ? 'off' : 'failed';
+
 const outcome = (r: ActivityRun) =>
     r.conclusion === 'success' ? 'Done' : r.conclusion === 'cancelled' ? 'Cancelled' : r.conclusion === 'skipped' ? 'Skipped' : 'Failed';
 
@@ -43,11 +47,11 @@ function Section({ title, runs, state, folders }: { title: string; runs: Activit
         <section className="status-section">
             <h2>{title} <span className="muted small count">{runs.length}</span></h2>
             {runs.length === 0 ? <p className="muted small">Nothing.</p> : (
-                <ul className="plain">
+                <ul className="run-list">
                     {runs.map((r) => {
                         const f = folders?.get(r.id);
                         return (
-                            <li key={r.id}>
+                            <li key={r.id} className={`rs-${tone(r)}`}>
                                 <RunLabel title={r.title} fallback={r.workflow} /> <span className="muted small">{state(r)} · {ago(r.updatedAt)}</span>{' '}
                                 {f && <><Link to={`/runs/${f.run}`} className="ext inline">Details</Link>{' '}</>}
                                 <ExtLink href={r.url} className="inline">GitHub</ExtLink>
@@ -77,13 +81,13 @@ function FailedSearchers({ seen }: { seen: string | null }) {
         <section className="status-section">
             <h2>Searchers that failed <span className="muted small count">{list.length}</span></h2>
             <p className="muted small">{list.length ? 'The run finished with the other searchers.' : 'None lately.'}</p>
-            <ul className="plain">
+            <ul className="run-list">
                 {list.map((r) => (
-                    <li key={r.run}>
+                    <li key={r.run} className="run-failed-row">
                         <Link to={`/runs/${r.run}`}>{r.run}</Link>{' '}
                         <span className="muted small">{ago(r.finishedAt!)}</span>{' '}
-                        <button type="button" className="status-seen" onClick={() => dismiss(r.run)}>Seen</button>
-                        <ul className="plain small">
+                        <button type="button" className="link status-seen" onClick={() => dismiss(r.run)}>Seen</button>
+                        <ul className="run-why small">
                             {failedSearchers(r.models).map(([id, m]) => <li key={id}><strong>{label(id)}</strong> {m.status}{m.reason && <>: {m.reason}</>}</li>)}
                         </ul>
                     </li>

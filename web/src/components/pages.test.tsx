@@ -431,13 +431,14 @@ test('Applications: a future-dated stageOn shows 0d, not a negative age', async 
     expect(await screen.findByText('0d')).toBeInTheDocument();
 });
 
-test('Applications: applied 8 days ago with no next step shows Follow up? and the count', async () => {
+test('Applications: applied 8 days ago with no next step shows Follow up? under Needs you', async () => {
     companies = [company({ applications: [
         { id: 'a1', role: 'Old', appliedOn: daysBefore(8), outcome: 'applied' },
         { id: 'a2', role: 'New', appliedOn: daysBefore(2), outcome: 'applied', next: { text: 'Send portfolio' } },
     ] })];
     wrap(<ApplicationsPage />);
-    expect(await screen.findByText('1 needs a follow-up')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Needs you1/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Needs you' })).getByText('Old')).toBeInTheDocument();
     expect(screen.getAllByText('Follow up?')).toHaveLength(1);
     expect(screen.getByText('Follow up?').closest('article')).toHaveTextContent('Old');
     expect(screen.getByText('Send portfolio')).toBeInTheDocument();

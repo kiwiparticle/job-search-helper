@@ -1,3 +1,4 @@
+import { Menu } from '@base-ui/react/menu';
 import { useDeferredValue, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Choice } from './ui';
@@ -36,6 +37,17 @@ export function useCompanyFilters() {
     const vertical = useVertical();
     const minFit = Number(params.get('fit') ?? 0);
     const minFp = Number(params.get('fp') ?? 0);
+    // Filters show only once added (or set in the URL): [URL key, chip word, picker label, options].
+    const [added, setAdded] = useState<string[]>([]);
+    const defs: [string, string, string, { value: string; label: string }[]][] = [
+        ['vertical', 'Vertical', 'Vertical', [any, ...vertical.names.map((n) => ({ value: shortVertical(n), label: shortVertical(n) })), unknown]],
+        ['size', 'Size', 'Size', SIZES],
+        ['own', 'Ownership', 'Ownership', OWNERS],
+        ['fit', 'Fit', 'Minimum fit', MINS],
+        ['fp', 'Fingerprint', 'Minimum fingerprint', MINS],
+    ];
+    const shown = defs.filter(([k]) => params.get(k) || added.includes(k));
+    const left = defs.filter(([k]) => !shown.some(([s]) => s === k));
 
     const test = (c: Company, fit?: number | null, text = '') =>
         (!q || fold([c.name, ...c.aliases, c.domain, text].join(' ')).includes(q))
@@ -48,12 +60,25 @@ export function useCompanyFilters() {
     const bar = (
         <>
             <input type="search" className="filter-q" aria-label="Search name or what they do" placeholder="Search" value={text} onChange={(e) => { setText(e.target.value); set('q', e.target.value || null); }} />
-            <span className="small muted">Vertical</span><Choice label="Vertical" value={vert} onChange={(v) => set('vertical', v || null)}
-                options={[any, ...vertical.names.map((n) => ({ value: shortVertical(n), label: shortVertical(n) })), unknown]} />
-            <span className="small muted">Size</span><Choice label="Size" value={size} onChange={(v) => set('size', v || null)} options={SIZES} />
-            <span className="small muted">Ownership</span><Choice label="Ownership" value={own} onChange={(v) => set('own', v || null)} options={OWNERS} />
-            <span className="small muted">Fit</span><Choice label="Minimum fit" value={params.get('fit') ?? ''} onChange={(v) => set('fit', v || null)} options={MINS} />
-            <span className="small muted">Fingerprint</span><Choice label="Minimum fingerprint" value={params.get('fp') ?? ''} onChange={(v) => set('fp', v || null)} options={MINS} />
+            {shown.map(([k, word, label, options]) => (
+                <span key={k} className="filter-chip">
+                    <span className="small muted">{word}</span>
+                    <Choice label={label} value={params.get(k) ?? ''} onChange={(v) => set(k, v || null)} options={options} />
+                    <button type="button" className="filter-x" aria-label={`Remove the ${word.toLowerCase()} filter`} onClick={() => { set(k, null); setAdded((a) => a.filter((x) => x !== k)); }}>×</button>
+                </span>
+            ))}
+            {left.length > 0 && (
+                <Menu.Root>
+                    <Menu.Trigger className="filter-add">+ Filter</Menu.Trigger>
+                    <Menu.Portal>
+                        <Menu.Positioner className="pop-pos" sideOffset={6} align="start">
+                            <Menu.Popup className="menu">
+                                {left.map(([k, word]) => <Menu.Item key={k} className="menu-item" onClick={() => setAdded((a) => [...a, k])}>{word}</Menu.Item>)}
+                            </Menu.Popup>
+                        </Menu.Positioner>
+                    </Menu.Portal>
+                </Menu.Root>
+            )}
         </>
     );
     return { test, bar };
