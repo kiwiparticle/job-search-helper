@@ -155,16 +155,25 @@ td.job-cell a.posting { display: inline-block; margin: 0 0 0 var(--s2); }
 .assessment h4 { font-size: 16px; margin: var(--s3) 0 var(--s1); }
 .assessment .estimate { background: var(--amber-tint); color: var(--amber-ink); padding: var(--s2) var(--s2); margin: var(--s2) 0; }
 .assessment .estimate .meta { color: inherit; }
-.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px var(--s2); border: 1px solid var(--control-edge); border-radius: 4px; background: var(--control); color: var(--ink-2); }
+.tag { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.tag::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--muted); box-sizing: border-box; }
+.tag a { color: inherit; }
 /* Tags side by side: space between them only, never after the last. Flex rows (.head-who) space them with gap. */
-.tag + .tag { margin-left: var(--s1); }
-.tag-bad { color: var(--bad); border-color: var(--bad); }
-.tag.solo { border-color: var(--ok); color: var(--ok); }
+.tag + .tag { margin-left: var(--s3); }
+.tag-bad { color: var(--bad); }
+.tag-bad::before { border: 0; background: var(--bad); }
+.tag.saved { color: var(--action-hover); }
+.tag.saved::before { border: 0; background: var(--action); }
+.tag.warn { color: var(--amber-ink); }
+.tag.warn::before { border-color: var(--amber); border-radius: 2px; }
+.tag.solo { color: var(--ok); }
+.tag.solo::before { border: 0; background: var(--ok); }
 .co-star { margin-left: 0.3em; color: var(--ok); font-weight: 400; } /* outstanding company, after its name */
 .run-failed { list-style: none; margin: var(--s2) 0; padding: var(--s2) var(--s3); border-left: 3px solid var(--bad); color: var(--ink-2); }
 .head-who > .tag + .tag { margin-left: 0; }
 a.tag.applied:hover { color: var(--amber-ink); text-decoration: none; }
-.tag.applied { border-color: var(--amber); background: var(--amber-tint); color: var(--amber-ink); }
+.tag.applied { color: var(--amber-ink); }
+.tag.applied::before { border: 0; background: var(--amber); }
 a.ext { color: var(--ink-2); text-decoration: none; white-space: nowrap; }
 a.ext:hover { color: var(--action); text-decoration: underline; }
 /* A source link inside model text: purple with a faint underline, so it reads as a link but stays quiet. */
@@ -257,9 +266,9 @@ main.shell { flex: 1; padding-block: var(--s5) 64px; padding-left: max(32px, env
 .facts dt { color: var(--muted); font-size: 14px; padding-top: 2px; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; padding-top: 0; border-top: 0; }
-/* A section's own heading: big, on an action-colour rule. Headings inside boxes in a section keep their own look. */
+/* A section's own heading: big, over a quiet rule. Headings inside boxes in a section keep their own look. */
 .section > h3, .section > .group-head > h3 { font-size: 20px; line-height: 1.3; color: var(--ink); font-weight: 700; margin: 0; }
-.section > h3, .section > .group-head { display: flex; align-items: center; min-height: 42px; padding-bottom: var(--s2); border-bottom: 2px solid var(--action); margin-bottom: var(--s3); }
+.section > h3, .section > .group-head { display: flex; align-items: center; min-height: 42px; padding-bottom: var(--s2); border-bottom: 1px solid var(--rule-strong); margin-bottom: var(--s3); }
 .company-status { display: flex; flex-direction: column; gap: var(--s3); }
 .company-status > h3, .company-status > .company-apps { margin-bottom: 0; }
 .count-chip { display: inline-block; margin-left: var(--s2); padding: 0 var(--s2); border-radius: 10px; background: var(--control-hover); color: var(--ink-2); font-size: 13px; font-weight: 600; line-height: 20px; vertical-align: 2px; }
@@ -760,3 +769,11 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 .activity-list { list-style: none; margin: 0; padding: 0; }
 .activity-list li { display: grid; grid-template-columns: 64px minmax(120px, 220px) 1fr; gap: var(--s3); padding: var(--s1) 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
 @media (max-width: 699px) { .activity-list li { grid-template-columns: 52px 1fr; } .activity-list li > :last-child { grid-column: 2; } }
+
+/* Scores: fit as five bars, fingerprint as five squares; the word after a fit says its bucket. */
+.pips { display: inline-flex; align-items: center; gap: 2px; vertical-align: -1px; }
+.pips i { display: block; width: 5px; height: 12px; border-radius: 2px; background: var(--rule-strong); }
+.pips i.on { background: var(--ok); }
+.pips.sq i { width: 8px; height: 8px; }
+.pips.sq i.on { background: var(--ink-2); }
+.pips-word { margin-left: var(--s2); color: var(--ink-2); }

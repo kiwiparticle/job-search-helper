@@ -1,7 +1,7 @@
 import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useFloor, useJobs, useKits } from '../data';
-import { belowFloor, companyLine, fingerprintScore, payRange, rowStamp, scoreColor, weakEvidence } from '../format';
+import { belowFloor, companyLine, fingerprintScore, payRange, rowStamp, weakEvidence, FIT_LABEL, fitIndex } from '../format';
 import { Tip } from './ui';
 import { Decide } from './Decide';
 import { PostingLink, Pay } from '../text';
@@ -11,12 +11,18 @@ import { useCompanyFilters } from './CompanyFilters';
 
 const FILTERS = [['all', 'All'], ['saved', 'Saved'], ['unsaved', 'Not saved']] as const;
 
-export const Score = ({ score }: { score: number | null | undefined }) => score == null ? <span className="muted">—</span> : <span style={{ color: scoreColor(score) }}>{score}</span>;
+// A 1-5 score as five marks: bars for fit (with its bucket word when `word`), squares for a fingerprint.
+export const Score = ({ score, square, word }: { score: number | null | undefined; square?: boolean; word?: boolean }) => score == null ? <span className="muted">—</span> : (
+    <span className="nowrap">
+        <span className={square ? 'pips sq' : 'pips'} role="img" aria-label={`${score} of 5`}>{[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= score ? 'on' : undefined} />)}</span>
+        {word && <span className="pips-word">{FIT_LABEL[fitIndex(score)].replace(' fit', '')}</span>}
+    </span>
+);
 
 // The company's fingerprint score; * when the model hedged it (thin, mixed, unverified…). The tip has the write-up.
 export function Fingerprint({ text }: { text?: string }) {
     if (!text) return <span className="muted">—</span>;
-    return <Tip text={text}><span tabIndex={0}><Score score={fingerprintScore(text)} />{weakEvidence(text) && <span className="muted" aria-label="thin evidence">*</span>}</span></Tip>;
+    return <Tip text={text}><span tabIndex={0}><Score score={fingerprintScore(text)} square />{weakEvidence(text) && <span className="muted" aria-label="thin evidence">*</span>}</span></Tip>;
 }
 
 const isSaved = (entry?: { state: string }) => entry?.state === 'saved' || entry?.state === 'applying';
@@ -73,7 +79,7 @@ export function JobsPage() {
                                     <LinkRow key={p.id} to={`/jobs/${p.id}`}>
                                         <td className="job-cell"><Link to={`/jobs/${p.id}`}><strong>{p.role}</strong></Link> <PostingLink url={p.url} /><div className="co muted"><CompanyLink company={company} />{companyLine(company) && <span className="meta small">{companyLine(company)}</span>}<PostedNote posting={p} /></div></td>
                                         <td className={belowFloor(p, floor) ? 'small nowrap low' : 'small nowrap'}><Pay posting={p} /></td>
-                                        <td className="small"><Score score={p.fit} /></td>
+                                        <td className="small"><Score score={p.fit} word /></td>
                                         <td className="small"><Fingerprint text={company.fingerprint} /></td>
                                         <td className="small"><JobTags company={company} posting={p} kits={kits} /></td>
                                         <td className="small nowrap muted">{rowStamp(p.firstRun)}</td>

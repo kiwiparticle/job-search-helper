@@ -311,8 +311,9 @@ test('Jobs lists rows with the company under the role, and the Saved chips filte
     expect(screen.queryByText('Gone Role')).toBeNull();
     expect(screen.getByText('$265,000–$300,000')).toBeInTheDocument();
     const openRow = within(screen.getByText('Open Role').closest('tr')!);
-    expect(openRow.getByText('4')).toHaveStyle({ color: 'hsl(90 65% 62%)' }); // fit: 1 red, 3 yellow, 5 green
-    expect(openRow.getByText('2')).toHaveStyle({ color: 'hsl(30 65% 62%)' });
+    expect(openRow.getByRole('img', { name: '4 of 5' }).querySelectorAll('.on')).toHaveLength(4); // fit as bars, with its bucket word
+    expect(openRow.getByText('Good')).toBeInTheDocument();
+    expect(openRow.getByRole('img', { name: '2 of 5' })).toHaveClass('sq'); // fingerprint as squares
     expect(openRow.getByLabelText('thin evidence')).toHaveTextContent('*');
     const jobCell = screen.getByText('Open Role').closest('td')!;
     expect(within(jobCell).getByText('Open Co')).toBeInTheDocument();
