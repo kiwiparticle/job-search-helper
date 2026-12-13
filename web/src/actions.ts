@@ -102,8 +102,8 @@ const kitAction = (id: string, label: string): Pick<ActionDef, 'id' | 'label' | 
 });
 
 export const KIT_REVIEW: ActionDef = {
-    ...kitAction('kitReview', 'Review again…'),
-    tip: "A fresh look at the current draft. It doesn't change the resume.",
+    ...kitAction('kitReview', 'Get feedback + questions…'),
+    tip: "A fresh look at the current draft, with questions for you to answer. It doesn't change the resume.",
     params: [
         { kind: 'choice', name: 'reviewers', label: 'Who reviews', options: [...KIT_MODELS, { value: 'both', label: 'Both (each reviews on its own)' }], default: 'both' },
         { kind: 'textarea', name: 'note', label: 'Note for the reviewers', max: 2000 },
@@ -113,7 +113,7 @@ export const KIT_REVIEW: ActionDef = {
 };
 
 export const KIT_REVISE: ActionDef = {
-    ...kitAction('kitRevise', 'Apply to the resume…'),
+    ...kitAction('kitRevise', 'Rewrite from feedback…'),
     tip: 'One model rewrites the draft from the reviews and critique and your note, then rebuilds resume.docx.',
     params: [
         { kind: 'choice', name: 'reviser', label: 'Who rewrites', options: KIT_MODELS, default: 'claude' },

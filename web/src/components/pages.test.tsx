@@ -614,7 +614,7 @@ const openKit = async (item: string) => {
 test('the kit page lists its three actions in Actions and has no side buttons', async () => {
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     await userEvent.click(await screen.findByRole('button', { name: 'Actions ▾' }));
-    for (const n of ['Review again…', 'Apply to the resume…', 'Add a piece…']) expect(await screen.findByRole('menuitem', { name: n })).toBeInTheDocument();
+    for (const n of ['Get feedback + questions…', 'Rewrite from feedback…', 'Add a piece…']) expect(await screen.findByRole('menuitem', { name: n })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Apply with Codex' })).toBeNull();
     expect(screen.queryByLabelText('Note for the reviewers')).toBeNull();
 });
@@ -624,7 +624,7 @@ test('the kit Actions menu lists Mark applied first; choosing it posts the old b
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     await userEvent.click(await screen.findByRole('button', { name: 'Actions ▾' }));
     const names = (await screen.findAllByRole('menuitem')).map((m) => m.textContent);
-    expect(names).toEqual(['Mark applied', 'Review again…', 'Apply to the resume…', 'Add a piece…']);
+    expect(names).toEqual(['Mark applied', 'Get feedback + questions…', 'Rewrite from feedback…', 'Add a piece…']);
     expect(screen.queryByRole('button', { name: 'Mark applied' })).toBeNull();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Mark applied' }));
     await waitFor(() => expect(posts).toHaveLength(1));
@@ -635,20 +635,20 @@ test('a kit with an application has no Mark applied item', async () => {
     companies = [company({ name: 'Acme', applications: [{ id: 'a1', role: 'Staff Engineer', postingId: 'pa1', appliedOn: '2026-10-01', outcome: 'applied' }] })];
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     await userEvent.click(await screen.findByRole('button', { name: 'Actions ▾' }));
-    await screen.findByRole('menuitem', { name: 'Review again…' });
+    await screen.findByRole('menuitem', { name: 'Get feedback + questions…' });
     expect(screen.queryByRole('menuitem', { name: 'Mark applied' })).toBeNull();
 });
 
-test('Review again with the default posts both reviewers and an empty note', async () => {
-    const dialog = await openKit('Review again…');
-    expect(within(dialog).getByText('Review again')).toBeInTheDocument();
+test('Get feedback with the default posts both reviewers and an empty note', async () => {
+    const dialog = await openKit('Get feedback + questions…');
+    expect(within(dialog).getByText('Get feedback + questions')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
     await screen.findByText('Review started. It takes a few minutes.');
     expect(posts).toEqual([{ type: 'kitReview', company: 'Acme', role: 'Staff Engineer', reviewers: 'both', note: '' }]);
 });
 
-test('Review again sends the note and the chosen reviewers', async () => {
-    const dialog = await openKit('Review again…');
+test('Get feedback sends the note and the chosen reviewers', async () => {
+    const dialog = await openKit('Get feedback + questions…');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Who reviews' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Codex' }));
     await userEvent.type(within(dialog).getByLabelText('Note for the reviewers'), 'check keywords');
@@ -658,7 +658,7 @@ test('Review again sends the note and the chosen reviewers', async () => {
 });
 
 test('Apply with Codex sends the reviser and the note', async () => {
-    const dialog = await openKit('Apply to the resume…');
+    const dialog = await openKit('Rewrite from feedback…');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Who rewrites' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Codex' }));
     await userEvent.type(within(dialog).getByLabelText('Note for the model'), 'plainer summary');
@@ -775,7 +775,7 @@ test('a running review shows on the kit page and disables the kit actions', asyn
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     expect((await screen.findAllByText(/Reviewing a kit/)).length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Actions ▾' }));
-    for (const n of ['Review again…', 'Apply to the resume…', 'Add a piece…']) await waitFor(() => expect(screen.getByRole('menuitem', { name: n })).toHaveAttribute('aria-disabled', 'true'));
+    for (const n of ['Get feedback + questions…', 'Rewrite from feedback…', 'Add a piece…']) await waitFor(() => expect(screen.getByRole('menuitem', { name: n })).toHaveAttribute('aria-disabled', 'true'));
 });
 
 test('a company-level ask does not disable the kit actions', async () => {

@@ -42,7 +42,7 @@ test('kit action bodies', () => {
 });
 
 test('kit titles are plain and Add a piece marks pieces the kit already has', () => {
-    expect(KIT_REVIEW.title?.(kctx)).toBe('Review again');
+    expect(KIT_REVIEW.title?.(kctx)).toBe('Get feedback + questions');
     const p = KIT_ADD.params[0];
     if (p.kind !== 'checks') throw new Error('checks');
     expect(p.options(kctx)).toEqual([{ value: 'cover-letter', label: 'Cover letter' }, { value: 'answers', label: 'Form answers (new version)' }]);
