@@ -25,5 +25,8 @@ for (const f of readdirSync(dir).filter(f => f.endsWith('.yml'))) {
         const jobs = jobIfs(text);
         assert.ok(jobs.length > 0);
         for (const j of jobs) assert.ok(j.ifText.includes("vars.JOB_SEARCH_ENABLED == 'true'"), `${f} ${j.name}`);
+        // A column-0 line under jobs: (say, inside a multi-line shell string) ends the YAML block and GitHub rejects the file.
+        const body = text.slice(text.indexOf('\njobs:') + 6).split('\n');
+        assert.deepEqual(body.filter((l) => /^[^ #]/.test(l)), [], `${f}: unindented line under jobs:`);
     });
 }
