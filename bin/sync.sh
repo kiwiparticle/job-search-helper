@@ -22,6 +22,13 @@ git fetch origin
 git pull --no-rebase --no-edit origin main
 git fetch upstream
 git pull --no-rebase --no-edit upstream main
+# Engine code is made in the engine repo and arrives here only through this merge. Any difference now is a change
+# committed straight to this repo: it never reached the engine and will conflict on a later sync.
+drift=$(git diff --name-only upstream/main HEAD -- lib bin functions web prompts test dev db templates examples .github CLAUDE.md package.json pnpm-lock.yaml vite.config.ts)
+if [ -n "$drift" ]; then
+    echo "== Warning: these engine files differ from the engine. Make the change in the engine repo, push it, then sync again:" >&2
+    echo "$drift" | sed 's/^/  /' >&2
+fi
 if ! git diff --quiet "$before" HEAD -- pnpm-lock.yaml; then
     pnpm install --frozen-lockfile
 fi
