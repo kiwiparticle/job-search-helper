@@ -196,6 +196,7 @@ Run folders: `runs/YYYY-MM-DD-<workflow>-HHMMSS`. `job` runs screen one posting 
 - **Times** are shown in the browser's zone (`web/src/format.ts`). Page tests pin `TZ` to America/New_York.
 - **Safety:** model text renders as text nodes; `safeHref` allows only http(s) and same-site; `RichText` renders only links and bold.
 - Every row tied to a position shows its posting link (`PostingLink`; New's rows have it in the pane). Company-wide actions confirm first; a single role is skipped with "Skip this role". A re-render must not lose scroll or typed text.
+- **Recovery** (`RecoveryProgress.tsx`) shows on Status and New only while a recovery is under way or paused (and on Status when its progress fails to load); it is started from Searches.
 - **Look:** midnight ground, violet for the one action per item, green for a good signal, amber for needs a look, red for failure (tokens at the top of `web/src/style.css`). Headings and big figures in IBM Plex Sans Condensed (`--font-head`), the rest in Plex Sans. Status is a dot and a word (`Tag` tones), scores are pips (`Score`), list rows carry no buttons. Companies and Jobs filters are chips added from + Filter (`CompanyFilters.tsx`).
 - **Design:** use the frontend-design and design-taste-frontend skills before any new page layout or a visual change you choose yourself, not before CSS tweaks the owner specifies.
 - **Backend secrets** (Cloudflare, never in the repo): `ACCESS_AUD`, `ACCESS_TEAM_DOMAIN`, `GITHUB_REPO`, `GITHUB_TOKEN`, `OWNER_EMAIL`, and optional `GITHUB_WEBHOOK_SECRET`.

@@ -28,3 +28,11 @@ test('failed progress requests never look like a completed cleanup',async()=>{
  wrap();
  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load recovery progress");
 });
+test('with no recovery under way nothing shows: starting one lives on Searches',async()=>{
+ const fetch=vi.fn(async(url:string)=>new Response(JSON.stringify(url==='/api/recovery'?{}:{runs:[]})));
+ vi.stubGlobal('fetch',fetch);
+ const {container}=wrap();
+ await vi.waitFor(()=>expect(fetch.mock.calls.some((c)=>c[0]==='/api/recovery')).toBe(true));
+ await new Promise((r)=>setTimeout(r,20));
+ expect(container).toBeEmptyDOMElement();
+});
