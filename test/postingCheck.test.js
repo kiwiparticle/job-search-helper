@@ -158,3 +158,12 @@ test('readPosting: board APIs for pages that need JavaScript (Workday, Rippling,
     assert.deepEqual(await r('gem:g1', 'https://jobs.gem.com/acme/g1'), { state: 'ok', text: 'Remote US' });
     assert.equal((await r('gem:g2', 'https://jobs.gem.com/acme/g2')).state, 'gone');
 });
+
+test('readPosting: Greenhouse double-encoded dash keeps the pay range whole', async () => {
+    const { readPosting } = await import('../lib/postingCheck.js');
+    const { findPay } = await import('../lib/findPay.js');
+    const content = '&lt;p&gt;Pay Range &lt;span&gt;$180,000&lt;/span&gt; &amp;mdash; &lt;span&gt;$220,000 USD&lt;/span&gt;&lt;/p&gt;';
+    const page = { status: 200, headers: new Headers(), text: async () => JSON.stringify({ content }) };
+    const r = await readPosting({ id: 'greenhouse:1', role: 'Engineer', url: 'https://job-boards.greenhouse.io/acme/jobs/1' }, { fetchImpl: async () => page, lookup: async () => [{ address: '8.8.8.8' }] });
+    assert.equal(findPay(r.text), '$180,000 — $220,000');
+});
