@@ -27,12 +27,13 @@ test('addBullet: a ## section runs through its ### children; a missing heading r
     assert.equal(addBullet(once, 'Job B', '- again'), once);
 });
 
-test('factsBlock uses open and merging facts, oldest first, within the budget', () => {
+test('factsBlock uses open and merging facts, oldest first, dropping the oldest over budget', () => {
     const e = (id, text, status, at, question) => ({ id, text, status, at, ...(question && { question }) });
     const list = [e('2', 'second', 'open', '2026-11-02'), e('1', 'first', 'merging', '2026-11-01', 'Did you use Redis?'), e('3', 'gone', 'dismissed', '2026-11-03'), e('4', 'in master', 'merged', '2026-11-04')];
     assert.equal(inUse(list).length, 2);
     assert.equal(factsBlock(list), '- Asked: "Did you use Redis?" The owner answered: first\n- second');
-    assert.equal(factsBlock(list, 30), '');
+    assert.equal(factsBlock(list, 30), '- second');
+    assert.equal(factsBlock(list, 5), '');
 });
 
 test('readReview keeps up to five clean questions; mergeReviews dedupes them', () => {
