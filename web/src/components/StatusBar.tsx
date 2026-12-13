@@ -33,14 +33,13 @@ export function StatusBar({ poke, onDone, silent }: { poke: number; onDone: () =
     const runs = [...waiting.reverse(), ...active.filter((r) => r.status !== 'queued').sort(by)];
     const [now, setNow] = useState(Date.now());
     const was = useRef(0);
-    const [min, setMin] = useState(true); // collapsed to a pill by default; in memory only
+    const [min, setMin] = useState(true); // a pill until clicked, even when a run starts; in memory only
     const done = useRef(onDone);
     done.current = onDone;
 
     useEffect(() => { if (poke) client.invalidateQueries({ queryKey: ['status'] }); }, [poke, client]);
     useEffect(() => {
         if (was.current && !runs.length) done.current();
-        if (runs.length > was.current && (was.current > 0 || poke)) setMin(false); // a run the owner starts, or one added while others show, opens the cards; the first load stays a pill
         was.current = runs.length;
     }, [runs.length, poke]);
     useEffect(() => {

@@ -10,6 +10,7 @@ import { ApplicationsPage } from './ApplicationsPage';
 import { CompanyPanel } from './CompanyPage';
 import { JobPage, JobPanel } from './JobPage';
 import { KitPage, KitsPage } from './Kits';
+import { StatusBar } from './StatusBar';
 
 let companies: Company[] = [];
 let postings: Posting[] = [];
@@ -1027,4 +1028,13 @@ test('Follow-up: Copy toasts Copied. and I sent it toasts the date', async () =>
     expect(await screen.findByText('Copied.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'I sent it' }));
     expect(await screen.findByText(`Next follow-up set for ${inWeek()}.`)).toBeInTheDocument();
+});
+
+test('Run status stays a pill when a run starts, and opens only on a click', async () => {
+    status = [{ workflow: 'kit', title: 'kit Acme | Staff Engineer', status: 'in_progress', startedAt: new Date().toISOString(), url: 'https://gh.example/1' }];
+    wrap(<StatusBar poke={1} onDone={() => {}} />);
+    const pill = await screen.findByRole('button', { name: '1 running' });
+    expect(screen.queryByRole('button', { name: 'Minimize' })).toBeNull();
+    await userEvent.click(pill);
+    expect(await screen.findByRole('button', { name: 'Minimize' })).toBeInTheDocument();
 });
