@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -508,6 +508,15 @@ test('New leads sort into open fit buckets across runs, low fit before not score
     buckets.forEach((name, i) => expect(within(screen.getByRole('region', { name })).getByText(['Strong Role', 'Maybe Role', 'Low Role', 'Old Role'][i])).toBeInTheDocument());
     expect(screen.queryByRole('group', { name: 'Run' })).toBeNull();
     expect(screen.queryByRole('button', { name: /untouched/ })).toBeNull();
+    // A bucket folds, stays folded on the next visit, and its rows leave the pick order.
+    fireEvent.click(within(screen.getByRole('region', { name: 'Maybe' })).getByRole('button', { name: /^Maybe/ }));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Maybe' })).queryByText('Maybe Role')).toBeNull());
+    expect(JSON.parse(localStorage.getItem('new-closed-fit') ?? '[]')).toEqual(['Maybe']);
+    cleanup();
+    wrap(<NewPage />);
+    await screen.findByRole('region', { name: 'Strong fit' });
+    expect(within(screen.getByRole('region', { name: 'Maybe' })).queryByText('Maybe Role')).toBeNull();
+    localStorage.removeItem('new-closed-fit');
 });
 
 test('a reason chip skips with that reason; Other takes your own words', async () => {

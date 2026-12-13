@@ -113,7 +113,7 @@ Run folders: `runs/YYYY-MM-DD-<workflow>-HHMMSS`. `job` runs screen one posting 
 - **Model output is untrusted:** read only through `readModelOutput.js` with caps from `lib/caps.js` (40 candidates per model, 20 new companies per searcher, per-field limits). Statuses: `ok`, `failed`, `auth`, `limit`.
 - **Per-lead fields:** nine checks (`lib/checks.js`), `assessment`, `payEstimate` (always unverified, never counts toward the pay floor).
 - Reports before 2026-11-20 may carry `disputed`, `held` and top-level `claude`/`codex` opinions; the Runs page still renders them.
-- **Fit score:** each candidate carries `fit` 1-5 (rubric in `prompts/search.md`); several searchers give the highest; postings store it. New sorts leads into Strong fit, Good fit, Maybe, Low fit (2 or below) and Not scored, every bucket open.
+- **Fit score:** each candidate carries `fit` 1-5 (rubric in `prompts/search.md`); several searchers give the highest; postings store it. New sorts leads into Strong fit, Good fit, Maybe, Low fit (2 or below) and Not scored; each bucket folds, folded ones are kept per device (`new-closed-fit` in localStorage) and drop out of the pick order.
 
 ### Scripts (no model)
 

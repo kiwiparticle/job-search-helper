@@ -20,6 +20,7 @@ import { RecoveryProgress } from './RecoveryProgress';
 import { Button } from './ui';
 import { Popover } from '@base-ui/react/popover';
 import { Tabs } from '@base-ui/react/tabs';
+import { Collapsible } from '@base-ui/react/collapsible';
 
 // Each group is a tab: [kind, tab name, what the group is].
 const GROUPS: [NewItem['kind'], string, string][] = [
@@ -39,21 +40,28 @@ const isNarrow = () => Boolean(window.matchMedia?.('(max-width: 899px)').matches
 
 type Found ={ item: NewItem; id: string; company: Company; posting?: Posting };
 
-// New leads by the model's fit score, best first, every bucket open. Leads from before the score come last.
+// New leads by the model's fit score, best first. Leads from before the score come last. Each bucket folds; the
+// folded ones are remembered on this device, and their rows drop out of the keyboard and pick order.
+const CLOSED_KEY = 'new-closed-fit';
+const readClosed = () => { try { return new Set<string>(JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '[]')); } catch { return new Set<string>(); } };
 const fitRank = (found: Found) => fitIndex(found.posting?.fit);
 
 const goneEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, goneAt: posting!.goneAt });
 const updateEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, update: posting!.update!.run });
 
-function LeadBuckets({ group, row }: { group: Found[]; row: (found: Found) => React.ReactNode }) {
+function LeadBuckets({ group, row, closed, setOpen }: { group: Found[]; row: (found: Found) => React.ReactNode; closed: Set<string>; setOpen: (name: string, open: boolean) => void }) {
     if (group.every((f) => f.posting?.fit == null)) return <ul className="queue">{group.map(row)}</ul>;
     return FIT_LABEL.map((name, i) => {
         const rows = group.filter((f) => fitRank(f) === i);
         if (!rows.length) return null;
         return (
             <section key={name} className={`bucket bucket-${i}`} aria-label={name}>
-                <h3 className="bucket-head">{name}{i < 4 && <span className="pips" aria-hidden="true">{[0, 1, 2, 3, 4].map((p) => <i key={p} className={p < 5 - i ? "on" : undefined} />)}</span>}<span className="bucket-n">{rows.length}</span></h3>
-                <ul className="queue">{rows.map(row)}</ul>
+                <Collapsible.Root open={!closed.has(name)} onOpenChange={(o) => setOpen(name, o)}>
+                    <h3 className="bucket-head">
+                        <Collapsible.Trigger className="bucket-toggle">{name}{i < 4 && <span className="pips" aria-hidden="true">{[0, 1, 2, 3, 4].map((p) => <i key={p} className={p < 5 - i ? "on" : undefined} />)}</span>}<span className="bucket-n">{rows.length}</span></Collapsible.Trigger>
+                    </h3>
+                    <Collapsible.Panel><ul className="queue">{rows.map(row)}</ul></Collapsible.Panel>
+                </Collapsible.Root>
             </section>
         );
     });
@@ -174,7 +182,16 @@ export function NewPage() {
     const savedIds = shown.flatMap(({ group: g }) => [`savedco:${g.key}`, ...g.roles.map((r) => `saved:${g.key}:${r.postingId}`)]);
     // One tab per group with rows, then Saved. The picked item says which tab is open; with none, ?tab= or the first.
     const tabs = [...GROUPS.filter(([kind]) => rows.some((r) => r.item.kind === kind)).map(([kind]) => kind as string), ...(savedIds.length ? ['saved'] : [])];
-    const tabIds = (t: string) => (t === 'saved' ? savedIds : rows.filter((r) => r.item.kind === t).map((r) => r.id));
+    const [closedFit, setClosedFit] = useState(readClosed);
+    const setFitOpen = (name: string, isOpen: boolean) => setClosedFit((prev) => {
+        const next = new Set(prev);
+        if (isOpen) next.delete(name); else next.add(name);
+        try { localStorage.setItem(CLOSED_KEY, JSON.stringify([...next])); } catch { /* private window */ }
+        return next;
+    });
+    // Rows in a folded fit bucket are off screen: not picked, not stepped through.
+    const bucketed = (t: string) => ['lead', 'recovered'].includes(t) && rows.some((r) => r.item.kind === t && r.posting?.fit != null);
+    const tabIds = (t: string) => (t === 'saved' ? savedIds : rows.filter((r) => r.item.kind === t && !(bucketed(t) && closedFit.has(FIT_LABEL[fitRank(r)]))).map((r) => r.id));
     const tabOf = (id: string | null) => (id ? tabs.find((t) => tabIds(t).includes(id)) : undefined);
     const lastTab = useRef('');
     const tab = tabOf(item) ?? (params.get('tab') && tabs.includes(params.get('tab')!) ? params.get('tab')! : tabs.includes(lastTab.current) ? lastTab.current : tabs[0] ?? '');
@@ -326,7 +343,7 @@ export function NewPage() {
                                     <Tabs.Panel key={t} value={t} className="seg-panel">
                                         {(why || aside) && <div className="group-top">{why && <p className="small muted group-why">{why}</p>}{aside}</div>}
                                         {kind === 'saved' ? shown.map(({ group: g, company }) => <SavedBlock key={g.key} group={g} company={company} byId={byId} selId={selId} select={select} />)
-                                            : kind === 'lead' || kind === 'recovered' ? <LeadBuckets group={group} row={queueRow} />
+                                            : kind === 'lead' || kind === 'recovered' ? <LeadBuckets group={group} row={queueRow} closed={closedFit} setOpen={setFitOpen} />
                                             : <ul className="queue">{group.map(queueRow)}</ul>}
                                     </Tabs.Panel>
                                 );

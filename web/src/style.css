@@ -563,7 +563,10 @@ button.seg-tab:hover:not(:disabled) { background: var(--hover); color: var(--ink
 .group-top + .bucket, .group-top + .queue { margin-top: calc(-1 * var(--s1)); }
 /* Fit buckets: the heading in the bucket's colour over a rule of the same hue, with its pips and count. */
 .bucket + .bucket { margin-top: var(--s4); }
-.bucket-head { display: flex; align-items: center; gap: var(--s3); margin: 0; padding: 0 0 var(--s2); font-size: 17px; font-weight: 700; color: var(--ink); border-bottom: 1px solid var(--rule-strong); }
+.bucket-head { margin: 0; padding: 0 0 var(--s2); font-size: 17px; font-weight: 700; color: var(--ink); border-bottom: 1px solid var(--rule-strong); }
+.bucket-toggle { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 32px; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.bucket-toggle::before { content: "\25BE"; color: var(--muted); font-size: 13px; }
+.bucket-toggle:not([data-panel-open])::before { content: "\25B8"; }
 .bucket-head .pips i { height: 11px; }
 .bucket-n { margin-left: auto; font-size: var(--fs-small); font-weight: 500; color: var(--muted); }
 .bucket-0 .bucket-head { color: #8FE6A0; border-color: #1F5A33; }
