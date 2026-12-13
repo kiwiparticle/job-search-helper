@@ -160,7 +160,7 @@ Run folders: `runs/YYYY-MM-DD-<workflow>-HHMMSS`. `job` runs screen one posting 
 - Kit folders are named by company and role, and `kit.yml` replaces the whole folder. The `kit` action refuses when the folder exists, unless the kit page's rerun sends `replace`; it always refuses for another posting with the same title.
 - **Posting read** (`kit.yml`, no `posting_text`): `bin/read-posting.mjs` tries `readPosting` (board API or page HTML), then headless Chromium (`--render`), then a Claude fetch; each keeps text only when it names the role. All three failing stops the run. The job then shows Kit failed (`kitStatus` `failed`, from `/api/activity`) with a link to the run and a paste box that reruns with `posting_text`.
 - `kit.yml` drafts and critiques; `kit-review.yml` reviews the latest draft (never edits it); `kit-revise.yml` writes the next `draft-N.md` and `resume.docx`; `kit-add.yml` adds a cover letter or answers. `bin/page-count.sh` checks the two-page target.
-- **Supplement:** reviewer `questions` answered on the kit page become `supplement` rows. Open facts go to kit prompts as `SUPPLEMENT_BLOCK`. The Master page merges one into `master-resume.md` through `merge-master.yml`.
+- **Supplement:** reviewer `questions` answered on the kit page become `supplement` rows. Open facts go to kit prompts as `SUPPLEMENT_BLOCK`. Skip saves one as `dismissed`. `kit.json` `asked` keeps every question a review asked; `kit-review.yml` sends it, plus an earlier model's questions from the same run, as `ASKED_BLOCK` so reviewers don't repeat them. The Master page merges one into `master-resume.md` through `merge-master.yml`.
 - Ask and fill D1 ids include a dispatch-time `at`, so a retried finish records nothing twice.
 
 ## Models

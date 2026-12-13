@@ -408,7 +408,7 @@ const actions = {
     async addSupplement(b, { db, now = defaultNow }) {
         if (!str(b.text, 1500) || !opt(b.question, 400) || !opt(b.kit, 200)) return bad('bad fact fields');
         const id = crypto.randomUUID();
-        await writeRows(db, { supplement: [{ id, version: null, record: newEntry({ id, text: b.text, question: b.question, kit: b.kit, at: now() }) }] });
+        await writeRows(db, { supplement: [{ id, version: null, record: newEntry({ id, text: b.text, question: b.question, kit: b.kit, at: now(), skip: b.skip === true }) }] });
         return json(200, { ok: true });
     },
     async editSupplement(b, { db }) {

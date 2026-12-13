@@ -215,6 +215,7 @@ function Questions({ kitName, questions }: { kitName: string; questions: { quest
                         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('.row button')?.click(); } }} />
                     <div className="row">
                         <ActionButton disabled={!(drafts[q.question] ?? '').trim()} title="Saved as a fact you supplied. You can merge it into your master resume from the Master page." action={() => act({ type: 'addSupplement', text: drafts[q.question].trim(), question: q.question, kit: kitName }, 'Saved. Your next review or revision will use it.')}>Save answer</ActionButton>
+                        <ActionButton title="Hides this question. Later reviews won't ask it again." action={() => act({ type: 'addSupplement', text: 'Skipped.', question: q.question, kit: kitName, skip: true }, 'Skipped.')}>Skip</ActionButton>
                     </div>
                 </div>
             ))}

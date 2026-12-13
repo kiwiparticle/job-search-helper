@@ -110,3 +110,11 @@ test('kitAdd dispatches kit-add.yml with the open facts, and refuses a bad piece
     for (const pieces of ['resume', 'answers,answers,answers', '']) assert.equal((await call(db, gh, { type: 'kitAdd', company: 'Acme', role: 'Staff', pieces, drafter: 'claude' }))[0], 400);
     assert.equal((await call(db, gh, { type: 'kitAdd', company: 'Acme', role: 'Staff', pieces: 'answers', drafter: 'gpt' }))[0], 400);
 });
+
+test('a skipped question is saved dismissed and never sent to a kit run', async () => {
+    const db = await fresh(); const gh = fakeGh();
+    assert.equal((await call(db, gh, { type: 'addSupplement', text: 'Skipped.', question: 'Redis?', kit: 'acme-staff', skip: true }))[0], 200);
+    assert.equal((await loadAll(db, 'supplement'))[0].record.status, 'dismissed');
+    await call(db, gh, { type: 'kitReview', company: 'Acme', role: 'Staff', reviewers: 'both' });
+    assert.equal(gh.dispatches[0].inputs.supplement, undefined);
+});

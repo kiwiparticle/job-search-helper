@@ -6,6 +6,8 @@ Read `master-resume.md` (facts in the owner-facts block below count as true too)
 
 {{SUPPLEMENT_BLOCK}}
 
+{{ASKED_BLOCK}}
+
 Run `{{REPO}}/bin/page-count.sh {{OUT}}/draft.md` and note under Format if the resume is not two pages with the last page 85% or more full (if the script fails, say so). Check five things:
 1. **Fit.** Does it lead with what this posting cares most about? What should move up, move down or go? Is the summary strong and specific, per the guidelines' Summary section? Never recommend cutting it below that length or adding a qualifier that weakens a claim.
 2. **Filters.** List the posting's must-have terms: skills, tools, titles, domain words. For each, say whether the draft uses it in words a keyword scanner would match. A term the master can't support is `not-in-master`, and must not be added.
@@ -23,7 +25,7 @@ Write two files in `{{OUT}}/`:
     "questions": [{ "question": "one clear question for the owner", "why": "what a yes would let the resume say" }]
   }
   ```
-  `questions`: at most 5. Ask only what could make the resume stronger and true: a posting requirement the master is silent on (did they use it?), or a thin or unclear item they could expand. Never ask what the master or owner facts already answer. Use an empty list when there's nothing worth asking.
+  `questions`: at most 5. Ask only what could make the resume stronger and true: a posting requirement the master is silent on (did they use it?), or a thin or unclear item they could expand. Never ask what the master or owner facts already answer, or anything in the already-asked list above. Use an empty list when there's nothing worth asking.
   `state` is `used`, `missing` (the master supports it but the draft doesn't use it) or `not-in-master`.
 
 Write only those two files.

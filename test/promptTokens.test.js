@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 // run-model.sh replaces {{NAME}} from env (unset -> empty). Every token in a prompt must be one a caller sets.
 const KNOWN = new Set(['MODEL', 'OUT', 'REPO', 'RUN_DIR', 'WORKFLOW', 'RUN_DATE', 'COMPANY_STATE', 'INPUT', 'NOTE_BLOCK',
     'CONTEXT_FILE', 'INSTRUCTIONS_FILE', 'KIT', 'ROUND', 'PIECES', 'OTHER', 'SUPPLEMENT_BLOCK',
-    'APPLICATION_BLOCK', 'SEND_TO_BLOCK', 'NEXT_BLOCK']);
+    'APPLICATION_BLOCK', 'SEND_TO_BLOCK', 'NEXT_BLOCK', 'ASKED_BLOCK']);
 // Filled from data/profile.json by bin/fill-prompt.js (lib/profile.js).
 import { profileSlots, cleanProfile } from '../lib/profile.js';
 const PROFILE = new Set(Object.keys(profileSlots(cleanProfile({}))));

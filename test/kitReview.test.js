@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readReview, mergeReviews } from '../lib/kitReview.js';
+import { readReview, mergeReviews, askedBlock } from '../lib/kitReview.js';
 
 test('readReview drops bad states and non-strings, and caps', () => {
     const r = readReview(JSON.stringify({ keywords: [{ term: 'A', state: 'used' }, { term: 'B', state: 'bogus' }, { state: 'used' }], truth: ['x', 5, ''] }));
@@ -20,4 +20,14 @@ test('mergeReviews: worse state wins, truth unions, same model replaces its entr
     assert.equal(out.drafter, 'codex');
     const one = mergeReviews(out, [{ model: 'claude', keywords: [], truth: [] }], 'later');
     assert.deepEqual(one.reviews, [{ model: 'codex', at: 'now' }, { model: 'claude', at: 'later' }]);
+});
+
+test('asked keeps every question across reviews; askedBlock adds the current ones and an earlier model\'s', () => {
+    const q = (question) => ({ question });
+    const one = mergeReviews({}, [{ model: 'claude', keywords: [], truth: [], questions: [q('Redis?'), q('Go?')] }], 'T1');
+    const two = mergeReviews(one, [{ model: 'codex', keywords: [], truth: [], questions: [q('redis?'), q('Kafka?')] }], 'T2');
+    assert.deepEqual(two.questions.map((x) => x.question), ['redis?', 'Kafka?']);
+    assert.deepEqual(two.asked, ['redis?', 'Go?', 'Kafka?']);
+    assert.equal(askedBlock({ questions: [q('Legacy?')] }, [{ questions: [q('Go?')] }]), '- Legacy?\n- Go?');
+    assert.equal(askedBlock({}), '');
 });
