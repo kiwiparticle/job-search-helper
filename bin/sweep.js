@@ -17,7 +17,7 @@ export async function run(db, { now, fetchImpl = fetch, lookup: dns = lookup, re
         const companies = (await loadAll(db, 'companies')).map((r) => r.record);
         const rows = await loadAll(db, 'postings');
         const postings = rows.map((r) => r.record);
-        const results = await sweepBoards({ companies, postings, dormant: now.slice(8, 10) === '01', drop, isRole: roleTest(filter) }, { fetchImpl, lookup: dns });
+        const results = await sweepBoards({ companies, postings, dormant: true, drop, isRole: roleTest(filter) }, { fetchImpl, lookup: dns });
         const versions = new Map(rows.map((r) => [r.id, r.version]));
         const boardRows = sweepPostings({ companies, postings, results, run, filter });
         const fed = feedRows({ companies, postings: [...postings, ...boardRows], roles: feedRoles, run, filter, drop, isRole: roleTest(filter) });
