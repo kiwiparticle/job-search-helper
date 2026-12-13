@@ -54,14 +54,16 @@ assemble() {
 remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
 git config user.name "job-search bot"
 git config user.email "actions@users.noreply.github.com"
-for attempt in 1 2 3 4; do
+# Many runs can finish at once (a vertical batch), so wait a random while before fetching:
+# sleeping after the fetch would push on top of a main that is already stale.
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
   assemble || exit 1
   git add runs
   git commit -qm "$msg" || exit 0
   git push -q "$remote" HEAD:main && exit 0
   echo "push rejected (attempt $attempt); redoing the merge on the new main"
-  git fetch -q "$remote" main || { sleep $((attempt * 5)); continue; }
+  sleep $((attempt * 3 + RANDOM % 15))
+  git fetch -q "$remote" main || continue
   git reset -q --hard FETCH_HEAD
-  sleep $((attempt * 5))
 done
 exit 1
