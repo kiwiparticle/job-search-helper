@@ -1,6 +1,6 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { activeApplication, companyOf, jobEntry } from '../../lib/tags.js';
+import { activeApplication, companyFinder, jobEntry } from '../../lib/tags.js';
 import { droppedFromSaved, jobsList, newQueue, savedGroups } from '../../lib/newQueue.js';
 import { act, dataUrl, getJson, getText, NeedsConfirm } from './api';
 import { cleanSchedule } from '../../lib/schedule.js';
@@ -222,7 +222,7 @@ export const useFollowUp = (company: string, role: string, applicationId: string
 export function useNewQueue(): { items: NewItem[]; isPending: boolean; isError: boolean } {
     const companies = useCompanies();
     const postings = usePostings();
-    const items = newQueue(companies.data ?? [], postings.data ?? []) as NewItem[]; // lib JS infers kind as string
+    const items = useMemo(() => newQueue(companies.data ?? [], postings.data ?? []) as NewItem[], [companies.data, postings.data]); // lib JS infers kind as string
     return { items, isPending: companies.isPending || postings.isPending, isError: companies.isError || postings.isError };
 }
 
@@ -237,7 +237,7 @@ export function useSavedGroups(): { groups: SavedGroup[]; isPending: boolean; is
 export function useJobs(): { rows: Job[]; isPending: boolean; isError: boolean } {
     const companies = useCompanies();
     const postings = usePostings();
-    const rows = jobsList(companies.data ?? [], postings.data ?? []) as Job[];
+    const rows = useMemo(() => jobsList(companies.data ?? [], postings.data ?? []) as Job[], [companies.data, postings.data]);
     return { rows, isPending: companies.isPending || postings.isPending, isError: companies.isError || postings.isError };
 }
 
@@ -247,28 +247,34 @@ const NO_VERDICT = /^(skip|near miss|pass|role-level pass)/i;
 // Unread passes: jobs and companies. The Passed page lists them and the nav counts them.
 // Roles the owner's sweep filter or title triage passed on are kept apart in `filtered` and not counted.
 export function usePassed() {
-    const { data: companies = [], isPending: p1, isError: e1 } = useCompanies();
-    const { data: postings = [], isPending: p2, isError: e2 } = usePostings();
-    const all = postings
-        .flatMap((p) => {
-            const company = companyOf(companies, p) as Company | undefined;
-            if (!company || p.modelSays !== 'pass' || p.posted === 'no' || company.stance === 'Ruled out' || activeApplication(company) || jobEntry(company, p)) return [];
-            return [{ p, company }];
-        })
-        .sort((a, b) => b.p.firstRun.localeCompare(a.p.firstRun));
-    const isFiltered = (p: Posting) => p.filteredBy != null || p.triage?.keep === false;
-    const jobs = all.filter(({ p }) => !isFiltered(p));
-    const filtered = all.filter(({ p }) => isFiltered(p));
-    const reviewSuggested = all.filter(({ p }) => worthAnotherLook(p));
-    // Suggested rule-outs first: they wait for the owner's yes or no.
-    const suggested = (c: Company) => Boolean(c.ruleOutSuggested) && c.stance !== 'Ruled out';
-    const dismissed = companies
-        .filter((c) => suggested(c) || (c.stance !== 'Ruled out' && c.stance !== 'To review' && !activeApplication(c) && NO_VERDICT.test(c.verdict) && c.passedSeen !== c.verdict))
-        .sort((a, b) => Number(suggested(b)) - Number(suggested(a)) || a.name.localeCompare(b.name));
-    const byKey = new Map(companies.map((c) => [c.key, c]));
-    const dropped = (droppedFromSaved(companies) as { key: string; company: string; postingId: string; role: string; url?: string; leadKey: string; fromSaved: string; reasons: { state: string; reason: string; at: string }[] }[])
-        .map((d) => ({ ...d, co: byKey.get(d.key) as Company }));
-    return { jobs, filtered, reviewSuggested, dropped, dismissed, postings, isPending: p1 || p2, isError: e1 || e2 };
+    const { data: companyRows, isPending: p1, isError: e1 } = useCompanies();
+    const { data: postingRows, isPending: p2, isError: e2 } = usePostings();
+    const lists = useMemo(() => {
+        const companies = companyRows ?? [];
+        const postings = postingRows ?? [];
+        const ownerOf = companyFinder(companies);
+        const all = postings
+            .flatMap((p) => {
+                const company = ownerOf(p) as Company | undefined;
+                if (!company || p.modelSays !== 'pass' || p.posted === 'no' || company.stance === 'Ruled out' || activeApplication(company) || jobEntry(company, p)) return [];
+                return [{ p, company }];
+            })
+            .sort((a, b) => b.p.firstRun.localeCompare(a.p.firstRun));
+        const isFiltered = (p: Posting) => p.filteredBy != null || p.triage?.keep === false;
+        const jobs = all.filter(({ p }) => !isFiltered(p));
+        const filtered = all.filter(({ p }) => isFiltered(p));
+        const reviewSuggested = all.filter(({ p }) => worthAnotherLook(p));
+        // Suggested rule-outs first: they wait for the owner's yes or no.
+        const suggested = (c: Company) => Boolean(c.ruleOutSuggested) && c.stance !== 'Ruled out';
+        const dismissed = companies
+            .filter((c) => suggested(c) || (c.stance !== 'Ruled out' && c.stance !== 'To review' && !activeApplication(c) && NO_VERDICT.test(c.verdict) && c.passedSeen !== c.verdict))
+            .sort((a, b) => Number(suggested(b)) - Number(suggested(a)) || a.name.localeCompare(b.name));
+        const byKey = new Map(companies.map((c) => [c.key, c]));
+        const dropped = (droppedFromSaved(companies) as { key: string; company: string; postingId: string; role: string; url?: string; leadKey: string; fromSaved: string; reasons: { state: string; reason: string; at: string }[] }[])
+            .map((d) => ({ ...d, co: byKey.get(d.key) as Company }));
+        return { jobs, filtered, reviewSuggested, dropped, dismissed, postings };
+    }, [companyRows, postingRows]);
+    return { ...lists, isPending: p1 || p2, isError: e1 || e2 };
 }
 
 export type ActiveRun = { workflow: string; title?: string; status: string; step?: string | null; startedAt?: string; url?: string };

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blankCompany } from '../lib/companies.js';
 import { blankPosting } from '../lib/postingsFile.js';
-import { activeApplication, isProtected, jobEntry, applicationFor, companyOf, hasActiveLead, pastOutcomes, squash, sameRole } from '../lib/tags.js';
+import { activeApplication, isProtected, jobEntry, applicationFor, companyFinder, companyOf, hasActiveLead, pastOutcomes, squash, sameRole } from '../lib/tags.js';
 
 const co = (extra = {}) => ({ ...blankCompany('Acme'), ...extra });
 const post = (extra = {}) => ({ ...blankPosting({ id: 'key:abcd1234', companyKey: 'acme', leadKey: 'acme::seniorengineer', role: 'Senior Engineer', url: '', source: 'model' }), wasLead: true, ...extra });
@@ -33,6 +33,15 @@ test('companyOf matches key and alias keys', () => {
     assert.equal(companyOf([a], post()), a);
     assert.equal(companyOf([a], post({ companyKey: 'acmelabs' })), a);
     assert.equal(companyOf([a], post({ companyKey: 'zed' })), undefined);
+});
+
+test('companyFinder matches companyOf, first company wins', () => {
+    const a = co({ aliases: ['Acme Labs'] });
+    const b = co({ name: 'Acme Labs', key: 'acmelabs' });
+    const z = co({ name: 'Zed', key: 'zed', aliases: ['Acme'] });
+    const list = [a, b, z];
+    const find = companyFinder(list);
+    for (const companyKey of ['acme', 'acmelabs', 'zed', 'nope']) assert.equal(find(post({ companyKey })), companyOf(list, post({ companyKey })));
 });
 
 test('hasActiveLead', () => {
