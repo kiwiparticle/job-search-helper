@@ -359,12 +359,21 @@ export function DocPreview() {
     useEffect(() => {
         if (!NAME_RE.test(name) || !/^(resume|cover-letter)\.docx$/.test(file)) { setError('No such file.'); return; }
         document.title = `${file.replace('.docx', '')} preview · Job search`;
+        // Pages are a fixed 8.5in wide: on a phone, shrink them to the screen instead of cutting off the left edge.
+        const fit = () => {
+            const b = box.current;
+            const page = b?.querySelector<HTMLElement>('section.docx');
+            if (!b?.parentElement || !page) return;
+            b.style.zoom = String(Math.min(1, (b.parentElement.clientWidth - 16) / page.offsetWidth));
+        };
         let alive = true;
         (async () => {
             const [{ renderAsync }, blob] = await Promise.all([import('docx-preview'), getBlob(`applications/${name}/${file}`)]);
             if (alive && box.current) await renderAsync(blob, box.current, undefined, { inWrapper: true, ignoreLastRenderedPageBreak: false });
+            fit();
         })().catch((e) => alive && setError(e.message));
-        return () => { alive = false; };
+        addEventListener('resize', fit);
+        return () => { alive = false; removeEventListener('resize', fit); };
     }, [name, file]);
     return <div className="docx-host">{error ? <p className="empty">{error}</p> : <div ref={box} />}</div>;
 }
