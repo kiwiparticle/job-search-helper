@@ -88,7 +88,7 @@ jobs:
           classify_main() {
           cp bin/collect-output.sh "$RUNNER_TEMP/collect-output.sh"; chmod 555 "$RUNNER_TEMP/collect-output.sh"
           NO_WEB=1 bin/run-model.sh "$MODEL" prompts/classify.md "$RUNNER_TEMP/ctx"
-          /usr/bin/env -i /bin/bash "$RUNNER_TEMP/collect-output.sh" "$RUNNER_TEMP/ctx" "$RUNNER_TEMP/out" classify.json status.txt || true
+          /usr/bin/env -i /bin/bash "$RUNNER_TEMP/collect-output.sh" "$RUNNER_TEMP/ctx" "$RUNNER_TEMP/out" classify.json status.txt "log-$MODEL.txt" || true
           }
           classify_main; exit
       - uses: actions/upload-artifact@v7
