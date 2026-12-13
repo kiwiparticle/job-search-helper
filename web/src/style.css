@@ -740,3 +740,4 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
     .search-earlier li { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s2); }
     .search-earlier li > :nth-child(2) { grid-row: 2; }
 }
+.filter-q { width: 14rem; }

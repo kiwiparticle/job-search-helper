@@ -7,6 +7,7 @@ import { Decide } from './Decide';
 import { PostingLink, Pay } from '../text';
 import { Chip, JobTags, LinkRow, PostedNote } from './Tags';
 import { applicationFor } from '../../../lib/tags.js';
+import { useCompanyFilters } from './CompanyFilters';
 
 const FILTERS = [['all', 'All'], ['saved', 'Saved'], ['unsaved', 'Not saved']] as const;
 
@@ -29,6 +30,7 @@ export function JobsPage() {
     const floor = useFloor();
     const { data: kits = [] } = useKits();
     const [params, setParams] = useSearchParams();
+    const filters = useCompanyFilters();
     const filter = FILTERS.find(([id]) => id === params.get('show'))?.[0] ?? 'all';
     const sort: SortId = SORTS.find(([id]) => id === params.get('sort'))?.[0] ?? 'pay';
     const set = (name: string, value: string | null) => setParams((p) => { if (value) p.set(name, value); else p.delete(name); return p; }, { replace: true });
@@ -45,7 +47,8 @@ export function JobsPage() {
     if (isPending) return <p className="empty">Loading…</p>;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;
 
-    const shown = open
+    const matching = open.filter(({ company, posting }) => filters.test(company, posting.fit, posting.role));
+    const shown = matching
         .filter(({ entry }) => filter === 'all' || (filter === 'saved') === isSaved(entry))
         .sort((a, b) => sort === 'new' ? b.posting.firstRun.localeCompare(a.posting.firstRun) : key(b) - key(a));
     const head = (id: SortId, label: string) => (
@@ -57,7 +60,8 @@ export function JobsPage() {
     return (
         <>
             <div className="chips">
-                {FILTERS.map(([id, label]) => <Chip key={id} on={filter === id} onClick={() => set('show', id === 'all' ? null : id)}>{label}<span className="n">{open.filter(({ entry }) => id === 'all' || (id === 'saved') === isSaved(entry)).length}</span></Chip>)}
+                {FILTERS.map(([id, label]) => <Chip key={id} on={filter === id} onClick={() => set('show', id === 'all' ? null : id)}>{label}<span className="n">{matching.filter(({ entry }) => id === 'all' || (id === 'saved') === isSaved(entry)).length}</span></Chip>)}
+                {filters.bar}
             </div>
             {open.length === 0 ? <p className="empty">No open jobs yet. They appear after a search run finds a lead.</p>
                 : shown.length === 0 ? <p className="empty">No jobs match this filter.</p> : (

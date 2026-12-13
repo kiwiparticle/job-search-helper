@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintScore, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
+import { sizeBand, belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintScore, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
 
 const now = new Date('2026-11-18');
 
@@ -154,4 +154,13 @@ test('shortOwnership: the earliest match wins', () => {
 test('companyLine', () => {
     expect(companyLine({ size: '11–50 people (LinkedIn band)', founded: '2016', funding: 'Bootstrapped' }, now)).toBe('11–50 ppl · 10 yrs · Bootstrapped');
     expect(companyLine({ size: 'Unknown', founded: 'early 2000s', funding: '' }, now)).toBe('');
+});
+
+test('sizeBand', () => {
+    expect(sizeBand('51–200 employees')).toBe('50–200');
+    expect(sizeBand('About 20 people')).toBe('Under 50');
+    expect(sizeBand('Under 50 people')).toBe('Under 50');
+    expect(sizeBand('About 1,100–1,200 people')).toBe('1,000+');
+    expect(sizeBand('201-500')).toBe('200–1,000');
+    expect(sizeBand('Unverified')).toBe('');
 });

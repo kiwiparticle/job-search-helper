@@ -365,7 +365,7 @@ test('Applications: Closed counts each outcome, lists closed cards with Reopen, 
     expect(posts[2]).toEqual({ type: 'recheck' });
 });
 
-test('Companies: the Ruled out chip shows only Ruled out, and held new companies are not listed', async () => {
+test('Companies: Show Ruled out shows only Ruled out, and held new companies are not listed', async () => {
     companies = [company({ name: 'W Co', key: 'w' }), company({ name: 'P Co', key: 'p', stance: 'Ruled out' }), company({ name: 'H Co', key: 'h', stance: '' })];
     wrap(<CompaniesPage />);
     expect(await screen.findByText('W Co')).toBeInTheDocument();
@@ -374,7 +374,8 @@ test('Companies: the Ruled out chip shows only Ruled out, and held new companies
     expect(screen.queryByRole('link', { name: 'site' })).toBeNull();
     expect(screen.queryByRole('link', { name: /website/i })).toBeNull();
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Company ↑', 'Stance', 'What they do', 'Best fit', 'Fingerprint', 'Open jobs', 'Postings', 'Board monitoring']);
-    await userEvent.click(screen.getByRole('button', { name: /^Ruled out/ }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Show' }));
+    await userEvent.click(await screen.findByRole('option', { name: /^Ruled out/ }));
     expect(screen.queryByText('W Co')).toBeNull();
     expect(screen.getByText('P Co')).toBeInTheDocument();
 });
@@ -393,6 +394,27 @@ test('Companies: sorts by a number column and filters on a minimum fingerprint',
     await userEvent.click(screen.getByRole('combobox', { name: 'Minimum fingerprint' }));
     await userEvent.click(await screen.findByRole('option', { name: '3+' }));
     expect(names()).toEqual(['B Co']);
+});
+
+test('Companies and Jobs: search, size and ownership filter on the company facts', async () => {
+    companies = [company({ name: 'A Co', key: 'a', size: '20 people', funding: 'Bootstrapped', domain: 'CNC software' }), company({ name: 'B Co', key: 'b', size: '500 employees', funding: '' })];
+    postings = [lead({ id: 'pa', companyKey: 'a', role: 'Staff Engineer' }), lead({ id: 'pb', companyKey: 'b', leadKey: 'kb', role: 'Platform Engineer' })];
+    const view = wrap(<CompaniesPage />);
+    const names = () => screen.getAllByRole('row').slice(1).map((r) => r.querySelector('strong')?.textContent);
+    expect(await screen.findByText('B Co')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('searchbox'), 'cnc');
+    expect(names()).toEqual(['A Co']);
+    await userEvent.clear(screen.getByRole('searchbox'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Ownership' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Unknown' }));
+    expect(names()).toEqual(['B Co']);
+    view.unmount();
+    wrap(<JobsPage />);
+    expect(await screen.findByText('Staff Engineer')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Size' }));
+    await userEvent.click(await screen.findByRole('option', { name: '200–1,000' }));
+    expect(screen.queryByText('Staff Engineer')).toBeNull();
+    expect(screen.getByText('Platform Engineer')).toBeInTheDocument();
 });
 
 test('Unread: first visit marks existing jobs read, a job added later is unread until opened', async () => {

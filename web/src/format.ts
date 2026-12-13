@@ -41,6 +41,15 @@ export function shortSize(size?: string): string {
     return `~${n(m[2])} ppl`;
 }
 
+// A headcount band for filters, from the first number shortSize finds ("<50 ppl" counts as 49). Empty when unknown.
+export const SIZE_BANDS = ['Under 50', '50–200', '200–1,000', '1,000+'] as const;
+export function sizeBand(size?: string): string {
+    const short = shortSize(size);
+    if (!short) return '';
+    const n = Number(short.replace(/,/g, '').match(/\d+/)![0]) - (short.startsWith('<') ? 1 : 0);
+    return SIZE_BANDS[n < 50 ? 0 : n < 200 ? 1 : n < 1000 ? 2 : 3];
+}
+
 // Ownership in a word or two from free-text funding. The rule matching earliest in the text wins:
 // "Owned by a bigger company: X, which is private equity-owned" is a subsidiary,
 // "Private-equity-owned (Francisco Partners, acquired 2021)" is PE.
@@ -54,6 +63,7 @@ const OWNERSHIP: [RegExp, string][] = [
     [/venture|\bVC\b|investor-backed|investment-backed|seed|series [a-f]\b/i, 'VC-backed'],
     [/^public|publicly traded|\b(?:NYSE|NASDAQ|TSX|LSE)\b/i, 'Public'],
 ];
+export const OWNERSHIP_LABELS = OWNERSHIP.map(([, label]) => label);
 export function shortOwnership(funding?: string): string {
     let best = { at: Infinity, label: '' };
     for (const [re, label] of OWNERSHIP) {
