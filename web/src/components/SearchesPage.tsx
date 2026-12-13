@@ -90,7 +90,8 @@ function RecoveryLine() {
     );
 }
 
-function Card({ row, onRun, onOther }: { row: Row; onRun: (row: Row) => void; onOther: (row: Row) => void }) {
+function Card({ row, onRun, onOther }: { row: Row; onRun: (row: Row) => Promise<void>; onOther: (row: Row) => void }) {
+    const [starting, setStarting] = useState(false); // spinner and no second click until the start request answers
     const { data: runs = [] } = useRuns();
     const { data: activity = [] } = useActivity();
     const active = useActiveRuns();
@@ -135,7 +136,7 @@ function Card({ row, onRun, onOther }: { row: Row; onRun: (row: Row) => void; on
                 </ul>
             )}
             <div className="row">
-                <button type="button" onClick={() => onRun(row)}>Run now</button>
+                <button type="button" disabled={starting} aria-busy={starting || undefined} onClick={async () => { setStarting(true); try { await onRun(row); } finally { setStarting(false); } }}>{starting ? 'Starting…' : 'Run now'}</button>
                 {row.models && <button type="button" onClick={() => onOther(row)}>Other models…</button>}
             </div>
         </article>

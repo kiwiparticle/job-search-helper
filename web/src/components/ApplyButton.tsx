@@ -45,7 +45,7 @@ export function ApplyButton({ company, job }: { company: Company; job: JobRef })
                             <Check checked={answers} onChange={setAnswers}>Answers</Check>
                             <label htmlFor={id} className="small">Note for the drafter</label>
                             <textarea id={id} value={note} maxLength={2000} rows={3} onChange={(e) => setNote(e.target.value)} />
-                            <button type="submit" className="primary" disabled={sending}>{sending ? 'Starting…' : 'Start kit'}</button>
+                            <button type="submit" className="primary" disabled={sending} aria-busy={sending || undefined}>{sending ? 'Starting…' : 'Start kit'}</button>
                         </form>
                     </Popover.Popup>
                 </Popover.Positioner>
@@ -73,7 +73,7 @@ export function RetryKitButton({ company, job, failedUrl, applying = true }: { c
                             {failedUrl && <p className="small">The last kit run stopped before drafting, most often because the posting page couldn't be read. <a href={failedUrl} target="_blank" rel="noopener">See why</a></p>}
                             <label htmlFor={id} className="small">Paste the posting text (optional; use it when the link needs a login or blocks readers)</label>
                             <textarea id={id} value={text} maxLength={40000} rows={5} onChange={(e) => setText(e.target.value)} />
-                            <button type="submit" className="primary" disabled={sending}>{sending ? 'Starting…' : 'Retry kit'}</button>
+                            <button type="submit" className="primary" disabled={sending} aria-busy={sending || undefined}>{sending ? 'Starting…' : 'Retry kit'}</button>
                         </form>
                     </Popover.Popup>
                 </Popover.Positioner>

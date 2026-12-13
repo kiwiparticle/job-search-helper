@@ -85,7 +85,7 @@ function NewKitForm({ onStarted }: { onStarted: (kit: Pending) => void }) {
                 <Choice label="Who drafts" value={drafter} onChange={(v) => setF({ ...f, drafter: v })} options={drafters} />
             ))}
             {field('note', 'Note for the drafter (optional)', <textarea id={`${id}-note`} rows={2} value={f.note} onChange={set('note')} />)}
-            <div><Button title="Draft a resume and cover letter for this job. One model writes, the other critiques." type="submit" className="primary" disabled={busy}>Make application kit</Button></div>
+            <div><Button title="Draft a resume and cover letter for this job. One model writes, the other critiques." type="submit" className="primary" disabled={busy} aria-busy={busy || undefined}>Make application kit</Button></div>
         </form>
     );
 }

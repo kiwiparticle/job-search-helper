@@ -14,7 +14,7 @@ export function OpenAction({ def, ctx, children, className, onDone, busyText }: 
     const busy = Boolean(def.disabled?.(working));
     return (
         <>
-            <Button title={def.tip} className={className} disabled={busy || sending} onClick={() => (isDirect(def, ctx) ? post(def) : setOpen(true))}>{busy && busyText ? busyText : children}</Button>
+            <Button title={def.tip} className={className} disabled={busy || sending} aria-busy={sending || undefined} onClick={() => (isDirect(def, ctx) ? post(def) : setOpen(true))}>{busy && busyText ? busyText : children}</Button>
             {open && <ActionModal def={def} ctx={ctx} onDone={onDone} onClose={() => setOpen(false)} />}
         </>
     );

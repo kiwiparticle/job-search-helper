@@ -281,3 +281,16 @@ test('Ctrl+Enter submits the dialog from the note', async () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(posts).toEqual([{ type: 'setStance', company: 'Acme', stance: 'Ruled out', ruleOutAsked: true, note: 'meh' }]);
 });
+
+test('Start shows a spinner (aria-busy) until the request answers', async () => {
+    let answer: (r: Response) => void = () => {};
+    const slow = new Promise<Response>((r) => { answer = r; });
+    const before = (globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>);
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (url === '/api/action' ? slow : before(url, init))));
+    show(<ActionModal def={REVIEW_JOB} ctx={ctx} onClose={() => {}} />);
+    const start = screen.getByRole('button', { name: 'Start' });
+    await userEvent.click(start);
+    await waitFor(() => expect(start).toHaveAttribute('aria-busy', 'true'));
+    answer(new Response('{"ok":true}'));
+    await waitFor(() => expect(start).not.toHaveAttribute('aria-busy'));
+});

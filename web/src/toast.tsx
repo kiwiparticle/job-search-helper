@@ -92,6 +92,7 @@ export function ActionButton({ action, done, confirm, disabled, title, ...rest }
                 type="button"
                 {...rest}
                 disabled={busy || disabled}
+                aria-busy={busy || undefined}
                 onClick={async () => { if (!confirm || await ask(confirm)) run(action, done); }}
             />
         </Tip>

@@ -39,7 +39,7 @@ export function ModelsDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                 </div>
                 {!listed.some(isOn) && <p className="error" role="alert">Keep at least one model on.</p>}
                 <div className="row">
-                    <button type="submit" className="primary" disabled={sending || !listed.some(isOn)}>Save</button>
+                    <button type="submit" className="primary" disabled={sending || !listed.some(isOn)} aria-busy={sending || undefined}>Save</button>
                     <button type="button" className="link" onClick={() => close(false)}>Cancel</button>
                 </div>
             </form>
