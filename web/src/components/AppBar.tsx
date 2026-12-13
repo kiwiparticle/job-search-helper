@@ -1,9 +1,8 @@
 import { Autocomplete } from '@base-ui/react/autocomplete';
-import { Menu } from '@base-ui/react/menu';
 import { ModelsDialog } from './ModelsDialog';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { useActiveRuns, useActivity, useSeen, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns } from '../data';
 import { pageTitle } from '../pageTitle';
 import { searchAll } from '../search';
@@ -92,10 +91,9 @@ function StatusLink() {
     const s = statusState(active, activity, onStatus ? new Date().toISOString() : seen?.statusAt ?? null, runs, seen?.runs);
     const words = `${s.count} ${s.kind}`;
     return (
-        <NavLink to="/status" className="bar-link">
-            {s.kind !== 'idle' && <span className={`bar-dot bar-dot-${s.kind}`} role="img" aria-label={words} />}
+        <NavLink to="/status">
             Status
-            {s.kind !== 'idle' && <span className="muted bar-count">{words}</span>}
+            {s.kind !== 'idle' && <span className="n bar-count"><span className={`bar-dot bar-dot-${s.kind}`} role="img" aria-label={words} /> {s.count}</span>}
         </NavLink>
     );
 }
@@ -119,7 +117,7 @@ function TokenNotice() {
     return n && <div role="status" className={`token-notice token-notice-${n.level}`}>{n.text}</div>;
 }
 
-// The shell around every page: title, nav with counts, search, Searches, Status and More.
+// The shell around every page: a sidebar with search, the nav in three groups with counts, and plan usage; the page beside it.
 export function AppShell() {
     const { data: companies = [] } = useCompanies();
     const { items: queue } = useNewQueue();
@@ -142,50 +140,55 @@ export function AppShell() {
     const { data: allPostings = [] } = usePostings();
     const title = pageTitle(pathname, { newCount: queue.length, companies, postings: allPostings });
     useEffect(() => { if (title) document.title = title; }, [title]);
-    const tab = (to: string, label: string, n: number, hot = false) => (
-        <NavLink to={to}>{label}<span className={hot && n > 0 ? 'n hot' : 'n'}>{n}</span></NavLink>
+    const item = (to: string, label: string, n?: number, hot = false) => (
+        <NavLink to={to}>{label}{n != null && <span className={hot && n > 0 ? 'n hot' : 'n'}>{n}</span>}</NavLink>
     );
     return (
-        <>
-            <header className="bar">
-                <div className="bar-in">
+        <div className="app">
+            <aside className="side">
+                <div className="side-top">
                     <NavLink to="/new" className="brand">Job search</NavLink>
-                    <nav className="nav" aria-label="Main">
-                        {tab('/new', 'New', queue.length, true)}
-                        {tab('/jobs', 'Jobs', counts.jobs)}
-                        {tab('/applications', 'Applications', counts.applications)}
-                        {tab('/kits', 'Kits', kits.length)}
-                        {tab('/companies', 'Companies', counts.companies)}
-                        {tab('/passed', 'Passed', passed.jobs.length + passed.dismissed.length + passed.reviewSuggested.filter(({ p }) => p.filteredBy != null || p.triage?.keep === false).length)}
-                    </nav>
-                    <span className="bar-gap" />
                     <Search />
-                    <NavLink to="/searches" className="bar-link searches-trigger">Searches</NavLink>
-                    <StatusLink />
-                    <Menu.Root>
-                        <Menu.Trigger className="menu-trigger">More ▾</Menu.Trigger>
-                        <Menu.Portal>
-                            <Menu.Positioner className="pop-pos" sideOffset={6} align="end">
-                                <Menu.Popup className="menu">
-                                    {GO_TO.filter(([label]) => label !== 'Status' && label !== 'Kits').map(([label, to]) => <Menu.Item key={to} className="menu-item" render={<Link to={to} />}>{label}</Menu.Item>)}
-                                    <Menu.Item className="menu-item more-searches" render={<Link to="/searches" />}>Searches</Menu.Item>
-                                    <Menu.Item className="menu-item" onClick={() => setModelsOpen(true)}>Models…</Menu.Item>
-                                </Menu.Popup>
-                            </Menu.Positioner>
-                        </Menu.Portal>
-                    </Menu.Root>
-                    <ModelsDialog open={modelsOpen} onOpenChange={setModelsOpen} />
-                    <StatusBar
-                        poke={poke}
-                        onDone={() => { toast('Run finished. Showing the newest results.'); client.invalidateQueries(); }}
-                    />
                 </div>
-            </header>
-            <TokenNotice />
-            <UsageStrip />
-            <main className="shell"><Outlet context={{ onStarted }} /></main>
+                <nav className="nav" aria-label="Main">
+                    <div className="nav-group" role="group" aria-labelledby="nav-triage">
+                        <span className="nav-label" id="nav-triage">Triage</span>
+                        {item('/new', 'New', queue.length, true)}
+                        {item('/jobs', 'Jobs', counts.jobs)}
+                        {item('/applications', 'Applications', counts.applications)}
+                        {item('/kits', 'Kits', kits.length)}
+                    </div>
+                    <div className="nav-group" role="group" aria-labelledby="nav-research">
+                        <span className="nav-label" id="nav-research">Research</span>
+                        {item('/companies', 'Companies', counts.companies)}
+                        {item('/passed', 'Passed', passed.jobs.length + passed.dismissed.length + passed.reviewSuggested.filter(({ p }) => p.filteredBy != null || p.triage?.keep === false).length)}
+                        {item('/directed', 'Directed')}
+                        {item('/ask', 'Ask')}
+                    </div>
+                    <div className="nav-group" role="group" aria-labelledby="nav-setup">
+                        <span className="nav-label" id="nav-setup">Setup</span>
+                        {item('/searches', 'Searches')}
+                        {item('/runs', 'Runs')}
+                        <StatusLink />
+                        {item('/activity', 'Activity')}
+                        {item('/master', 'Master resume')}
+                        {item('/settings', 'Settings')}
+                        <button type="button" className="nav-button" onClick={() => setModelsOpen(true)}>Models…</button>
+                    </div>
+                </nav>
+                <UsageStrip />
+                <ModelsDialog open={modelsOpen} onOpenChange={setModelsOpen} />
+                <StatusBar
+                    poke={poke}
+                    onDone={() => { toast('Run finished. Showing the newest results.'); client.invalidateQueries(); }}
+                />
+            </aside>
+            <div className="app-main">
+                <TokenNotice />
+                <main className="shell"><Outlet context={{ onStarted }} /></main>
+            </div>
             <ToTop />
             <ScrollRestoration />
-        </>
+        </div>
     );
 }

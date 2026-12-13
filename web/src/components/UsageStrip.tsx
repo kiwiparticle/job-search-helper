@@ -3,8 +3,8 @@ import { Fragment } from 'react';
 import { useUsage } from '../data';
 import { checkedText, leftNow, level, lowest, resetText, sortPlans } from '../usage';
 
-// A line under the bar: what is left on each model plan. Wide screens show every window inline;
-// phones show each plan's lowest window and open to the full table.
+// What is left on each model plan, at the foot of the sidebar: every window as text over a meter of the lowest.
+// Phones show each plan's lowest window on one line and open to the full table.
 export function UsageStrip() {
     const { data } = useUsage();
     if (!data?.length) return null;
@@ -16,14 +16,15 @@ export function UsageStrip() {
             <div className="usage-wide">
                 <span className="usage-head">Usage left</span>
                 {plans.map((p) => (
-                    <span key={p.plan} className={`usage-plan usage-${level(lowest(p, now))}`}>
+                    <div key={p.plan} className={`usage-plan usage-${level(lowest(p, now))}`}>
                         <strong className="usage-name">{p.label}</strong>{' '}
                         {p.windows.map((w, i) => {
                             const left = leftNow(w, now);
                             const back = level(left) && resetText(w.resetsAt, now);
                             return <Fragment key={w.name}>{i > 0 && ' · '}<strong>{left}%</strong> {w.name}{back && ` (back ${back})`}</Fragment>;
                         })}
-                    </span>
+                        <span className="usage-meter" aria-hidden="true"><i style={{ width: `${lowest(p, now)}%` }} /></span>
+                    </div>
                 ))}
                 <span className="usage-checked">{checked}</span>
             </div>

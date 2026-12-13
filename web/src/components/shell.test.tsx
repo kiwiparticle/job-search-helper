@@ -92,12 +92,13 @@ test('the Go to group lists pages matching the query', async () => {
     expect(router.state.location.pathname).toBe('/kits');
 });
 
-test('More lists Runs and Master; Kits is a top-level tab', async () => {
+test('the sidebar groups every page: Triage, Research, Setup', async () => {
     open('/new');
-    expect(await screen.findByRole('link', { name: /^Kits/ })).toHaveAttribute('href', '/kits');
-    await userEvent.click(await screen.findByRole('button', { name: 'More ▾' }));
-    for (const name of ['Runs', 'Master']) expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Kits' })).toBeNull();
+    const triage = await screen.findByRole('group', { name: 'Triage' });
+    expect(within(triage).getByRole('link', { name: /^Kits/ })).toHaveAttribute('href', '/kits');
+    const setup = screen.getByRole('group', { name: 'Setup' });
+    for (const [name, href] of [['Searches', '/searches'], ['Runs', '/runs'], ['Master resume', '/master']]) expect(within(setup).getByRole('link', { name })).toHaveAttribute('href', href);
+    expect(within(screen.getByRole('group', { name: 'Research' })).getByRole('link', { name: 'Directed' })).toHaveAttribute('href', '/directed');
 });
 
 test('the Status link shows a failed run from the last day until Status is opened', async () => {
@@ -163,12 +164,6 @@ test('a route whose component throws shows the error screen, not a blank page', 
 test('searchAll finds a company by one of its aliases', () => {
     const withAlias = [{ ...data[0], aliases: ['Totally Different'] }];
     expect(searchAll(withAlias, [], 'different').companies).toHaveLength(1);
-});
-
-test('More offers Searches as a link to the page', async () => {
-    open('/new');
-    await userEvent.click(await screen.findByRole('button', { name: 'More ▾' }));
-    expect(await screen.findByRole('menuitem', { name: 'Searches' })).toHaveAttribute('href', '/searches');
 });
 
 test('the nav New count is the queue length; saved jobs are not counted', async () => {

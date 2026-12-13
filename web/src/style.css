@@ -7,6 +7,7 @@
     --muted: #9AA3BD;
     --rule: #252C44;
     --rule-strong: #3A4360;
+    --side: #0A0D18; /* the sidebar, a step darker than the ground */
     --head-fill: #1B2135;
     --control: #20263A; /* buttons, chips, dropdowns */
     --control-hover: #283049;
@@ -170,66 +171,73 @@ a.ext:hover { color: var(--action); text-decoration: underline; }
 a.ext.inline { color: var(--action-hover); white-space: normal; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--action-hover) 35%, transparent); text-underline-offset: 2px; }
 a.ext.inline:hover { color: var(--ink); text-decoration-color: currentColor; }
 
-/* App shell */
-.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--ground); border-bottom: 1px solid var(--rule);
-    padding-block: var(--s3); padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
-.bar-in { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; }
-.brand { font-weight: 700; font-size: 20px; letter-spacing: -.3px; color: var(--ink); text-decoration: none; margin-right: var(--s3); }
+/* App shell: a sidebar (brand, search, nav in groups, plan usage) beside the page. Below 900px the sidebar is a top bar. */
+.app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100dvh; }
+.side { position: sticky; top: 0; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s5); padding: var(--s4) var(--s3); padding-left: max(var(--s3), env(safe-area-inset-left, 0px)); background: var(--side); border-right: 1px solid var(--rule); white-space: nowrap; }
+.side-top { display: flex; flex-direction: column; gap: var(--s3); }
+.brand { font-weight: 700; font-size: 20px; letter-spacing: -.3px; color: var(--ink); text-decoration: none; padding: 0 var(--s2); }
 .brand:hover { color: var(--ink); text-decoration: none; }
-.nav { display: flex; gap: 2px; }
-.nav a, .bar-link { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--control-h); padding: 0 var(--s2); border-radius: var(--r); color: var(--muted); text-decoration: none; }
-.nav a:hover, .bar-link:hover { color: var(--ink); background: var(--hover); text-decoration: none; }
-.nav a.active, .bar-link.active { color: var(--ink); background: var(--head-fill); }
-.nav .n { font-size: 14px; }
+.nav { display: flex; flex-direction: column; gap: var(--s4); }
+.nav-group { display: flex; flex-direction: column; gap: 1px; }
+.nav-label { padding: 0 var(--s2) var(--s1); font-size: var(--fs-small); font-weight: 600; color: var(--muted); }
+.nav a, .nav-button { display: flex; align-items: center; gap: var(--s2); min-height: 34px; padding: 0 var(--s2); border: 0; border-radius: var(--r); background: transparent; color: var(--ink-2); font-weight: 500; text-decoration: none; text-align: left; }
+.nav a:hover, .nav-button:hover:not(:disabled) { color: var(--ink); background: var(--hover); text-decoration: none; }
+.nav a.active { color: var(--ink); background: var(--control); font-weight: 650; }
+.nav .n { margin-left: auto; font-size: var(--fs-small); color: var(--muted); font-weight: 500; }
 .nav .n.hot { color: var(--on-action); background: var(--action); border-radius: 10px; padding: 0 7px; font-weight: 700; }
-.bar-gap { flex: 1; }
 .bar-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .bar-dot-running { background: var(--amber); }
 .bar-dot-failed { background: var(--bad); }
+.bar-count { display: inline-flex; align-items: center; gap: var(--s1); }
+.app-main { min-width: 0; display: flex; flex-direction: column; }
 .token-notice { padding: var(--s2) max(24px, env(safe-area-inset-left, 0px)); font-size: var(--fs-small); border-bottom: 1px solid var(--amber); background: var(--amber-tint); color: var(--amber-ink); }
 .token-notice-bad { border-color: var(--bad); color: var(--bad); }
-/* Usage strip under the bar (UsageStrip.tsx): every window inline on wide screens, a tap-to-open line on phones. */
-.usage { border-bottom: 1px solid var(--rule); background: var(--surface); font-size: var(--fs-small); color: var(--muted); }
+/* Plan usage (UsageStrip.tsx): one meter per plan at the foot of the sidebar; on phones a tap-to-open line. */
+.usage { margin-top: auto; font-size: var(--fs-small); color: var(--muted); white-space: normal; }
 .usage strong { color: var(--ink); font-weight: 600; }
 .usage .usage-low, .usage .usage-low strong { color: var(--amber-ink); }
 .usage .usage-out, .usage .usage-out strong { color: var(--bad); }
-.usage-wide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s5); padding: var(--s1) max(24px, env(safe-area-inset-left, 0px)); }
-.usage-head { color: var(--ink-2); font-weight: 600; }
+.usage-wide { display: flex; flex-direction: column; gap: var(--s3); padding: 0 var(--s2); }
+.usage-head { color: var(--muted); font-weight: 600; }
 .usage .usage-name { font-weight: 700; }
-/* A thin rule between plans, wide and phone alike. */
-.usage-wide .usage-plan, .usage-trigger > span + span { border-left: 1px solid var(--rule-strong); padding-left: var(--s5); }
-.usage-trigger > span + span { padding-left: var(--s2); }
-.usage-wide .usage-checked { margin-left: auto; }
+.usage-meter { display: block; height: 4px; margin-top: var(--s1); border-radius: 2px; background: var(--rule-strong); overflow: hidden; }
+.usage-meter > i { display: block; height: 100%; background: var(--ok); }
+.usage-low .usage-meter > i { background: var(--amber); }
+.usage-out .usage-meter > i { background: var(--bad); }
 .usage-narrow { display: none; }
-.usage-trigger { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 44px; padding: 0 var(--s4); border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; font-weight: 400; white-space: nowrap; overflow: hidden; text-align: left; }
+.usage-trigger { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 44px; padding: 0 var(--s2); border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; font-weight: 400; white-space: nowrap; overflow: hidden; text-align: left; }
+.usage-trigger > span + span { border-left: 1px solid var(--rule-strong); padding-left: var(--s2); }
 .usage-trigger::after { content: "\25BE"; margin-left: auto; }
 .usage-trigger[data-panel-open]::after { content: "\25B4"; }
-.usage-panel { padding: 0 var(--s4) var(--s2); }
+.usage-panel { padding: 0 var(--s2) var(--s2); }
 .usage-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--rule); }
 .usage-reset { display: block; color: var(--muted); }
 .usage-panel .usage-checked { padding-top: var(--s2); border-top: 1px solid var(--rule); }
-@media (max-width: 600px) {
-    .usage-wide { display: none; }
-    .usage-narrow { display: block; }
-}
-.bar-count { font-size: 14px; }
-.search-btn { display: inline-flex; align-items: center; gap: var(--s2); border-color: transparent; background: transparent; color: var(--muted); font-weight: 500; }
+.search-btn { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 34px; border-color: var(--rule-strong); background: var(--ground); color: var(--muted); font-weight: 500; }
 .search-btn:hover { color: var(--ink); }
-.search-icon { display: none; }
+.search-btn kbd { margin-left: auto; }
+.search-icon { display: block; }
 kbd { font: inherit; font-size: 12px; color: var(--muted); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 0 var(--s1); line-height: 18px; }
 .search-dialog { top: 15vh; transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); padding: var(--s3); }
 .search-input { width: 100%; min-height: var(--control-h); padding: 0 var(--s2); border: 1px solid var(--control-edge); border-radius: var(--r); background: var(--ground); color: var(--ink); }
 .search-dialog .results { width: auto; max-height: 50vh; margin-top: var(--s2); }
-.more-searches { display: none; }
-@media (max-width: 1099px) {
-    .searches-trigger { display: none; }
-    .more-searches { display: flex; }
+@media (max-width: 899px) {
+    .app { display: block; }
+    /* The sidebar becomes a top bar: brand and search on one line, the nav scrolling sideways under it, usage as a tap-to-open line. */
+    .side { position: static; height: auto; overflow: visible; gap: var(--s2); padding: var(--s3) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); border-right: 0; border-bottom: 1px solid var(--rule); }
+    .side-top { flex-direction: row; align-items: center; justify-content: space-between; }
+    .search-btn { width: auto; }
+    .search-btn .search-word, .search-btn kbd { display: none; }
+    .nav { flex-direction: row; gap: var(--s3); overflow-x: auto; scrollbar-width: none; }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav-group { flex-direction: row; }
+    .nav-label { display: none; }
+    .nav .n { margin-left: 0; }
+    .usage { margin: 0 calc(-1 * var(--s2)); }
+    .usage-wide { display: none; }
+    .usage-narrow { display: block; }
 }
-@media (max-width: 900px) {
-    .nav .n:not(.hot) { display: none; }
-    .search-btn kbd, .bar-count { display: none; }
-}
-main.shell { padding-block: var(--s4) 64px; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+main.shell { flex: 1; padding-block: var(--s5) 64px; padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(32px, env(safe-area-inset-right, 0px)); }
 .kind { display: inline-flex; align-items: center; gap: var(--s1); font-size: 12px; font-weight: 700; padding: 0 var(--s2); border-radius: 4px; border: 1px solid; width: fit-content; line-height: 18px; white-space: nowrap; }
 .kind.job { color: #8FD3E8; border-color: #3C6E7E; background: #15292F; }
 .kind.company { color: #E8C48F; border-color: #7E643C; background: #2F2415; }
@@ -283,7 +291,8 @@ main.shell { padding-block: var(--s4) 64px; padding-left: max(24px, env(safe-are
 @media (min-width: 900px) {
     /* New fills the window under the bar: the page itself never scrolls, each column does. */
     html:has(.split.fill) { overflow: hidden; }
-    html:has(.split.fill) #root { height: 100dvh; display: flex; flex-direction: column; }
+    html:has(.split.fill) .app { height: 100dvh; }
+    html:has(.split.fill) .app-main { min-height: 0; }
     html:has(.split.fill) main.shell { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: var(--s4); }
     .split.fill { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
     .split.fill .split-list, .split.fill .split-detail { overflow-y: auto; min-height: 0; }
@@ -350,14 +359,7 @@ table.list tr.link-row:hover { background: var(--hover); }
 .unfiled h3 { font-size: 16px; }
 .unfiled .prose { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 90ch; }
 @media (max-width: 600px) {
-    .bar, main.shell { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-    .bar { position: static; }
-    /* Brand and controls on the first line; the tabs get their own line and scroll sideways inside the bar. */
-    .bar-in { flex-wrap: wrap; }
-    .nav { order: 1; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-    .nav::-webkit-scrollbar { display: none; }
-    .search-btn .search-word { display: none; }
-    .search-icon { display: block; }
+    main.shell { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 }
 .group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
 .group-label .n { margin-left: var(--s2); font-weight: 400; }
@@ -561,8 +563,8 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 .job-head { display: flex; flex-direction: column; gap: var(--s1); }
 .job-head h2 { margin: 0; }
 .job-head p { margin: 0; }
-/* Pinned under the sticky .bar (its padding + one control + border) when the window scrolls; at 0 inside New's own scrolling pane. */
-.head-line { --pin: calc(env(safe-area-inset-top, 0px) + 2 * var(--s3) + var(--control-h) + 1px); position: sticky; top: var(--pin); z-index: 2; background: var(--surface); margin: calc(-1 * var(--s2)) 0 calc(-1 * var(--s3)); padding: var(--s2) 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; justify-content: space-between; }
+/* Pinned to the top of the window when it scrolls; at 0 inside New's own scrolling pane. */
+.head-line { --pin: env(safe-area-inset-top, 0px); position: sticky; top: var(--pin); z-index: 2; background: var(--surface); margin: calc(-1 * var(--s2)) 0 calc(-1 * var(--s3)); padding: var(--s2) 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; justify-content: space-between; }
 .head-who { display: inline-flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .head-line .row-actions { margin-left: auto; }
 .facts-line > span + span::before { content: '·'; margin-right: var(--s4); color: var(--muted); }
@@ -595,7 +597,7 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 }
 /* Narrow: the name and tags scroll away, only the buttons stay pinned. */
 @media (max-width: 600px) {
-    .head-line { display: contents; --pin: 0px; } /* the .bar is static here */
+    .head-line { display: contents; --pin: 0px; } /* the top bar is static here */
     .head-line .row-actions { position: sticky; top: var(--pin); z-index: 2; background: var(--surface); padding: var(--s2) 0; margin: calc(-1 * var(--s2)) 0 calc(-1 * var(--s3)); }
 }
 
