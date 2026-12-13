@@ -20,6 +20,7 @@ const posts: Record<string, unknown>[] = [];
 const path = (url: string) => decodeURIComponent(url.split('path=')[1] ?? '');
 let registry: unknown = null;
 let kitQuestions: { question: string }[] = [];
+let activity: unknown[] = [];
 let status: { workflow: string; title: string; status: string; startedAt: string; url: string }[] = [];
 beforeEach(() => {
     posts.length = 0;
@@ -29,6 +30,7 @@ beforeEach(() => {
     history = '';
     guardPosts = false;
     status = [];
+    activity = [];
     registry = null;
     kitQuestions = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -42,6 +44,7 @@ beforeEach(() => {
         if (url === '/api/postings') return new Response(lines(postings));
         if (url.includes('profile.json')) return new Response('{"payFloor":170000,"currency":"USD"}');
         if (url.includes('models.json') && registry) return new Response(JSON.stringify(registry));
+        if (url === '/api/activity') return new Response(JSON.stringify({ runs: activity }));
         if (url === '/api/status') return new Response(JSON.stringify({ runs: status }));
         if (url.startsWith('/api/history')) return new Response(history);
         if (url.startsWith('/api/thread')) return new Response('{"messages":[]}');
@@ -940,7 +943,21 @@ test('An applying job with no kit offers Retry kit, which sends the kit again wi
     const co = company({ name: 'Acme', jobs: { p9: { state: 'applying', role: 'Staff Engineer', leadKey: 'k', at: '2026-11-22' } } });
     wrap(<JobPanel company={co} posting={posting({ id: 'p9' })} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Retry kit' }));
+    const pop = await screen.findByRole('dialog', { name: 'Retry kit' });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Retry kit' }));
     await waitFor(() => expect(posts).toEqual([{ type: 'kit', company: 'Acme', role: 'Staff Engineer', url: 'https://x.example/1', postingId: 'p9', pieces: 'resume', drafter: 'claude', applying: true }]));
+});
+
+test('A failed kit run says so on the job, links the run, and reruns with pasted posting text', async () => {
+    activity = [{ id: 2, workflow: 'kit', title: 'kit Acme | Staff Engineer', status: 'completed', conclusion: 'failure', createdAt: '', updatedAt: '', url: 'https://gh.example/run/2' }];
+    const co = company({ name: 'Acme', jobs: { p9: { state: 'saved', role: 'Staff Engineer', leadKey: 'k', at: '2026-11-22' } } });
+    wrap(<JobPanel company={co} posting={posting({ id: 'p9' })} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Kit failed ▾' }));
+    const pop = await screen.findByRole('dialog', { name: 'Retry kit' });
+    expect(within(pop).getByRole('link', { name: 'See why' })).toHaveAttribute('href', 'https://gh.example/run/2');
+    await userEvent.type(within(pop).getByRole('textbox'), 'The posting text');
+    await userEvent.click(within(pop).getByRole('button', { name: 'Retry kit' }));
+    await waitFor(() => expect(posts).toEqual([{ type: 'kit', company: 'Acme', role: 'Staff Engineer', url: 'https://x.example/1', postingId: 'p9', pieces: 'resume', drafter: 'claude', posting_text: 'The posting text' }]));
 });
 
 const fuApp = (o = {}) => company({ applications: [{ id: 'a1', role: 'Staff Engineer', appliedOn: daysBefore(8), outcome: 'applied', ...o }] });

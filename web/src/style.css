@@ -751,3 +751,4 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 }
 .filter-q { width: 14rem; }
 .more-rows { padding: var(--s3); text-align: center; }
+.kit-failed { border-color: var(--amber); color: var(--amber-ink); }

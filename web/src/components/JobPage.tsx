@@ -7,15 +7,14 @@ import { applicationFor, appliedTo, companyOf, jobEntry } from '../../../lib/tag
 import { NextStep, StageControls } from './ApplicationsPage';
 import { companyAge } from '../format';
 import { mergedChecks, Scorecard } from './Scorecard';
-import { isSweepRun, useAct, useActiveRuns, useCompanies, useKits, usePostings, useReport } from '../data';
+import { isSweepRun, useAct, useCompanies, useKits, usePostings, useReport } from '../data';
 import { FlagButton } from './FlagButton';
 import { Decide } from './Decide';
 import { ReviewJobButton } from './ReviewJobButton';
 import { ActionsMenu } from './Actions';
-import { ApplyButton, RetryKitButton } from './ApplyButton';
+import { ApplyButton, RetryKitButton, useKitStatus } from './ApplyButton';
 import { OpenAction } from './OpenAction';
 import { MARK_APPLIED } from '../actions';
-import { kitStatus } from '../pipeline';
 import type { Application, Check, Company, JobEntry, Posting, RunLead, Verdict } from '../model';
 import { ExtLink, PostingLink, RichText } from '../text';
 import { safeHref } from '../../../lib/safe.js';
@@ -113,7 +112,7 @@ export function JobActions({ company, job, review }: { company: Company; job: Jo
     // An application for this posting, or an open one for the same role (the same rule as the New queue).
     const open = Boolean(appliedTo(company, { id: job.id, leadKey: job.leadKey }));
     const applying = state === 'applying' && !open;
-    const status = kitStatus(company.name, job.role, job.id, useKits().data ?? [], useActiveRuns(), company.jobs[job.id]?.kitStartedAt);
+    const status = useKitStatus(company.name, job.role, job.id, company.jobs[job.id]?.kitStartedAt);
     return (
         <div className="actions row-actions">
             {review && <ReviewJobButton company={company.name} role={job.role} url={job.url} />}
@@ -122,12 +121,13 @@ export function JobActions({ company, job, review }: { company: Company; job: Jo
                     <OpenAction def={MARK_APPLIED} ctx={ctx} className="primary">Mark applied</OpenAction>
                     {status.state === 'ready' ? <Link className="btn apply-kit-link" to={`/kits/${status.kit}`}>Open kit</Link>
                         : status.state === 'drafting' ? <Button disabled>Drafting kit…</Button>
-                        : <RetryKitButton company={company} job={job} />}
+                        : <RetryKitButton company={company} job={job} failedUrl={status.url} />}
                 </>
             ) : (
                 <>
                     {/* A kit already made for this job (from Kits): open it; starting another would replace it. */}
                     {!open && (status.state === 'ready' ? <Link className="btn apply-kit-link" to={`/kits/${status.kit}`}>Open kit</Link> : <ApplyButton company={company} job={job} />)}
+                    {!open && status.state === 'failed' && <RetryKitButton company={company} job={job} failedUrl={status.url} applying={false} />}
                     {state !== 'saved' && <Decide kind="save" body={body} done={`Saved ${job.role}.`} title="Keep this job on your list. It shows as Saved.">Save</Decide>}
                     <FlagButton company={company} job={job} />
                 </>

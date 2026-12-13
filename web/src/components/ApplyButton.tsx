@@ -1,6 +1,6 @@
 import { Popover } from '@base-ui/react/popover';
 import { useId, useState } from 'react';
-import { useAct, useActiveRuns, useKits } from '../data';
+import { useAct, useActiveRuns, useActivity, useKits } from '../data';
 import type { Company } from '../model';
 import { kitStatus } from '../pipeline';
 import { ActionButton } from '../toast';
@@ -8,9 +8,17 @@ import type { JobRef } from './JobPage';
 import { Check, Tip } from './ui';
 
 // The kit action for one job. Apply and Retry kit both send it; `applying` moves the job to Applying.
-const kitBody = (company: Company, job: JobRef, pieces: string, note?: string) => ({
-    type: 'kit', company: company.name, role: job.role, url: job.url, postingId: job.id, pieces, drafter: 'claude', ...(note && { note }), applying: true,
+const kitBody = (company: Company, job: JobRef, pieces: string, note?: string, { applying = true, postingText = '' } = {}) => ({
+    type: 'kit', company: company.name, role: job.role, url: job.url, postingId: job.id, pieces, drafter: 'claude', ...(note && { note }),
+    ...(postingText && { posting_text: postingText }), ...(applying && { applying: true }),
 });
+
+// Where this job's kit stands (pipeline.ts kitStatus), from the kit list, running runs and recent finished ones.
+export function useKitStatus(company: string, role: string, postingId: string, kitStartedAt?: string) {
+    const { data: kits = [] } = useKits();
+    const { data: finished = [] } = useActivity();
+    return kitStatus(company, role, postingId, kits, useActiveRuns(), { kitStartedAt, finished });
+}
 
 // Apply: pick the kit pieces, then start the kit. The job moves to Applying until Mark applied.
 export function ApplyButton({ company, job }: { company: Company; job: JobRef }) {
@@ -46,17 +54,39 @@ export function ApplyButton({ company, job }: { company: Company; job: JobRef })
     );
 }
 
-// An applying job with no kit and none drafting: send the kit again (a resume; the pieces of the first try are not kept).
-export function RetryKitButton({ company, job }: { company: Company; job: JobRef }) {
+// A job with no kit and none drafting: send the kit again (a resume; the pieces of the first try are not kept).
+// After a failed run it says so, links the run, and takes the posting's text for when the link couldn't be read.
+export function RetryKitButton({ company, job, failedUrl, applying = true }: { company: Company; job: JobRef; failedUrl?: string; applying?: boolean }) {
     const act = useAct();
-    return <ActionButton action={() => act(kitBody(company, job, 'resume'), 'Kit started again.')}>Retry kit</ActionButton>;
+    const [open, setOpen] = useState(false);
+    const [text, setText] = useState('');
+    const [sending, setSending] = useState(false);
+    const id = useId();
+    const send = () => { setSending(true); act(kitBody(company, job, 'resume', undefined, { applying, postingText: text.trim() }), 'Kit started again.').then((ok) => { setSending(false); if (ok) { setOpen(false); setText(''); } }); };
+    return (
+        <Popover.Root open={open} onOpenChange={setOpen}>
+            <Popover.Trigger className={failedUrl ? 'kit-failed' : undefined}>{failedUrl ? 'Kit failed ▾' : 'Retry kit'}</Popover.Trigger>
+            <Popover.Portal>
+                <Popover.Positioner className="pop-pos" sideOffset={6} align="end">
+                    <Popover.Popup className="menu apply-pop" aria-label="Retry kit">
+                        <form className="apply-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
+                            {failedUrl && <p className="small">The last kit run stopped before drafting, most often because the posting page couldn't be read. <a href={failedUrl} target="_blank" rel="noopener">See why</a></p>}
+                            <label htmlFor={id} className="small">Paste the posting text (optional; use it when the link needs a login or blocks readers)</label>
+                            <textarea id={id} value={text} maxLength={40000} rows={5} onChange={(e) => setText(e.target.value)} />
+                            <button type="submit" className="primary" disabled={sending}>{sending ? 'Starting…' : 'Retry kit'}</button>
+                        </form>
+                    </Popover.Popup>
+                </Popover.Positioner>
+            </Popover.Portal>
+        </Popover.Root>
+    );
 }
 
 // Kit status as a chip on New's Applying rows.
 export function KitChip({ company, role, postingId, kitStartedAt }: { company: string; role: string; postingId: string; kitStartedAt?: string }) {
-    const { data: kits = [] } = useKits();
-    const { state } = kitStatus(company, role, postingId, kits, useActiveRuns(), kitStartedAt);
+    const { state } = useKitStatus(company, role, postingId, kitStartedAt);
     return state === 'drafting' ? <span className="apply-chip small nowrap">Kit drafting…</span>
         : state === 'ready' ? <span className="apply-chip apply-chip-ready small nowrap">Kit ready</span>
+        : state === 'failed' ? <span className="apply-chip apply-chip-missing small nowrap">Kit failed</span>
         : <span className="apply-chip apply-chip-missing small nowrap">No kit yet</span>;
 }

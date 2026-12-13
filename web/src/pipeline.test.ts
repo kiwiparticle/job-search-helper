@@ -30,8 +30,15 @@ test('kitStatus: a run for a longer role title does not match', () => {
 });
 test('kitStatus: no run or kit yet reads drafting for 3 minutes after the start, then missing', () => {
     const now = Date.parse('2026-11-23T10:00:00Z');
-    expect(kitStatus('Acme', 'Senior Engineer', 'p1', [], [], '2026-11-23T09:58:00Z', now)).toEqual({ state: 'drafting' });
-    expect(kitStatus('Acme', 'Senior Engineer', 'p1', [], [], '2026-11-23T09:56:00Z', now)).toEqual({ state: 'missing' });
+    expect(kitStatus('Acme', 'Senior Engineer', 'p1', [], [], { kitStartedAt: '2026-11-23T09:58:00Z', now })).toEqual({ state: 'drafting' });
+    expect(kitStatus('Acme', 'Senior Engineer', 'p1', [], [], { kitStartedAt: '2026-11-23T09:56:00Z', now })).toEqual({ state: 'missing' });
+});
+test('kitStatus: the newest finished kit run failed with no kit: failed, with its link; a success or a kit wins', () => {
+    const done = (conclusion: string, id: number) => ({ id, workflow: 'kit', title: 'kit Acme | Senior Engineer', status: 'completed', conclusion, createdAt: '', updatedAt: '', url: `u${id}` });
+    expect(kitStatus('Acme', 'Senior Engineer', 'p1', [], [], { finished: [done('failure', 2), done('success', 1)] })).toEqual({ state: 'failed', url: 'u2' });
+    expect(kitStatus('Acme', 'Senior Engineer', 'p1', [], [], { finished: [done('success', 2), done('failure', 1)] })).toEqual({ state: 'missing' });
+    expect(kitStatus('Acme', 'Senior Engineer', 'p1', kits, [], { finished: [done('failure', 2)] })).toEqual({ state: 'ready', kit: 'acme-senior' });
+    expect(kitStatus('Acme', 'Senior Engineer', 'p1', [], [run], { finished: [done('failure', 2)] })).toEqual({ state: 'drafting' });
 });
 test('kitStatus: a kit for the posting is ready; nothing is missing', () => {
     expect(kitStatus('Acme', 'Senior Engineer', 'p1', kits, [])).toEqual({ state: 'ready', kit: 'acme-senior' });

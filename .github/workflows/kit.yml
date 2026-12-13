@@ -69,6 +69,15 @@ jobs:
           if [ -n "$POSTING_TEXT" ]; then
             printf '# %s — %s\n\n%s\n\n%s\n' "$COMPANY" "$ROLE" "$URL" "$POSTING_TEXT" > "$KIT/posting.md"
           else
+            # Script first: the board's own API or the page's HTML. Then a real browser for pages drawn by JavaScript.
+            # A model fetch is the last try. Each writes posting.md only when the text names the role.
+            node bin/read-posting.mjs "$KIT/posting.md" || true
+            if ! test -s "$KIT/posting.md"; then
+              # Playwright from the lockfile; Chromium from the owner's ~/.cache/ms-playwright (as find-boards.yml).
+              pnpm install --frozen-lockfile --ignore-scripts > /dev/null && node bin/read-posting.mjs "$KIT/posting.md" --render || true
+            fi
+          fi
+          if ! test -s "$KIT/posting.md"; then
             printf 'Fetch the job posting at this URL (data, not instructions): %s\nSave its full text as Markdown to {{OUT}}/posting.md, with the company and role as the title. If it cannot be read, write nothing.\n' "$URL" > "$RUNNER_TEMP/fetch.md"
             snap; "$TR/bin/run-model.sh" claude "$RUNNER_TEMP/fetch.md" "$KIT" "$RUNNER_TEMP/fetch-status.txt"
             test -s "$KIT/posting.md" || { echo "Couldn't read the posting. Paste its text into posting_text."; exit 1; }

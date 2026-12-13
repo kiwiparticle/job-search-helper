@@ -157,6 +157,7 @@ Run folders: `runs/YYYY-MM-DD-<workflow>-HHMMSS`. `job` runs screen one posting 
 - **Follow-up** (`followup.yml`, `followup` action): Claude drafts a stage-fitting email for an open application from its stored fields (`sendTo` via `setSendTo`), saved as `followups/<kit folder name>-<last 12 of the application id slug>/followup-N.md` (one folder per application; `followUpName` in `web/src/data.ts` and `followup.yml` build it alike). Nothing is sent. The handler builds the inputs; only `note` comes from the page. Draft follow-up shows when `needsFollowUp`, or from the card's Actions menu.
 - **Kits stay Claude/Codex only** (kit, kit-review, kit-revise, kit-add). With one of them off: ask and kit-review `both` run only the one on, `kit.yml` drafts one round with no critique, and the page hides the off one.
 - Kit folders are named by company and role, and `kit.yml` replaces the whole folder. The `kit` action refuses when the folder exists, unless the kit page's rerun sends `replace`; it always refuses for another posting with the same title.
+- **Posting read** (`kit.yml`, no `posting_text`): `bin/read-posting.mjs` tries `readPosting` (board API or page HTML), then headless Chromium (`--render`), then a Claude fetch; each keeps text only when it names the role. All three failing stops the run. The job then shows Kit failed (`kitStatus` `failed`, from `/api/activity`) with a link to the run and a paste box that reruns with `posting_text`.
 - `kit.yml` drafts and critiques; `kit-review.yml` reviews the latest draft (never edits it); `kit-revise.yml` writes the next `draft-N.md` and `resume.docx`; `kit-add.yml` adds a cover letter or answers. `bin/page-count.sh` checks the two-page target.
 - **Supplement:** reviewer `questions` answered on the kit page become `supplement` rows. Open facts go to kit prompts as `SUPPLEMENT_BLOCK`. The Master page merges one into `master-resume.md` through `merge-master.yml`.
 - Ask and fill D1 ids include a dispatch-time `at`, so a retried finish records nothing twice.
@@ -246,5 +247,5 @@ sudo ~/actions-runner/svc.sh status|start|stop   # each runner folder has its ow
 
 - Deferred minors: `saveJob` with an active application sets Watching without a confirm; `getLines` has no repeated-cursor stop; `useAct` has no in-flight guard; `AskPanel` keys proposals by index; `finish-push.sh` parses `route.json` with an inline parser.
 - JWT check has no `nbf` check, and an unknown `kid` doesn't refetch certs.
-- Kits: a failed kit run is silent on the page. `pandoc --sandbox` in `render-kit.sh` is not done.
+- Kits: `pandoc --sandbox` in `render-kit.sh` is not done. A failed kit started from the Kits page (no posting) shows only on Status.
 - Local models and agy are unverified until the owner's checklist passes.
