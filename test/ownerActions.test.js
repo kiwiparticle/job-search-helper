@@ -15,7 +15,8 @@ test('setStance sets the stance and logs it; bad stance is 400', () => {
     const c = co({ stance: 'Watching' });
     A.setStance(c, { stance: 'Dormant', today });
     assert.equal(c.stance, 'Dormant');
-    assert.deepEqual(c.events, [{ date: today, text: 'Stance Watching → Dormant' }]);
+    assert.deepEqual(c.events.map(({ date, by, text }) => ({ date, by, text })), [{ date: today, by: 'owner', text: 'Stance Watching → Dormant' }]);
+    assert.match(c.events[0].at, /^\d{4}-\d\d-\d\dT/);
     throws(() => A.setStance(c, { stance: 'Nope', today }), 400, /stance/);
 });
 
@@ -249,7 +250,7 @@ test('setLinks stores both links with one event, clears one with an empty string
     const c = co();
     A.setLinks(c, { careersUrl: 'https://x.example/careers', jobsUrl: 'https://boards.greenhouse.io/x', today });
     assert.deepEqual([c.careersUrl, c.jobsUrl], ['https://x.example/careers', 'https://boards.greenhouse.io/x']);
-    assert.deepEqual(c.events, [{ date: today, text: 'Edited careers links' }]);
+    assert.deepEqual(c.events.map((e) => e.text), ['Edited careers links']);
     A.setLinks(c, { careersUrl: 'https://x.example/careers', jobsUrl: '', today });
     assert.equal(c.jobsUrl, '');
     A.setLinks(c, { today });
@@ -290,7 +291,7 @@ test('setPostingUrl edits the job entry and posting in place, keeps ids, resets 
     A.setPostingUrl(c, p, { postingId: 'a', url: ' https://new.example/2 ', today });
     assert.equal(c.jobs.a.url, 'https://new.example/2');
     assert.deepEqual(p, { id: 'a', company: 'X', url: 'https://new.example/2' });
-    assert.deepEqual(c.events, [{ date: today, text: 'Edited link for Eng' }]);
+    assert.deepEqual(c.events.map((e) => e.text), ['Edited link for Eng']);
     A.setPostingUrl(c, p, { postingId: 'a', url: 'https://new.example/2', today });
     assert.equal(c.events.length, 1);
     throws(() => A.setPostingUrl(c, p, { postingId: 'a', url: 'javascript:x', today }), 400, /http\(s\)/);
@@ -537,4 +538,14 @@ test('markSeen with an update marks only the job entry\'s update seen', () => {
     assert.equal(c.jobs['key:1'].seenUpdate, '2026-12-10-vertical-1');
     assert.equal(c.jobs['key:1'].seenGone, undefined);
     assert.match(c.events.at(-1).text, /1 job update seen/);
+});
+
+test('job events carry the posting id and the reason, for the Activity page', () => {
+    const c = co();
+    A.skipJob(c, { postingId: 'p1', leadKey: 'k', role: 'Eng', reason: ' Too junior ', today });
+    A.saveJob(c, { postingId: 'p2', leadKey: 'k2', role: 'Lead', today });
+    assert.deepEqual(c.events.map(({ by, text, postingId, why }) => ({ by, text, postingId, why })), [
+        { by: 'owner', text: 'Skipped Eng', postingId: 'p1', why: 'Too junior' },
+        { by: 'owner', text: 'Saved Lead', postingId: 'p2', why: undefined },
+    ]);
 });

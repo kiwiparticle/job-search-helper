@@ -102,7 +102,7 @@ test('applyFingerprint rewrites the text with its guards', () => {
     const r = applyFingerprint(c, { fingerprint: 4, text: '4/5; async' }, '2/5; thin', { at: '2026-11-23T05:00:00Z' });
     assert.equal(r.company.fingerprint, '4/5; async');
     assert.equal(r.event, 'Re-check: fingerprint 2→4 (was: 2/5; thin)');
-    assert.deepEqual(r.company.events.at(-1), { date: '2026-11-23', text: r.event });
+    assert.deepEqual(r.company.events.at(-1), { date: '2026-11-23', at: r.company.events.at(-1).at, by: 'run', text: r.event });
     const co4 = { fingerprint: 4, text: '4/5; async' };
     assert.equal(applyFingerprint({ ...c, applications: [{ outcome: 'applied' }] }, co4, '2/5; thin', { at: 'T' }), null);
     assert.equal(applyFingerprint({ ...c, stance: 'Ruled out' }, co4, '2/5; thin', { at: 'T' }), null);

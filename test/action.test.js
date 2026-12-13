@@ -377,7 +377,7 @@ test('setStance round trip: 409 needsConfirm, then confirmed writes', async () =
     assert.equal(s2, 200);
     const r = await stored(db, 'ostrander');
     assert.equal(r.stance, 'Ruled out');
-    assert.deepEqual(r.events, [{ date: '2026-11-13', text: 'Stance Watching → Ruled out' }]);
+    assert.deepEqual(r.events.map(({ date, by, text }) => ({ date, by, text })), [{ date: '2026-11-13', by: 'owner', text: 'Stance Watching → Ruled out' }]);
     assert.equal(gh.calls.dispatches.length, 0);
 });
 

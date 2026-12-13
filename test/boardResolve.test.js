@@ -114,7 +114,7 @@ test('applyResolutions', () => {
     const board = { url: 'https://boards.greenhouse.io/acme' };
     const a = { jobsUrl: '', careersUrl: '', events: [] };
     assert.equal(applyResolutions(a, board, '2026-11-17'), true);
-    assert.deepEqual(a, { jobsUrl: board.url, careersUrl: '', events: [{ date: '2026-11-17', text: `Found jobs board ${board.url}` }] });
+    assert.deepEqual(a, { jobsUrl: board.url, careersUrl: '', events: [{ date: '2026-11-17', by: 'run', text: `Found jobs board ${board.url}` }] });
     const b = { jobsUrl: 'https://acme.com/jobs', careersUrl: '', events: [] };
     applyResolutions(b, board, 'd');
     assert.deepEqual([b.jobsUrl, b.careersUrl], [board.url, 'https://acme.com/jobs']);

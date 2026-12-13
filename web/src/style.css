@@ -752,3 +752,8 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 .filter-q { width: 14rem; }
 .more-rows { padding: var(--s3); text-align: center; }
 .kit-failed { border-color: var(--amber); color: var(--amber-ink); }
+.activity-search { min-width: 220px; }
+.activity-day { margin-bottom: var(--s4); }
+.activity-list { list-style: none; margin: 0; padding: 0; }
+.activity-list li { display: grid; grid-template-columns: 64px minmax(120px, 220px) 1fr; gap: var(--s3); padding: var(--s1) 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+@media (max-width: 699px) { .activity-list li { grid-template-columns: 52px 1fr; } .activity-list li > :last-child { grid-column: 2; } }

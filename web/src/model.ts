@@ -79,7 +79,8 @@ export type SupplementEntry = { id: string; text: string; question?: string; kit
 export type HistoryLine = { companyKey: string; heading: string; text: string };
 export type KitMeta = { company?: string; role?: string; url?: string; pieces?: string; drafter?: string; postingId?: string };
 
-export type Event = { date: string; run?: string; text: string };
+// `at`, `by`, `postingId`, `why`: owner events since 2026-12-13 (lib/ownerActions.js); `by: 'run'` on re-check and board finds.
+export type Event = { date: string; run?: string; text: string; at?: string; by?: 'owner' | 'run'; postingId?: string; why?: string };
 
 export type Proposal = { id: string; by: string; at: string; text: string; base: Record<string, unknown>; changes: Record<string, unknown> };
 

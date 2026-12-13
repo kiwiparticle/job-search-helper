@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Company, Posting } from '../model';
 import { company, lines, posting } from '../test-fixtures';
 import { ToastProvider } from '../toast';
+import { ActivityPage } from './ActivityPage';
 import { ApplicationsPage } from './ApplicationsPage';
 import { CompanyPanel } from './CompanyPage';
 import { JobPage, JobPanel } from './JobPage';
@@ -1037,4 +1038,24 @@ test('Run status stays a pill when a run starts, and opens only on a click', asy
     expect(screen.queryByRole('button', { name: 'Minimize' })).toBeNull();
     await userEvent.click(pill);
     expect(await screen.findByRole('button', { name: 'Minimize' })).toBeInTheDocument();
+});
+
+test('Activity lists events newest first, mine by default; Runs and search filter', async () => {
+    companies = [
+        company({ name: 'Acme', key: 'acme', events: [
+            { date: '2026-12-01', text: 'Saved Old Role' },
+            { date: '2026-12-13', at: '2026-12-13T15:00:00Z', by: 'owner', text: 'Skipped Staff Engineer', postingId: 'p1', why: 'Too junior' },
+        ] }),
+        company({ name: 'Beta', key: 'beta', events: [{ date: '2026-12-12', text: 'Re-check: Lead fit 3 → 4' }] }),
+    ];
+    wrap(<ActivityPage />);
+    const skipped = await screen.findByRole('link', { name: 'Skipped Staff Engineer' });
+    expect(skipped).toHaveAttribute('href', '/jobs/p1');
+    expect(screen.getByText('· Too junior')).toBeInTheDocument();
+    const days = [...document.querySelectorAll('.activity-day')].map((r) => r.getAttribute('aria-label'));
+    expect(days).toEqual(['Dec 13', 'Dec 1']);
+    expect(screen.queryByText(/Re-check/)).toBeNull();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search activity' }), 'old');
+    await waitFor(() => expect(screen.queryByText('Skipped Staff Engineer')).toBeNull());
+    expect(screen.getByText('Saved Old Role')).toBeInTheDocument();
 });
