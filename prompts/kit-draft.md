@@ -24,7 +24,7 @@ Pieces to write: {{PIECES}}.
 
 **Voice.** Write like a person telling a hiring manager what they did. Plain, specific sentences: what you built, for whom, what changed. No buzzwords, no jargon where an everyday word works, no piles of keywords in sentences. `master-resume.md` is where the facts come from, not a script. Do not copy its sentences: write each bullet fresh from the fact, in plain words. Keyword lists belong in Skills. The summary and bullets read as sentences.
 
-- **resume** → `{{KIT}}/draft-{{ROUND}}.md`. Two pages (see Length below). Start with the name and a heading line, then Summary, Skills, Experience, Projects, Education. Lead with what this posting cares about. Pick, order and condense facts from the master. You may leave true facts out. Use the posting's own words for skills the master backs up, so keyword filters match. Put those words in Skills and, where they fit, in a plain sentence.
+- **resume** → `{{KIT}}/draft-{{ROUND}}.md`. Two pages (see Length below). Start with the name and a heading line, then Summary, Skills, Experience, Projects, Education. Lead with what this posting cares about. Pick, order and condense facts from the master. You may leave true facts out. Use the posting's own words for skills the master backs up, so keyword filters match. Match its exact spelling: if the posting says "Vue.js", write "Vue.js", not "Vue". If it says "Node.js" or "CI/CD", write that. Put those words in Skills and, where they fit, in a plain sentence.
 - **cover-letter** → `{{KIT}}/cover-letter-{{ROUND}}.md`. Under 300 words, plain and specific, no flattery.
 - **answers** → `{{KIT}}/answers-{{ROUND}}.md`. Answer each application question found in the posting, each under 150 words.
 
