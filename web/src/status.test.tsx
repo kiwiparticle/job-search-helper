@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { ActivityRun } from './data';
-import { dismissRun, runsWithFailedSearchers, statusState, tokenNotice } from './status';
+import { runsWithFailedSearchers, statusState, tokenNotice } from './status';
 import type { RunSummary } from './model';
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
@@ -36,10 +36,8 @@ test('a finished search run with a failed searcher counts as a failure until see
 
 test('a run marked seen drops out of the failed searchers', () => {
     const run: RunSummary = { run: 'r1', finishedAt: hoursAgo(1), models: { glm: { status: 'failed' } } };
-    dismissRun('r1');
-    expect(runsWithFailedSearchers([run], 0)).toEqual([]);
-    expect(statusState([], [], null, [run])).toEqual({ kind: 'idle', count: 0 });
-    localStorage.clear();
+    expect(runsWithFailedSearchers([run], 0, ['r1'])).toEqual([]);
+    expect(statusState([], [], null, [run], ['r1'])).toEqual({ kind: 'idle', count: 0 });
 });
 
 test('tokenNotice: expired or refused is bad, 14 days or less warns, otherwise nothing', () => {

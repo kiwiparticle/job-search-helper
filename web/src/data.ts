@@ -363,3 +363,21 @@ export const useUsage = () =>
 
 // The posting check runs for every company at once, so a "Check" button anywhere waits on it.
 export const useChecking = () => useActiveRuns().some((r) => r.workflow === 'check-postings');
+
+// What the owner has seen, shared by every device (table `seen`): posting ids opened on New, run folders whose failed
+// searchers were marked seen on Status, and when Status was last opened.
+export type Seen = { new: string[]; runs: string[]; statusAt: string | null };
+export const useSeen = () => useQuery({ queryKey: ['seen'], queryFn: async (): Promise<Seen> => {
+    const d = await getApi<Partial<Seen>>('/api/seen');
+    return { new: d.new ?? [], runs: d.runs ?? [], statusAt: d.statusAt ?? null };
+} });
+
+// Marks something seen: the cache first, so the page changes at once, then D1. A failed save only brings the mark back.
+export function useMarkRead() {
+    const client = useQueryClient();
+    return useCallback((kind: 'new' | 'run' | 'status', ids: string[] = []) => {
+        client.setQueryData<Seen>(['seen'], (s) => s && (kind === 'status' ? { ...s, statusAt: new Date().toISOString() }
+            : kind === 'new' ? { ...s, new: [...s.new, ...ids] } : { ...s, runs: [...s.runs, ...ids] }));
+        act({ type: 'markRead', kind, ...(kind !== 'status' && { ids }) }).catch(() => {});
+    }, [client]);
+}

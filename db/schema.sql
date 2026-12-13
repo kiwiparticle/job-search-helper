@@ -25,3 +25,6 @@ CREATE TABLE IF NOT EXISTS gh_runs (id INTEGER PRIMARY KEY, updated TEXT NOT NUL
 CREATE INDEX IF NOT EXISTS gh_runs_active ON gh_runs (active, seen);
 -- What is left on each model plan (bin/usage.js, every 15 min): unversioned, one row per plan, replaced whole.
 CREATE TABLE IF NOT EXISTS usage (plan TEXT PRIMARY KEY, data TEXT NOT NULL);
+-- What the owner has seen, shared by every device (functions/lib/seen.js): `new` = posting ids opened on New,
+-- `run` = run folders whose failed searchers were marked seen on Status, `status` (id 'status') = when Status was last opened.
+CREATE TABLE IF NOT EXISTS seen (kind TEXT NOT NULL, id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (kind, id));

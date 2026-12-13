@@ -58,6 +58,7 @@ Database `job-search`, bound as `DB`. Schema `db/schema.sql`. Each row is one re
 | `finished_runs` | one row per finished run/ask/fill, with the change list Undo needs | the same finish batch |
 | `gh_runs` | GitHub Actions runs for Status (unversioned mirror, newest 300) | `POST /api/github-hook` |
 | `usage` | % left on each model plan, one row per plan (unversioned, replaced whole) | `bin/usage.js` |
+| `seen` | what the owner has seen, shared by every device: `new` (posting ids opened on New), `run` (failed searchers marked seen on Status), `status` (when Status was last opened); add-only, pruned after 90 days (unversioned) | page `markRead` (`functions/lib/seen.js`), read by `/api/seen` (`useSeen`) |
 
 - **Versioned writes.** Every UPDATE/DELETE names the version it read and is followed by `INSERT INTO guard (ok) SELECT 0 WHERE changes() = 0`. A moved version fails the CHECK and aborts the whole batch. `lib/store.js` `writeRows` turns that into `409 stale write`. Only write D1 through `writeRows`.
 - **Delta reads.** Each `writeRows` batch that writes companies or postings bumps `meta.seq` once, stamps those rows' `seq` and records deletes in `deleted`. `/api/companies` and `/api/postings` send `x-seq` with a full load; `?since=<seq>` returns only rows and deleted ids after it (`deltaJson`, over 700 rows says `full`). The page keeps the seq in its cache. A write that skips `writeRows` is never seen by an open page.

@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { CompanyLink } from './CompanyLink';
 import { GENERAL } from '../../../lib/ask.js';
-import { describeRun, useActivity, useCompanies, usePostings, useRuns, type ActivityRun } from '../data';
+import { describeRun, useActivity, useCompanies, useMarkRead, usePostings, useRuns, useSeen, type ActivityRun } from '../data';
 import type { RunSummary } from '../model';
 import { runModelsText, useModels } from '../models';
-import { STATUS_SEEN_KEY, dismissRun, failedSearchers, readDismissed, runsWithFailedSearchers } from '../status';
+import { failedSearchers, runsWithFailedSearchers } from '../status';
 import { ExtLink } from '../text';
 import { RecoveryProgress } from './RecoveryProgress';
 
@@ -67,11 +67,12 @@ function Section({ title, runs, state, folders }: { title: string; runs: Activit
 function FailedSearchers({ seen }: { seen: string | null }) {
     const { data: runs } = useRuns();
     const { label } = useModels();
-    const [dismissed, setDismissed] = useState(readDismissed);
+    const dismissed = useSeen().data?.runs ?? [];
+    const markRead = useMarkRead();
     const now = Date.now();
     const since = Math.max(now - 3 * DAY, Math.min(now - DAY, seen ? Date.parse(seen) : 0));
     const list = runsWithFailedSearchers(runs, since, dismissed);
-    const dismiss = (run: string) => { dismissRun(run); setDismissed(readDismissed()); };
+    const dismiss = (run: string) => markRead('run', [run]);
     return (
         <section className="status-section">
             <h2>Searchers that failed <span className="muted small count">{list.length}</span></h2>
@@ -93,20 +94,20 @@ function FailedSearchers({ seen }: { seen: string | null }) {
 }
 
 const DAY = 24 * 3600_000;
-const readSeen = () => { try { return localStorage.getItem(STATUS_SEEN_KEY); } catch { return null; } };
-
-// Opening Status (and leaving it) marks the failures shown as seen, so the bar's red dot goes out.
-const markSeen = () => { try { localStorage.setItem(STATUS_SEEN_KEY, new Date().toISOString()); } catch { /* private window */ } };
 
 export function StatusPage() {
     const { data: runs, isPending, isError } = useActivity();
     // Run folders by GitHub run id: ghUrl ends in /actions/runs/<id>.
     const folders = new Map((useRuns().data ?? []).flatMap((f) => { const id = Number(f.ghUrl?.split('/').pop()); return id ? [[id, f] as const] : []; }));
     // When the owner last looked, kept from before this visit marks it seen.
-    const [seen] = useState(readSeen);
+    // Shared by every device (useSeen); opening Status (and leaving it) marks the failures shown as seen.
+    const seenAt = useSeen().data?.statusAt;
+    const [seen, setSeen] = useState<string | null | undefined>(undefined);
+    if (seen === undefined && seenAt !== undefined) setSeen(seenAt);
+    const markRead = useMarkRead();
     // Only once the list has loaded: a failed load must not hide failures the owner never saw.
-    const loaded = Boolean(runs);
-    useEffect(() => { if (!loaded) return; markSeen(); return markSeen; }, [loaded]);
+    const loaded = Boolean(runs) && seen !== undefined;
+    useEffect(() => { if (!loaded) return; markRead('status'); return () => markRead('status'); }, [loaded, markRead]);
     if (isPending) return <p className="empty">Loading…</p>;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;
     const by = (...s: string[]) => runs.filter((r) => s.includes(r.status));
@@ -120,7 +121,7 @@ export function StatusPage() {
                     <Section title="Queued" runs={by('queued', 'waiting', 'pending', 'requested')} state={() => 'Waiting for your PC'} />
                     <Section title="Finished" runs={by('completed')} state={outcome} folders={folders} />
                 </div>
-                <aside className="status-side"><FailedSearchers seen={seen} /></aside>
+                <aside className="status-side"><FailedSearchers seen={seen ?? null} /></aside>
             </div>
         </>
     );

@@ -7,7 +7,7 @@ import { belowFloor, companyLine, dayText, FIT_LABEL, fitIndex, fingerprintScore
 import { rescoreCount } from '../../../lib/newQueue.js';
 import { JUDGE_ROLES } from '../actions';
 import { OpenAction } from './OpenAction';
-import { useAct, useActiveRuns, useCompanies, useFloor, useNewQueue, usePostings, useSchedule, useSavedGroups } from '../data';
+import { useAct, useActiveRuns, useCompanies, useFloor, useMarkRead, useNewQueue, usePostings, useSchedule, useSavedGroups, useSeen } from '../data';
 import type { Company, NewItem, Posting, SavedGroup } from '../model';
 import { ActionButton } from '../toast';
 import { CompanyPanel } from './CompanyPage';
@@ -30,16 +30,6 @@ const GROUPS: [NewItem['kind'], string, string][] = [
     ['gone', 'Postings taken down', 'The daily check found these postings gone. They stay here until you mark them seen.'],
     ['proposal', 'Proposals from your questions', ''],
 ];
-
-// Which postings the owner has opened, kept in this browser only. The first visit marks everything already
-// on the page as seen, so only jobs added later show as unread.
-const SEEN_KEY = 'new-seen';
-const loadSeen = (): Set<string> | null => {
-    try { const v = localStorage.getItem(SEEN_KEY); return v ? new Set(JSON.parse(v)) : null; } catch { return null; }
-};
-const saveSeen = (seen: Set<string>) => {
-    try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen])); } catch { /* private window: the unread mark just comes back */ }
-};
 
 // Below the two-column breakpoint (.split in style.css) the list and the picked item are separate screens:
 // picking pushes `open=1` (the item alone), and Back returns to the list where it was.
@@ -153,7 +143,12 @@ export function NewPage() {
     const recheckCount = useMemo(() => rescoreCount(companies, postings), [companies, postings]);
     const recheckAll = useMemo(() => rescoreCount(companies, postings, { wide: true }), [companies, postings]);
     const [params, setParams] = useSearchParams();
-    const [seen, setSeen] = useState(loadSeen);
+    // Which postings the owner has opened, shared by every device (useSeen). With none on file (first use, or
+    // everything pruned) the postings already here are marked seen, so only jobs added later show as unread.
+    const seenData = useSeen().data;
+    const seen = useMemo(() => (seenData?.new.length ? new Set(seenData.new) : null), [seenData]);
+    const markReadAll = useMarkRead();
+    const seeded = useRef(false);
     const item = params.get('item');
     const open = params.get('open') === '1';
     const navigate = useNavigate();
@@ -195,16 +190,15 @@ export function NewPage() {
         }
     });
     useEffect(() => {
-        if (isPending || seen) return;
-        const all = new Set(rows.flatMap((r) => (r.posting ? [r.posting.id] : [])));
-        saveSeen(all);
-        setSeen(all);
+        if (isPending || !seenData || seen || seeded.current) return;
+        const all = [...new Set(rows.flatMap((r) => (r.posting ? [r.posting.id] : [])))];
+        if (!all.length) return;
+        seeded.current = true;
+        markReadAll('new', all.slice(0, 3000));
     });
     const markRead = (id?: string) => {
         if (!id || !seen || seen.has(id)) return;
-        const next = new Set(seen).add(id);
-        saveSeen(next);
-        setSeen(next);
+        markReadAll('new', [id]);
     };
     if (isPending) return <p className="empty">Loading…</p>;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;

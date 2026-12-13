@@ -14,6 +14,7 @@ const port = Number(process.env.PORT ?? 8099);
 const { isAllowedPath, handleCompanies, handlePostings, handleHistory, handleAction, checkActionRequest } = await import(join(repo, 'functions/lib/handlers.js'));
 const { handleRecoveryStatus } = await import(join(repo, 'functions/lib/recoveryStatus.js'));
 const { handleIntake } = await import(join(repo, 'functions/lib/intake.js'));
+const { readSeen } = await import(join(repo, 'functions/lib/seen.js'));
 const { sqliteD1, applySchema } = await import(join(repo, 'test/sqliteD1.js'));
 const { writeRows } = await import(join(repo, 'lib/store.js'));
 
@@ -43,6 +44,7 @@ createServer(async (req, res) => {
         const after = u.searchParams.get('after') ?? '';
         const since = u.searchParams.get('since');
         if (u.pathname === '/api/recovery') return send(res, await handleRecoveryStatus({ db }));
+        if (u.pathname === '/api/seen') return json(res, await readSeen(db));
         if (u.pathname === '/api/intake') return send(res, await handleIntake({ db }));
         if (u.pathname === '/api/companies') return send(res, await handleCompanies({ db, after, since }));
         if (u.pathname === '/api/postings') return send(res, await handlePostings({ db, after, since }));

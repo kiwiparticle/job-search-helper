@@ -4,10 +4,10 @@ import { ModelsDialog } from './ModelsDialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
-import { useActiveRuns, useActivity, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns } from '../data';
+import { useActiveRuns, useActivity, useSeen, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns } from '../data';
 import { pageTitle } from '../pageTitle';
 import { searchAll } from '../search';
-import { STATUS_SEEN_KEY, statusState, tokenNotice } from '../status';
+import { statusState, tokenNotice } from '../status';
 import { useToast } from '../toast';
 import { StatusBar } from './StatusBar';
 import { UsageStrip } from './UsageStrip';
@@ -82,17 +82,14 @@ function Search() {
     );
 }
 
-function seenAt() {
-    try { return localStorage.getItem(STATUS_SEEN_KEY); } catch { return null; }
-}
-
 // Status: an amber dot while runs go, a red one for failures from the last day not yet seen on the Status page.
 function StatusLink() {
     const active = useActiveRuns();
     const { data: activity } = useActivity(300000);
     const { data: runs } = useRuns();
     const onStatus = useLocation().pathname === '/status';
-    const s = statusState(active, activity, onStatus ? new Date().toISOString() : seenAt(), runs);
+    const { data: seen } = useSeen();
+    const s = statusState(active, activity, onStatus ? new Date().toISOString() : seen?.statusAt ?? null, runs, seen?.runs);
     const words = `${s.count} ${s.kind}`;
     return (
         <NavLink to="/status" className="bar-link">

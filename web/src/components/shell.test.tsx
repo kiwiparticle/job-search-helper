@@ -101,7 +101,6 @@ test('More lists Runs and Master; Kits is a top-level tab', async () => {
 });
 
 test('the Status link shows a failed run from the last day until Status is opened', async () => {
-    localStorage.removeItem('status-seen');
     const run = { id: 1, workflow: 'search', status: 'completed', conclusion: 'failure', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), url: '' };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
         if (url === '/api/activity') return new Response(JSON.stringify({ runs: [run] }));
@@ -118,8 +117,9 @@ test('the Status link shows a failed run from the last day until Status is opene
 });
 
 test('opening Status while activity fails to load marks nothing seen', async () => {
-    localStorage.removeItem('status-seen');
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const posted: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') posted.push(String(init.body));
         if (url === '/api/activity') return new Response('down', { status: 500 });
         if (url === '/api/companies') return new Response(lines(data));
         if (url === '/api/postings') return new Response(lines(postings));
@@ -128,7 +128,7 @@ test('opening Status while activity fails to load marks nothing seen', async () 
     const router = open('/status');
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load");
     await router.navigate('/new');
-    expect(localStorage.getItem('status-seen')).toBeNull();
+    expect(posted).toEqual([]);
 });
 
 test('old routes redirect', async () => {

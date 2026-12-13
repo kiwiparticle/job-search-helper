@@ -18,18 +18,24 @@ let activeRuns: unknown[] = [];
 let companies: Company[] = [];
 let postings: Posting[] = [];
 const posts: Record<string, unknown>[] = [];
+const reads: string[][] = []; // markRead calls, kept out of `posts`
+let seenNew: string[] = []; // the `seen` table's New marks, shared by every page load as on the server
 beforeEach(() => {
     posts.length = 0;
+    reads.length = 0;
+    seenNew = ['older']; // not a first visit: no seeding marks in `posts`
     registry = {};
     tune = [];
     activeRuns = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === 'POST') {
             const body = JSON.parse(String(init.body));
+            if (body.type === 'markRead') { seenNew = [...seenNew, ...body.ids]; reads.push(body.ids); return new Response('{"ok":true}'); }
             posts.push(body);
             return new Response('{"ok":true}');
         }
         if (url === '/api/companies') return new Response(lines(companies));
+        if (url === '/api/seen') return new Response(JSON.stringify({ new: seenNew, runs: [], statusAt: null }));
         if (url === '/api/postings') return new Response(lines(postings));
         if (url === '/api/tune') return new Response(lines(tune));
         if (url === '/api/status') return new Response(JSON.stringify({ runs: activeRuns }));
@@ -430,8 +436,8 @@ test('Companies and Jobs: search, size and ownership filter on the company facts
     expect(screen.getByText('Platform Engineer')).toBeInTheDocument();
 });
 
-test('Unread: first visit marks existing jobs read, a job added later is unread until opened', async () => {
-    localStorage.clear();
+test('Unread: first visit marks existing jobs read, a job added later is unread until opened, on every device', async () => {
+    seenNew = [];
     companies = [company()];
     postings = [lead({ firstRun: '2026-11-18-tracked-142633' })];
     const view = wrap(<NewPage />);
@@ -444,6 +450,10 @@ test('Unread: first visit marks existing jobs read, a job added later is unread 
     expect(fresh).toHaveClass('unread');
     await userEvent.click(within(fresh).getByRole('button', { name: /Fresh Role/ }));
     await waitFor(() => expect(fresh).not.toHaveClass('unread'));
+    expect(reads).toEqual([['p1'], ['p2']]);
+    // Another device (a fresh page load) reads the same marks.
+    wrap(<NewPage />);
+    await waitFor(() => expect(document.querySelectorAll('.queue li.unread')).toHaveLength(0));
 });
 
 test('while a tracked run is active the Judge roles button gives way to a status line', async () => {

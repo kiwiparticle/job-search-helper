@@ -10,6 +10,7 @@ import { postingId } from '../../lib/postingId.js';
 import { CHAIN_BATCHES } from '../../lib/chain.js';
 import { registryText, setEnabled } from '../../lib/modelsText.js';
 import { SETTINGS, applySettings } from '../../lib/settings.js';
+import { markSeen } from './seen.js';
 
 const WORKFLOWS = ['daily', 'tracked', 'links', 'culture', 'vertical', 'reconcile', 'directed'];
 // The board resolver is a script workflow with no run folder, so it stays out of RUN_RE.
@@ -210,6 +211,11 @@ const MAX_EACH = 15;
 const modelInputs = (b) => ({ ...(b.searchers && { searchers: b.searchers.join(',') }), ...(b.reviewer && { reviewer: b.reviewer }) });
 
 const actions = {
+    // Marks shared by every device: opened on New, failed searchers seen, Status opened (functions/lib/seen.js).
+    async markRead(b, { db }) {
+        const err = await markSeen(db, { kind: b.kind, ids: b.ids });
+        return err ? bad(err) : json(200, { ok: true });
+    },
     async run(b, { gh }) {
         if (b.workflow !== RESOLVE && b.workflow !== SWEEP && b.workflow !== TUNE && b.workflow !== TRIAGE && b.workflow !== RESCORE && b.workflow !== RECOVERY && b.workflow !== FIND_BOARDS && b.workflow !== CLASSIFY && !WORKFLOWS.includes(b.workflow)) return bad('unknown workflow');
         // A topic names the verticals for a vertical sweep, or is the owner's direction for a directed search (required there).
