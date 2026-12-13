@@ -590,6 +590,17 @@ test('the kit list shows created and updated dates, newest update first; Created
     expect(await roles()).toEqual([expect.stringMatching(/^Staff Engineer/), expect.stringMatching(/^Principal/)]);
 });
 
+test('the kit page shows new questions when its review ends, even with another run still going', async () => {
+    const run = (title: string) => ({ workflow: 'x', title, status: 'in_progress', startedAt: '2026-11-17T10:00:00Z', url: 'https://x/1' });
+    status = [run('review Acme | Staff Engineer'), run('search daily')];
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    await waitFor(() => expect(client.getQueryData(['status'])).toHaveLength(2));
+    status = [run('search daily')];
+    kitQuestions = [{ question: 'Led a migration?' }];
+    await client.invalidateQueries({ queryKey: ['status'] });
+    expect(await screen.findByLabelText('Your answer to: Led a migration?')).toBeInTheDocument();
+});
+
 test('Ctrl-Enter in a question answer saves it', async () => {
     kitQuestions = [{ question: 'Led a migration?' }];
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');

@@ -1,7 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { dataUrl, getBlob, getJson, getText } from '../api';
-import { useAct, useCompanies, usePostings, useSupplement, useWorking } from '../data';
+import { describeRun, useAct, useActiveRuns, useCompanies, usePostings, useSupplement, useWorking } from '../data';
 import { whenText } from '../format';
 import type { Company } from '../model';
 import { ActionsMenu } from './Actions';
@@ -10,7 +11,6 @@ import { Working } from './CompanyPage';
 import { useWriteUp } from './JobPage';
 import { PostingLink, RichText } from '../text';
 import { ActionButton, useAction, useToast } from '../toast';
-import { StatusBar } from './StatusBar';
 import { LinkRow } from './Tags';
 import { Button, Check, Choice, Fold } from './ui';
 import { useModels } from '../models';
@@ -90,12 +90,21 @@ function NewKitForm({ onStarted }: { onStarted: (kit: Pending) => void }) {
     );
 }
 
-// Polls run status on kit pages and reloads the page's data when a run ends.
-function useKitStatus(load: () => void) {
+// Reloads the page's data when the runs it cares about end, even while other runs keep going.
+const KIT_RUN = /^(kit|review|revise|piece) /;
+function useKitStatus(load: () => void, matches: (title: string) => boolean) {
     const toast = useToast();
-    const [poke, setPoke] = useState(0);
-    const bar = <StatusBar silent poke={poke} onDone={() => { toast('Finished. Refreshing.'); load(); }} />;
-    return { bar, started: () => setTimeout(() => setPoke((x) => x + 1), 4000) };
+    const client = useQueryClient();
+    const count = useActiveRuns().filter((r) => matches(r.title ?? '')).length;
+    const was = useRef(0);
+    const reload = useRef(load);
+    reload.current = load;
+    useEffect(() => {
+        if (was.current && !count) { toast('Finished. Refreshing.'); reload.current(); }
+        was.current = count;
+    }, [count, toast]);
+    // Ask for a fresh status look once GitHub has had time to list the new run.
+    return { started: () => setTimeout(() => client.invalidateQueries({ queryKey: ['status'] }), 4000) };
 }
 
 // "Starting…" until GitHub lists the run, then the run's own working line.
@@ -122,7 +131,7 @@ export function KitsPage() {
         })));
     }, []);
     useEffect(() => { load(); }, [load]);
-    const { bar, started } = useKitStatus(load);
+    const { started } = useKitStatus(load, (t) => KIT_RUN.test(t));
     const [params, setParams] = useSearchParams();
     // The form opens itself when a job sent its company and role here; otherwise it waits behind New kit.
     const [formOpen, setFormOpen] = useState(params.has('company'));
@@ -144,7 +153,6 @@ export function KitsPage() {
     );
     return (
         <main className="page">
-            {bar}
             <header className="top">
                 <h1>Application kits</h1>
                 {!formOpen && <Button className="primary" onClick={() => setFormOpen(true)}>New kit</Button>}
@@ -243,7 +251,10 @@ export function KitPage() {
         setData({ meta, kit, critique, files: names, draftAt, reviews: reviews.filter((r) => r.text) });
     }, [dir]);
     useEffect(() => { if (NAME_RE.test(name)) load(); }, [name, load]);
-    const { bar, started } = useKitStatus(load);
+    const { started } = useKitStatus(load, (t) => {
+        const d = describeRun(t);
+        return !!d && KIT_RUN.test(t) && d.company.toLowerCase() === (data?.meta.company ?? '').toLowerCase() && (!d.role || d.role.toLowerCase() === (data?.meta.role ?? '').toLowerCase());
+    });
     const act = useAct();
     useEffect(() => { document.title = data?.meta.company ? `${data.meta.company}, ${data.meta.role ?? 'kit'} · Kit · Job search` : 'Kit · Job search'; }, [data?.meta.company, data?.meta.role]);
     const companies = useCompanies().data ?? [];
@@ -272,7 +283,6 @@ export function KitPage() {
 
     return (
         <main className="page">
-            {bar}
             <Link to="/kits">Back to kits</Link>
             <header className="top">
                 <div>
