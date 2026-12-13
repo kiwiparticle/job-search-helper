@@ -20,6 +20,7 @@ const TRIAGE = 'triage';
 const RESCORE = 'rescore';
 const RECOVERY = 'recovery';
 const FIND_BOARDS = 'find-boards';
+const CLASSIFY = 'classify';
 const RUN_RE = /^\d{4}-\d{2}-\d{2}-(daily|tracked|links|culture|vertical|reconcile|job|directed)(-\d{4,6})?$/;
 const PIECES_RE = /^(resume|cover-letter|answers)(,(resume|cover-letter|answers))*$/;
 
@@ -210,7 +211,7 @@ const modelInputs = (b) => ({ ...(b.searchers && { searchers: b.searchers.join('
 
 const actions = {
     async run(b, { gh }) {
-        if (b.workflow !== RESOLVE && b.workflow !== SWEEP && b.workflow !== TUNE && b.workflow !== TRIAGE && b.workflow !== RESCORE && b.workflow !== RECOVERY && b.workflow !== FIND_BOARDS && !WORKFLOWS.includes(b.workflow)) return bad('unknown workflow');
+        if (b.workflow !== RESOLVE && b.workflow !== SWEEP && b.workflow !== TUNE && b.workflow !== TRIAGE && b.workflow !== RESCORE && b.workflow !== RECOVERY && b.workflow !== FIND_BOARDS && b.workflow !== CLASSIFY && !WORKFLOWS.includes(b.workflow)) return bad('unknown workflow');
         // A topic names the verticals for a vertical sweep, or is the owner's direction for a directed search (required there).
         if (b.workflow === 'directed' && !str(b.topic, 2000)) return bad('a directed search needs a direction');
         if (b.topic != null && b.topic !== '' && b.workflow !== 'directed' && (b.workflow !== 'vertical' || !str(b.topic, 3000))) return bad('bad topic');
@@ -225,6 +226,7 @@ const actions = {
         if (b.workflow === RECOVERY) { await gh.dispatch('recovery.yml', {}); return json(202, { ok: true }); }
         if (b.workflow === RESCORE) { await gh.dispatch('rescore.yml', b.scope === 'wide' ? { scope: 'wide' } : {}); return json(202, { ok: true }); }
         if (b.workflow === FIND_BOARDS) { await gh.dispatch('find-boards.yml', {}); return json(202, { ok: true }); }
+        if (b.workflow === CLASSIFY) { await gh.dispatch('classify.yml', {}); return json(202, { ok: true }); }
         if (b.workflow === TRIAGE) { await gh.dispatch('triage.yml', {}); return json(202, { ok: true }); }
         if (b.workflow === RESOLVE) { await gh.dispatch('resolve-links.yml', {}); return json(202, { ok: true }); }
         // One search per picked vertical, all started at once, each spending the whole run on its vertical.
@@ -539,7 +541,7 @@ const actions = {
     },
 };
 
-for (const name of ['setStance', 'setLinks', 'setCulture', 'setNote', 'setFlag', 'setSweep', 'skipJob', 'markApplied', 'setOutcome', 'setStage', 'setNextStep', 'setSendTo', 'deleteApplication', 'addPostingLink',
+for (const name of ['setStance', 'setLinks', 'setCulture', 'setNote', 'setFlag', 'setSweep', 'setVertical', 'skipJob', 'markApplied', 'setOutcome', 'setStage', 'setNextStep', 'setSendTo', 'deleteApplication', 'addPostingLink',
     'keepCompany', 'applyProposal', 'dismissProposal']) actions[name] = onCompany(O[name]);
 actions.addJob = addJob;
 

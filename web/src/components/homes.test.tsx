@@ -39,6 +39,7 @@ beforeEach(() => {
         if (url.includes('index.json')) return new Response('[{"run":"r1"}]');
         if (url.includes('schedule.json')) return new Response('{"tracked":{"days":null,"hours":[10]}}');
         if (url.includes('profile.json')) return new Response('{"payFloor":170000,"currency":"USD"}');
+        if (url.includes('verticals.json')) return new Response('[{"name":"Digital fabrication and CNC (CAD/CAM)","group":"Core"}]');
         if (url.includes('reasons.json')) return new Response(JSON.stringify({ skip: ['Pay too low', 'Not remote'], save: ['Great domain'] }));
         return new Response('[]');
     }));
@@ -397,7 +398,7 @@ test('Companies: sorts by a number column and filters on a minimum fingerprint',
 });
 
 test('Companies and Jobs: search, size and ownership filter on the company facts', async () => {
-    companies = [company({ name: 'A Co', key: 'a', size: '20 people', funding: 'Bootstrapped', domain: 'CNC software' }), company({ name: 'B Co', key: 'b', size: '500 employees', funding: '' })];
+    companies = [company({ name: 'A Co', key: 'a', size: '20 people', funding: 'Bootstrapped', domain: 'CNC software', vertical: 'Digital fabrication and CNC (CAD/CAM)' }), company({ name: 'B Co', key: 'b', size: '500 employees', funding: '', vertical: 'Renamed one' })];
     postings = [lead({ id: 'pa', companyKey: 'a', role: 'Staff Engineer' }), lead({ id: 'pb', companyKey: 'b', leadKey: 'kb', role: 'Platform Engineer' })];
     const view = wrap(<CompaniesPage />);
     const names = () => screen.getAllByRole('row').slice(1).map((r) => r.querySelector('strong')?.textContent);
@@ -406,6 +407,14 @@ test('Companies and Jobs: search, size and ownership filter on the company facts
     expect(names()).toEqual(['A Co']);
     await userEvent.clear(screen.getByRole('searchbox'));
     await userEvent.click(screen.getByRole('combobox', { name: 'Ownership' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Unknown' }));
+    expect(names()).toEqual(['B Co']);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Ownership' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Any' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Vertical' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Digital fabrication and CNC' }));
+    expect(names()).toEqual(['A Co']);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Vertical' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Unknown' }));
     expect(names()).toEqual(['B Co']);
     view.unmount();

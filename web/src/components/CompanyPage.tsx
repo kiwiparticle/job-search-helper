@@ -20,7 +20,8 @@ import { OpenAction } from './OpenAction';
 import { FILL_FACTS, RULE_OUT } from '../actions';
 import { ActionModal } from './ActionModal';
 import { Notes } from './Notes';
-import { Button, Fold, Tip } from './ui';
+import { Button, Choice, Fold, Tip } from './ui';
+import { shortVertical, useVertical } from './CompanyFilters';
 
 const STANCES: [Stance, string, string, string][] = [
     ['Watching', 'Watching', 'Watching', 'Track this company. Its job board is checked twice a day, or a run opens its careers page about once a week.'],
@@ -153,6 +154,7 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
     const act = useAct();
     const checking = useChecking();
     const [form, setForm] = useState<'culture' | null>(null);
+    const vertical = useVertical();
     const postings = (usePostings().data ?? []).filter((p) => p.companyKey === company.key).reverse();
     const careers = safeHref(company.careersUrl);
     const jobsBoard = safeHref(company.jobsUrl);
@@ -257,12 +259,20 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
     </>;
     const boxes = <>{status}<CompanyKits company={company} /></>;
 
+    // Set by the classify run; the owner's pick sticks.
+    const verticalRow = (
+        <div className="wide"><dt>Vertical</dt><dd>
+            <Choice label="Vertical" value={vertical.of(company)} onChange={(v) => act({ type: 'setVertical', company: company.name, vertical: v }, v ? `${company.name}: ${shortVertical(v)}.` : `${company.name}: vertical cleared.`)}
+                options={[{ value: '', label: 'Not set' }, ...vertical.names.map((n) => ({ value: n, label: shortVertical(n) }))]} />
+        </dd></div>
+    );
+
     if (inPane) return (
         <div className="company-body">
             <Notes company={company} />
             <dl className="overview">
                 {company.domain && <div className="wide"><dt>What they do</dt><dd><RichText text={company.domain} /></dd></div>}
-                {company.vertical && <div className="wide"><dt>Vertical</dt><dd>{company.vertical}</dd></div>}
+                {verticalRow}
                 <div><dt>Age</dt><dd>{companyAge(company.founded) || <span className="muted">not recorded{company.size && <> {fill('Fill in')}</>}</span>}</dd></div>
                 <div><dt>Size</dt><dd>{company.size || <span className="muted">not recorded {fill('Fill in company facts')}</span>}</dd></div>
                 {company.funding && <div><dt>Funding</dt><dd>{company.funding}</dd></div>}
@@ -310,7 +320,7 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
             <div className="job-cols">
                 <div>
                     {jobs}
-                    <div className="section"><h3>Facts</h3><dl className="overview">{factRows}</dl></div>
+                    <div className="section"><h3>Facts</h3><dl className="overview">{verticalRow}{factRows}</dl></div>
                     <Timeline company={company} postings={postings} />
                 </div>
                 <div>

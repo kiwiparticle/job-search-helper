@@ -1,6 +1,8 @@
 # Company vertical: set it everywhere, backfill, filter on it
 
-Status: draft, waiting on the owner.
+Status: built 2026-12-12. Sonnet (the search default) sorts; daily schedule plus Run now.
+
+**Changed while building:** no search-prompt or fill change. The daily classify run catches every new company whatever added it, so one path sets verticals instead of three. Vertical runs still fill an empty company's vertical with the run's assigned vertical, as before.
 
 ## Problem
 

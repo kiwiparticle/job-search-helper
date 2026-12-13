@@ -24,17 +24,18 @@ export const WORKFLOWS: { id: string; label: string; about: string; models: bool
     { id: 'tune', label: 'Tune search rules', about: 'Suggests edits to your search rules from your skip and save reasons.', models: false },
     { id: 'triage', label: 'Triage new board roles', about: 'A model reads each swept posting and drops the ones that don\'t fit. Runs after each sweep.', models: false },
     { id: 'rescore', label: 'Re-score saved jobs', about: 'Scores saved and flagged jobs again against your current rules. No web search.', models: false },
+    { id: 'classify', label: 'Sort companies by vertical', about: 'Puts each company without a vertical into one of your verticals, from what it does. No web search.', models: false },
     { id: 'recovery', label: 'Recover overlooked jobs', about: 'Revisits roles models passed on or the filter dropped, ten at a time.', models: false },
 ];
 type Row = (typeof WORKFLOWS)[number];
 
 // The workflow name GitHub reports for the script rows (the workflow file's `name:`).
-const ACTIVITY_NAME: Record<string, string> = { sweep: 'sweep', resolve: 'resolve-links', tune: 'tune', triage: 'triage', rescore: 'rescore', 'find-boards': 'find-boards', recovery: 'recovery' };
+const ACTIVITY_NAME: Record<string, string> = { sweep: 'sweep', resolve: 'resolve-links', tune: 'tune', triage: 'triage', rescore: 'rescore', 'find-boards': 'find-boards', recovery: 'recovery', classify: 'classify' };
 
 const SEARCH_GROUPS = [
     { name: 'Find new opportunities', ids: ['daily', 'culture', 'vertical', 'vertical-preferred'] },
     { name: 'Review and recover', ids: ['recovery', 'tracked', 'triage', 'rescore'] },
-    { name: 'Maintain sources', ids: ['sweep', 'links', 'resolve', 'find-boards', 'reconcile', 'tune'] },
+    { name: 'Maintain sources', ids: ['sweep', 'links', 'resolve', 'find-boards', 'reconcile', 'tune', 'classify'] },
 ];
 
 // Both vertical rows run workflow `vertical`; the Preferred one is told apart by its `group` (finished) or run title (running).

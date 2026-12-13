@@ -98,7 +98,8 @@ export type Company = {
     passedSeen?: string; // the verdict the owner marked read on the Passed page
     fingerprint: string;
     domain: string;
-    vertical?: string; // the vertical run that first found it, from data/verticals.json
+    vertical?: string; // what it does: a name from data/verticals.json or Other (lib/classify.js); anything else counts as unset
+    verticalBy?: 'owner'; // the owner picked it; runs leave it alone
     awards: string;
     reason: string;
     recheckTrigger: string;

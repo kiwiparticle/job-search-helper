@@ -63,7 +63,7 @@ Database `job-search`, bound as `DB`. Schema `db/schema.sql`. Each row is one re
 - **Delta reads.** Each `writeRows` batch that writes companies or postings bumps `meta.seq` once, stamps those rows' `seq` and records deletes in `deleted`. `/api/companies` and `/api/postings` send `x-seq` with a full load; `?since=<seq>` returns only rows and deleted ids after it (`deltaJson`, over 700 rows says `full`). The page keeps the seq in its cache. A write that skips `writeRows` is never seen by an open page.
 - **Page writes:** read the rows, run a pure function from `lib/ownerActions.js`, write naming the versions. One retry, then "Someone else changed the data at the same moment. Nothing was saved."
 - **Run patches apply once:** only when the run's `finished_runs` row is absent; otherwise the report is rebuilt from the stored result. Deleting the row re-applies.
-- **Token:** `CLOUDFLARE_API_TOKEN` (GitHub secret, D1 edit only) goes only to trusted script steps: search `setup`/`finish`, recover-dropped, ask/fill/triage/find-boards `prepare`/`finish`, check-postings, resolve-links, sweep, merge-master, tune `prepare`/`finish`, rescore `prepare`/`finish`, tune-apply, usage. Never to a job that runs a model.
+- **Token:** `CLOUDFLARE_API_TOKEN` (GitHub secret, D1 edit only) goes only to trusted script steps: search `setup`/`finish`, recover-dropped, ask/fill/triage/find-boards `prepare`/`finish`, check-postings, resolve-links, sweep, merge-master, tune `prepare`/`finish`, rescore `prepare`/`finish`, classify `prepare`/`finish`, tune-apply, usage. Never to a job that runs a model.
 - **New table:** add it to `TABLES`, the `writeRows` table list and the UNIQUE regex in `lib/store.js`, plus `db/schema.sql`. Run `npx wrangler d1 execute job-search --remote --file db/schema.sql` before `pnpm run deploy`.
 - **Backup:** `check-postings.yml` (twice daily) exports `data/*.jsonl` and commits. D1 Time Travel covers 7 days. There is no loader from the export back to D1.
 
@@ -142,6 +142,13 @@ Run folders: `runs/YYYY-MM-DD-<workflow>-HHMMSS`. `job` runs screen one posting 
 - Rescore and follow-up run `run-model.sh` with `NO_WEB=1` (claude and codex lose their web tools; opencode and agy don't).
 - A local model set as `defaults.searches.rescore` is not trimmed for its context budget, so it may refuse; the run then fails with "did not finish ok".
 - Guards: the fingerprint text is skipped (counted) for a company with an active application or Ruled out, or whose fingerprint changed since prepare. Text must start with its score.
+
+### Classify (company verticals)
+
+- `classify.yml` (scheduled daily in `data/schedule.json`, or Run now in Searches): `bin/classify-prepare.js` (`lib/classify.js`) lists companies whose `vertical` is not a current `data/verticals.json` name or `Other` (`isVertical` in `lib/companies.js`) and not owner-set (`verticalBy: 'owner'`), tracked first, 300 a run (`CLASSIFY_BATCH`); none means the model never runs. The model (`defaults.searches.classify`, else the search default) reads only `name`, `domain` and 400 chars of `facts`, `NO_WEB=1`, and writes `classify.json`.
+- `bin/classify-finish.js` writes `vertical` where it is still unset, once per run (`classify:<at>`), one retry on 409. It prints `next=1` while companies are left and the batch wrote any; the workflow dispatches itself (`batches`, 15 runs at most). Writes protected companies too: it is a label, not a judgement.
+- Renaming a vertical makes its companies unset again; the next run re-sorts them. Vertical runs still set the assigned vertical on a lead's empty company (`lib/postings.js`). The owner sets one with `setVertical` (company page); runs never change it after.
+- The filter row (`CompanyFilters.tsx`) filters by short name (text before ` (`).
 
 ### Ask, fill, kits, supplement
 
