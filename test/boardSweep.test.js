@@ -216,6 +216,15 @@ test('boardOf: rippling, workday, paylocity, gem, smartrecruiters, recruitee, pe
     for (const u of ['https://recruiting.paylocity.com/recruiting/jobs/Details/4440189/X', 'https://www.recruitee.com/x', 'https://ats.rippling.com/']) assert.equal(boardOf(u), null, u);
 });
 
+test('boardOf + fetchRoles: a SmartRecruiters brand filter reaches the API', async () => {
+    const b = boardOf('https://jobs.smartrecruiters.com/NemetschekSE2?custom_field.6acf6300c38936e142f75020=37153576&utm=x');
+    assert.deepEqual(b, { kind: 'smartrecruiters', slug: 'NemetschekSE2', filter: 'custom_field.6acf6300c38936e142f75020=37153576' });
+    const seen = [];
+    const fetchImpl = async (u) => (seen.push(u), { status: 200, headers: new Headers(), json: async () => ({ content: [{ id: '1', name: 'Senior Engineer' }] }) });
+    const roles = await fetchRoles(b, { fetchImpl, lookup: async () => [{ address: '8.8.8.8' }] });
+    assert.deepEqual([seen, roles.length], [['https://api.smartrecruiters.com/v1/companies/NemetschekSE2/postings?limit=100&custom_field.6acf6300c38936e142f75020=37153576'], 1]);
+});
+
 test('fetchRoles: workday pages, paylocity page data, teamtailor rss, applytojob links', async () => {
     const lookup = async () => [{ address: '8.8.8.8' }];
     const ok = (body) => ({ status: 200, headers: new Headers(), json: async () => body, text: async () => body });
