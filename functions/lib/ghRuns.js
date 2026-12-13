@@ -72,7 +72,8 @@ export async function handleHook(request, { db, secret }) {
         const quiet = QUIET.includes(p.workflow?.name ?? r.name);
         if (quiet && r.conclusion === 'success') await db.prepare('DELETE FROM gh_runs WHERE id = ?').bind(r.id).run();
         else if (!quiet || r.status === 'completed') await putRun(db, r, p.workflow?.name).run();
-        if (r.status === 'completed') await db.prepare('DELETE FROM gh_runs WHERE id < (SELECT id FROM gh_runs ORDER BY id DESC LIMIT 1 OFFSET ?)').bind(KEEP).run();
+        // The prune reads ~300 rows; 1 completed run in 20 keeps the table near KEEP for a twentieth of the reads.
+        if (r.status === 'completed' && Math.random() < 0.05) await db.prepare('DELETE FROM gh_runs WHERE id < (SELECT id FROM gh_runs ORDER BY id DESC LIMIT 1 OFFSET ?)').bind(KEEP).run();
     } else if (event === 'workflow_job' && p.workflow_job) {
         const j = p.workflow_job;
         const at = j.completed_at ?? j.started_at ?? j.created_at ?? new Date().toISOString();

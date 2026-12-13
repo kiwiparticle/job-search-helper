@@ -1,9 +1,30 @@
 // A D1-shaped db over Cloudflare's REST API: POST .../d1/database/<id>/query with {sql, params} or {batch: [...]}.
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+// loadAll's table cache on the runner's disk, shared by every run on the machine (see loadAll in lib/store.js).
+export function fileCache(dir) {
+    const file = (table) => join(dir, `${table}.json`);
+    return {
+        get: async (table) => { try { return JSON.parse(readFileSync(file(table), 'utf8')); } catch { return null; } },
+        put: async (table, value) => {
+            mkdirSync(dir, { recursive: true });
+            const tmp = `${file(table)}.${process.pid}.tmp`; // two runs at once: each renames a whole file into place
+            writeFileSync(tmp, JSON.stringify(value));
+            renameSync(tmp, file(table));
+        },
+        clear: async () => rmSync(dir, { recursive: true, force: true }),
+    };
+}
+
 export function fromEnv(env = process.env) {
     const names = ['CLOUDFLARE_ACCOUNT_ID', 'D1_DATABASE_ID', 'CLOUDFLARE_API_TOKEN'];
     const missing = names.filter((n) => !env[n]);
     if (missing.length) throw new Error(`Missing environment variable(s): ${missing.join(', ')}`);
-    return d1rest({ accountId: env.CLOUDFLARE_ACCOUNT_ID, databaseId: env.D1_DATABASE_ID, token: env.CLOUDFLARE_API_TOKEN });
+    const db = d1rest({ accountId: env.CLOUDFLARE_ACCOUNT_ID, databaseId: env.D1_DATABASE_ID, token: env.CLOUDFLARE_API_TOKEN });
+    db.cache = fileCache(join(env.D1_CACHE_DIR || join(homedir(), '.cache', 'job-search-d1'), env.D1_DATABASE_ID));
+    return db;
 }
 
 export function d1rest({ accountId, databaseId, token, fetchImpl = fetch }) {

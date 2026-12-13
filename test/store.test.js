@@ -122,3 +122,21 @@ test('delta: rows written and ids deleted after a seq; a stale batch leaves the 
     await writeRows(db, { companies: [{ id: 'c', version: null, record: { key: 'c' } }] });
     assert.deepEqual(JSON.parse(await deltaJson(db, 'companies', 0, { limit: 1 })), { full: true }); // a and c changed
 });
+
+test('loadAll with a cache reads only rows changed since, and matches a full read', async () => {
+    const db = await fresh();
+    const mem = new Map();
+    const cached = Object.assign(Object.create(db), { cache: { get: async (t) => mem.get(t) ?? null, put: async (t, v) => mem.set(t, v), clear: async () => mem.clear() } });
+    await ins(db, 'b'); await ins(db, 'a'); await ins(db, 'c');
+    assert.deepEqual(await loadAll(cached, 'companies'), await loadAll(db, 'companies'));
+    await writeRows(db, { companies: [{ id: 'a', version: 1, record: { n: 2 } }, { id: 'b', version: 1, record: null }] });
+    await ins(db, 'd');
+    const reads = [];
+    const spy = Object.assign(Object.create(cached), { prepare: (sql) => { reads.push(sql); return db.prepare(sql); } });
+    assert.deepEqual(await loadAll(spy, 'companies'), await loadAll(db, 'companies'));
+    assert.ok(!reads.some((q) => /ORDER BY key$/.test(q)), 'no full read');
+    await writeRows(db, { companies: [{ id: 'b', version: null, record: { n: 5 } }] }); // re-added after its delete
+    assert.deepEqual(await loadAll(cached, 'companies'), await loadAll(db, 'companies'));
+    await assert.rejects(writeRows(cached, { companies: [{ id: 'a', version: 1, record: { n: 9 } }] }), stale);
+    assert.equal(mem.size, 0, 'a stale write clears the cache');
+});

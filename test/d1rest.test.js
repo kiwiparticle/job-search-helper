@@ -46,3 +46,15 @@ test('API error carries status and the D1 code', async () => {
     const { db } = fake({ success: false, errors: [{ code: 7500, message: 'boom' }] }, 400);
     await assert.rejects(db.prepare('x').all(), (e) => e.status === 400 && e.code === 7500);
 });
+
+test('fileCache keeps a table on disk until cleared', async () => {
+    const { fileCache } = await import('../bin/d1rest.js');
+    const { mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const c = fileCache(`${mkdtempSync(`${tmpdir()}/d1c-`)}/db`);
+    assert.equal(await c.get('companies'), null);
+    await c.put('companies', { seq: 3, rows: [['a', 1, '{}']] });
+    assert.deepEqual(await c.get('companies'), { seq: 3, rows: [['a', 1, '{}']] });
+    await c.clear();
+    assert.equal(await c.get('companies'), null);
+});

@@ -184,8 +184,10 @@ async function changeSupplement(db, id, fn) {
 async function coverageOf(db, b) {
     const role = String(b.role ?? '').trim();
     const id = postingId({ url: b.url, company: b.company, role });
-    const row = await db.prepare("SELECT data FROM postings WHERE id = ?1 OR (json_extract(data, '$.companyKey') = ?2 AND json_extract(data, '$.leadKey') = ?3) LIMIT 1")
-        .bind(id, companyKey(b.company), leadKey(b.company, role)).first();
+    // By id first: one row read. The json_extract match reads the whole table (~8k rows), so only when the id misses.
+    const row = await db.prepare('SELECT data FROM postings WHERE id = ?').bind(id).first()
+        ?? await db.prepare("SELECT data FROM postings WHERE json_extract(data, '$.companyKey') = ?1 AND json_extract(data, '$.leadKey') = ?2 LIMIT 1")
+            .bind(companyKey(b.company), leadKey(b.company, role)).first();
     const p = row && JSON.parse(row.data);
     if (!p || ['owner', 'application', 'migration'].includes(p.source)) return 'unseen';
     if (p.filteredBy != null || p.triage?.keep === false) return 'filtered';
