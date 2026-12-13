@@ -15,7 +15,7 @@ export const WORKFLOWS: { id: string; label: string; about: string; models: bool
     { id: 'tracked', label: 'Review tracked companies', about: 'Judges new roles the sweep found, and checks the careers pages of your leads and applications.', models: true },
     { id: 'links', label: 'Find careers links', about: 'Finds the careers page and job board of companies that have none on file.', models: true },
     { id: 'culture', label: 'Find good-culture employers', about: 'Works through your culture sources for companies with long tenure, public handbooks and steady customers.', models: true },
-    { id: 'vertical', label: 'Search by industry', about: 'Each run takes the next industries from your Top group, the ones searched longest ago, so each gets a turn. Settings sets how many per run.', models: true },
+    { id: 'vertical', label: 'Search by industry', about: 'Each run takes the next industries from your first group, the ones searched longest ago, so each gets a turn. Settings sets how many per run.', models: true },
     { id: 'vertical-preferred', label: 'Search preferred industries', about: 'The same turn-taking, through your Preferred industries instead.', models: true },
     { id: 'reconcile', label: 'Weekly record check', about: 'Checks every company record against its history and flags missing re-checks.', models: true },
     { id: 'sweep', label: 'Sweep job boards', about: 'Lists new roles from tracked companies\' boards and remote-job feeds.', models: false, script: true },
