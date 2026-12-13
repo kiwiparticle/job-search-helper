@@ -793,3 +793,4 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 .pips.sq i { width: 8px; height: 8px; }
 .pips.sq i.on { background: var(--ink-2); }
 .pips-word { margin-left: var(--s2); color: var(--ink-2); }
+@media (max-width: 600px) { .stage { flex-basis: 28%; padding: var(--s2) var(--s3); } .stage-n { font-size: 20px; } .stage-closed { flex-basis: 100%; } }
