@@ -11,6 +11,8 @@ test('finds ranges in common shapes', () => {
     yes('$120-140k', '$120-140k');
     yes('between $ 150,000 and $180,000 USD', '$ 150,000 and $180,000');
     yes('<p>Salary: $165000-$190000</p>', '$165000-$190000');
+    yes('Salary: $150,000 USD - $250,000 USD', '$150,000 USD - $250,000');
+    yes('base pay $150,000.00/yr - $250,000.00/yr', '$150,000.00/yr - $250,000.00');
 });
 
 test('finds a lone figure only next to a pay word', () => {

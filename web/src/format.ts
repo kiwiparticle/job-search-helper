@@ -106,7 +106,7 @@ const posted = (pay: string): string => (/\d/.test(pay) ? pay : '');
 
 // Pay for a list row: the first range (else the first dollar amount) only, "Est. ..." for an unverified estimate, or a plain "No salary posted".
 export function shortPay(p: { pay: string; payEstimate?: unknown }): string {
-    const first = (s: string) => s.match(/\$?[\d,.]+k?\s*[–—-]\s*\$?[\d,.]+k?/i)?.[0] ?? s.match(/\$[\d,.]+k?/i)?.[0] ?? s.split(/ \(|, | base/)[0];
+    const first = (s: string) => s.match(/\$?[\d,.]+k?\s*(?:USD\s*)?(?:[–—-]|to|and|or)\s*(?:US)?\$?[\d,.]+k?/i)?.[0] ?? s.match(/\$[\d,.]+k?/i)?.[0] ?? s.split(/ \(|, | base/)[0];
     if (posted(p.pay)) return first(p.pay);
     const range = (p.payEstimate as { range?: string } | null)?.range;
     return range ? `Est. ${first(range)}` : 'No salary posted';
@@ -119,7 +119,8 @@ const OTHER_CURRENCY = /\b(?:CAD|AUD|NZD|EUR|GBP|CHF|SGD|MXN)\b|\b(?:CA|C|A|NZ|A
 export function payRange(p: { pay: string; payEstimate?: unknown }): { min: number; max: number; estimate: boolean } | null {
     const estimate = !posted(p.pay);
     const text = posted(p.pay) || ((p.payEstimate as { range?: string } | null)?.range ?? '');
-    const m = text.match(/\$\s*([\d,.]+)\s*(k)?(?:\s*[–—-]\s*\$?\s*([\d,.]+)\s*(k)?)?/i);
+    // The two figures may be joined by a dash, to, and or or, with USD or /yr after the first: "$160,000 to $210,000", "US$155K - US$175K".
+    const m = text.match(/\$\s*([\d,.]+)\s*(k)?(?:\s*(?:USD\b)?\s*(?:\/\s*(?:yr|year)\b)?\s*(?:[–—-]|to|and|or)\s*(?:US)?\$?\s*([\d,.]+)\s*(k)?)?/i);
     if (!m) return null;
     // Only yearly US dollars can be set against the floor: hourly, weekly or monthly pay and other currencies stay as text.
     // The unit must belong to this range: the 20 characters after it, up to the next dollar amount ("; contractors $90/hr" is another rate).

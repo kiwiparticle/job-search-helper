@@ -74,6 +74,13 @@ test('payRange reads the first range, payEstimate marks an estimate', () => {
     expect(payRange({ pay: '$200k – $220k' })).toEqual({ min: 200000, max: 220000, estimate: false });
     expect(payRange({ pay: '$180-210k' })).toEqual({ min: 180000, max: 210000, estimate: false });
     expect(payRange({ pay: '$185k' })).toEqual({ min: 185000, max: 185000, estimate: false });
+    expect(payRange({ pay: '$160,000 to $210,000' })?.max).toBe(210000);
+    expect(payRange({ pay: '$ 150,000 and $180,000' })?.max).toBe(180000);
+    expect(payRange({ pay: 'US$155K - US$175K + equity' })?.max).toBe(175000);
+    expect(payRange({ pay: '$150,000 USD - $250,000' })?.max).toBe(250000);
+    expect(payRange({ pay: '$150,000.00/yr - $250,000.00' })?.max).toBe(250000);
+    expect(payRange({ pay: '$185k to start' })?.max).toBe(185000);
+    expect(shortPay({ pay: '$160,000 to $210,000' })).toBe('$160,000 to $210,000');
     expect(payRange({ pay: 'Competitive' })).toBeNull();
     expect(payRange({ pay: '', payEstimate: { range: '$150k-$180k' } })).toEqual({ min: 150000, max: 180000, estimate: true });
 });
