@@ -613,12 +613,6 @@ button.seg-tab:hover:not(:disabled) { background: var(--hover); color: var(--ink
 .split-list > .group > .fold-panel { flex-basis: 100%; min-width: 0; }
 .split.fill .split-list { padding-right: var(--s2); }
 
-/* Skip / Save reasons: chips open under the row */
-.reasons { width: min(360px, calc(100vw - 24px)); gap: var(--s2); padding: var(--s3); justify-items: start; }
-.reasons .chips { margin-bottom: 0; }
-.reasons .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.reasons input { flex: 1 1 160px; min-width: 0; }
-
 /* Tune proposals on New */
 .tune-item { padding: var(--s2) 0; border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: var(--s2); }
 .tune-diff { display: grid; gap: var(--s2); }

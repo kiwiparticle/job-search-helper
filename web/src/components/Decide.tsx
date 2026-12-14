@@ -1,39 +1,28 @@
-import { Popover } from '@base-ui/react/popover';
-import { useId, useState } from 'react';
-import { useAct, useReasons } from '../data';
-import { ActionButton } from '../toast';
+import { useRef, useState } from 'react';
+import type { ActionDef } from '../actions';
+import { ActionModal } from './ActionModal';
 import { Tip } from './ui';
 
-// Skip or Save one role. The first click opens the reasons in a popover: one tap on a chip does it with that reason,
-// "Other" takes the owner's own words, and "… without a reason" does it plain. Reasons feed the tune run.
+// Skip or Save one role in the same dialog as Rule out: a reason chip sends at once, or type why (optional) and confirm.
+// Reasons feed the tune run.
 export function Decide({ kind, body, done, title, className, children }: {
     kind: 'skip' | 'save'; body: Record<string, unknown>; done: string; title: string; className?: string; children: string;
 }) {
-    const act = useAct();
-    const reasons = useReasons()[kind];
     const [open, setOpen] = useState(false);
-    const [other, setOther] = useState('');
-    const id = useId();
+    const trigger = useRef<HTMLButtonElement>(null);
     const verb = kind === 'skip' ? 'Skip' : 'Save';
-    // Closes once it worked; a failed send keeps the popover open to try again.
-    const send = (reason?: string) => act({ type: kind === 'skip' ? 'skipJob' : 'saveJob', ...body, ...(reason && { reason }) }, done).then((ok) => { if (ok) setOpen(false); });
+    const def: ActionDef = {
+        id: `${kind}Job`, label: verb, tip: title, items: ['job'],
+        title: () => `${verb} ${String(body.role ?? 'this job')}`,
+        params: [{ kind: 'reasons', name: 'reason', list: kind, into: 'note' }, { kind: 'textarea', name: 'note', label: 'Why? (optional)', max: 120 }],
+        submit: `${verb} job`,
+        body: (_c, v) => ({ type: `${kind}Job`, ...body, ...(v.note && { reason: v.note }) }),
+        done: () => done,
+    };
     return (
-        <Popover.Root open={open} onOpenChange={setOpen}>
-            <Tip text={title}><Popover.Trigger className={className}>{children}</Popover.Trigger></Tip>
-            <Popover.Portal>
-                <Popover.Positioner className="pop-pos" sideOffset={6} align="end">
-                    <Popover.Popup className="menu reasons" aria-label={`Why ${kind}?`}>
-                        <span className="small">Why? One tap, or {kind} without one.</span>
-                        <div className="chips">{reasons.map((r) => <ActionButton key={r} className="chip" action={() => send(r)}>{r}</ActionButton>)}</div>
-                        <form className="row" onSubmit={(e) => { e.preventDefault(); if (other.trim()) send(other.trim()); }}>
-                            <label htmlFor={id} className="small">Other</label>
-                            <input id={id} value={other} maxLength={120} placeholder="say it in a few words" onChange={(e) => setOther(e.target.value)} />
-                            <button type="submit" disabled={!other.trim()}>{verb}</button>
-                        </form>
-                        <ActionButton action={() => send()}>{verb} without a reason</ActionButton>
-                    </Popover.Popup>
-                </Popover.Positioner>
-            </Popover.Portal>
-        </Popover.Root>
+        <>
+            <Tip text={title}><button ref={trigger} type="button" className={className} onClick={() => setOpen(true)}>{children}</button></Tip>
+            {open && <ActionModal def={def} ctx={{ company: String(body.company ?? '') }} finalFocus={trigger} onClose={() => setOpen(false)} />}
+        </>
     );
 }

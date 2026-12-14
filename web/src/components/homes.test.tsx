@@ -162,7 +162,7 @@ test('New lead rows offer only Save; the detail pane has every action', async ()
     const job = { company: 'Lead Co', postingId: 'l1', leadKey: 'lk', role: 'Lead Role', url: 'https://lead.example/1' };
     expect(within(li).queryByRole('button', { name: 'Skip this role' })).toBeNull();
     await userEvent.click(within(li).getByRole('button', { name: 'Save' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Save without a reason' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save job' }));
     await waitFor(() => expect(posts).toEqual([{ type: 'saveJob', ...job }]));
     posts.length = 0;
     expect(within(li).queryByRole('link')).toBeNull();
@@ -170,9 +170,9 @@ test('New lead rows offer only Save; the detail pane has every action', async ()
     await userEvent.click(within(li).getByRole('button', { name: /Lead Role/ }));
     const detail = document.querySelector('.split-detail') as HTMLElement;
     await userEvent.click(await within(detail).findByRole('button', { name: 'Save' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Save without a reason' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save job' }));
     await userEvent.click(within(detail).getByRole('button', { name: 'Skip this role' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Skip without a reason' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip job' }));
     await userEvent.click(within(detail).getByRole('button', { name: 'Actions ▾' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Mark applied' }));
     await waitFor(() => expect(posts).toHaveLength(3));
@@ -285,7 +285,7 @@ test('New: on a phone, deciding on an open job goes back to the list', async () 
         expect(container.querySelector('.split')).toHaveClass('split-open');
         postings = [postings[1]]; // the refetch after Skip no longer has it
         await userEvent.click(within(detail).getByRole('button', { name: 'Skip this role' }));
-        await userEvent.click(await screen.findByRole('button', { name: 'Skip without a reason' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Skip job' }));
         await waitFor(() => expect(container.querySelector('.split')).not.toHaveClass('split-open'));
         unmount();
     }
@@ -519,16 +519,18 @@ test('New leads sort into open fit buckets across runs, low fit before not score
     localStorage.removeItem('new-closed-fit');
 });
 
-test('a reason chip skips with that reason; Other takes your own words', async () => {
+test('a reason chip skips with that reason; the Why box takes your own words', async () => {
     fixture();
     wrap(<NewPage />, '/new?item=lead:lead:l1');
     const detail = await screen.findByRole('article', { name: 'Lead Role job' });
     const job = { company: 'Lead Co', postingId: 'l1', leadKey: 'lk', role: 'Lead Role', url: 'https://lead.example/1' };
     await userEvent.click(within(detail).getByRole('button', { name: 'Skip this role' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Why skip?' })).getByRole('button', { name: 'Not remote' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Skip Lead Role' })).getByRole('button', { name: 'Not remote' }));
     await waitFor(() => expect(posts).toEqual([{ type: 'skipJob', ...job, reason: 'Not remote' }]));
     await userEvent.click(within(detail).getByRole('button', { name: 'Save' }));
-    await userEvent.type(within(await screen.findByRole('dialog', { name: 'Why save?' })).getByLabelText('Other'), 'Love the team{Enter}');
+    const dialog = await screen.findByRole('dialog', { name: 'Save Lead Role' });
+    await userEvent.type(within(dialog).getByLabelText('Why? (optional)'), 'Love the team');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save job' }));
     await waitFor(() => expect(posts.at(-1)).toEqual({ type: 'saveJob', ...job, reason: 'Love the team' }));
 });
 
@@ -568,7 +570,7 @@ test('Passed lists jobs dropped from Saved with a Save button', async () => {
     expect(within(row).getByText('Too big')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mark all read' })).toBeNull();
     await userEvent.click(within(row).getByRole('button', { name: 'Save' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Save without a reason' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save job' }));
     await waitFor(() => expect(posts).toEqual([{ type: 'saveJob', company: 'Drop Co', postingId: 'key:d1', leadKey: 'dlk', role: 'Drop Role', url: 'https://drop.example/1' }]));
 });
 

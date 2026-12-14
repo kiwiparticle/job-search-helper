@@ -347,9 +347,9 @@ test('Job pane shows the company in reading order', () => {
 test('Save and Skip this role send saveJob and skipJob; there is no old Watch company button', async () => {
     wrap(<JobPanel company={company()} posting={posting()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Save without a reason' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save job' }));
     await userEvent.click(screen.getByRole('button', { name: 'Skip this role' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Skip without a reason' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip job' }));
     const job = { company: 'X Corp', postingId: 'p1', leadKey: 'k', role: 'Staff Engineer', url: 'https://x.example/1' };
     await waitFor(() => expect(posts).toEqual([{ type: 'saveJob', ...job }, { type: 'skipJob', ...job }]));
     expect(screen.queryByRole('button', { name: 'Watch company' })).toBeNull();
