@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ASK } from '../actions';
 import { useWorking } from '../data';
-import { RichText } from '../text';
+import { MarkdownText } from '../text';
 import { useToast } from '../toast';
 import { useModels } from '../models';
 import { GENERAL } from '../../../lib/ask.js';
@@ -68,7 +68,7 @@ export function AskPanel({ company, open, postingId, role, kit }: { company: str
     const answer = (m: Message, key: number) => (
         <div key={key} className={`answer${m.failed ? ' answer-failed' : ''}`}>
             <p className={`answer-by mark ${m.by}`}>{label(m.by)}</p>
-            <div className="answer-text"><RichText text={m.text} /></div>
+            <MarkdownText text={m.text} />
         </div>
     );
     const ask = <OpenAction def={ASK} ctx={{ company, postingId, role, kit }} className="primary">{postingId || kit ? 'Ask about this job' : 'Ask a question'}</OpenAction>;

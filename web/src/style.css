@@ -154,7 +154,17 @@ table.checks tr.differs th, table.checks tr.differs td { background: var(--amber
 .exchange-meta { font-size: var(--fs-small); color: var(--muted); }
 .exchange-body { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--rule); }
 .answer-by { margin: 0 0 var(--s1); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
-.answer-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.md-text { overflow-wrap: anywhere; line-height: 1.55; }
+.md-text > :first-child { margin-top: 0; }
+.md-text > :last-child { margin-bottom: 0; }
+.md-text p, .md-text ul, .md-text ol { margin: 0 0 var(--s3); }
+.md-text ul, .md-text ol { padding-left: var(--s5); }
+.md-text li + li { margin-top: var(--s1); }
+.md-text li > p { margin: 0; }
+.md-text code { padding: 1px 5px; border-radius: 4px; background: var(--control); font-size: .9em; }
+.md-text pre { overflow-x: auto; padding: var(--s2) var(--s3); border-radius: var(--r); background: var(--ground); }
+.md-text pre code { padding: 0; background: none; }
+.md-text h1, .md-text h2, .md-text h3, .md-text h4 { margin: var(--s4) 0 var(--s2); font-size: 16px; }
 .answer-failed { padding-left: var(--s3); border-left: 3px solid var(--amber); }
 .proposal { margin-top: var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--amber); border-radius: var(--r); background: var(--surface); display: flex; flex-direction: column; gap: var(--s2); }
 .proposal p { margin: 0; }

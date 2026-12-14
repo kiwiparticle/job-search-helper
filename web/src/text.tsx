@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import Markdown from 'react-markdown';
 import { safeHref } from '../../lib/safe.js';
 import { shortPay } from './format';
 
@@ -30,6 +31,19 @@ export function RichText({ text }: { text?: string }) {
     }
     out.push(s.slice(last));
     return <>{out}</>;
+}
+
+// Full Markdown for long model answers (lists, code, links). Bare URLs become autolinks first, since plain
+// CommonMark doesn't link them; links open in a new tab and a bare URL shows as its host, like RichText.
+const BARE_URL = /(^|[^(<\w/])(https?:\/\/[^\s)<>"']*[^\s)<>"'.,;:!?])/g;
+export function MarkdownText({ text }: { text?: string }) {
+    return (
+        <div className="md-text">
+            <Markdown components={{ a: ({ href, children }) => <ExtLink href={href ?? ''} className="inline">{href && children === href ? host(href) : children}</ExtLink> }}>
+                {String(text ?? '').replace(BARE_URL, '$1<$2>')}
+            </Markdown>
+        </div>
+    );
 }
 
 // A list row's pay; an unverified estimate ("Est. ...") is set in italics so it doesn't pass for posted pay.

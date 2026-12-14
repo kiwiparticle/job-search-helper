@@ -93,6 +93,14 @@ describe('AskPanel', () => {
         expect(cards.map((d) => [d.querySelector('.exchange-q')?.textContent, d.open])).toEqual([['Newer?', true], ['Older?', false]]);
     });
 
+    test('answers render Markdown: lists, and bare URLs as host links', async () => {
+        thread = [{ by: 'owner', text: 'Q?' }, { by: 'claude', text: '- see https://www.builtin.com/jobs.\n- `code` and [docs](https://example.com)' }];
+        wrap(<AskPanel company="Ostrander" open />);
+        expect(await screen.findByRole('link', { name: /^builtin\.com/ })).toHaveAttribute('href', 'https://www.builtin.com/jobs');
+        expect(screen.getByRole('link', { name: /^docs/ })).toHaveAttribute('target', '_blank');
+        expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    });
+
     test('the Ask page asks on the general thread', async () => {
         wrap(<AskPage />);
         await screen.findByText(/No questions about the search yet/);
