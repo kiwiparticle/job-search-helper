@@ -683,6 +683,20 @@ test('kit activity lists versions and reviews newest first, loading times on ope
     ]);
 });
 
+test.each([['2026-11-24T12:00:00Z', true], ['2026-11-22T12:00:00Z', false]])('kit page shows Ready to send only when the ready review is newer than every draft (readyAt %s)', async (readyAt, shown) => {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+        const u = String(url);
+        if (path(u) === 'applications/acme-staff') return new Response('[{"name":"draft-1.md"},{"name":"draft-2.md"}]');
+        if (path(u) === 'applications/acme-staff/kit.json') return new Response(JSON.stringify({ readyAt }));
+        if (u.endsWith('&when=1')) return new Response(JSON.stringify({ at: '2026-11-23T12:00:00Z' }));
+        return base(url, init);
+    });
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    await screen.findByText(/^Draft 2, saved /);
+    expect(screen.queryByText('Ready to send') !== null).toBe(shown);
+});
+
 test('asking from the kit page sends the job and the kit', async () => {
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     await userEvent.click(await within(await screen.findByRole('region', { name: 'Ask about this job' })).findByRole('button', { name: 'Ask about this job' }));

@@ -26,6 +26,7 @@ type KitResult = {
     truth?: string[];
     questions?: { question: string; why?: string }[];
     keywords?: { term: string; state: string }[];
+    readyAt?: string;
 };
 const NAME_RE = /^[a-z0-9-]+$/;
 // The application for a kit's job: same posting id, else same role title.
@@ -342,6 +343,7 @@ export function KitPage() {
                 <div>
                     <h1>{meta.company ?? name}, {meta.role ?? ''}</h1>
                     {!applied && dropped && <p className="tag">Not pursuing</p>}
+                    {!applied && !dropped && kit.readyAt && Object.values(savedAt).every((t) => !t || Date.parse(t) <= Date.parse(kit.readyAt!)) && <p className="tag saved" title="Every reviewer in the last review said it's ready to send.">Ready to send</p>}
                     {applied && <p className={`tag${applied.outcome === 'applied' ? ' applied' : ''}`}>{applied.outcome === 'applied' ? 'Applied' : `Applied, ${applied.outcome}`} <span>{applied.approx ? 'about ' : ''}{applied.appliedOn}</span></p>}
                     <p className="row kit-links">
                         {meta.postingId && <Link to={`/jobs/${meta.postingId}`}>Open job</Link>}

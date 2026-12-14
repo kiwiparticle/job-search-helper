@@ -4,7 +4,7 @@ import { readReview, mergeReviews, askedBlock } from '../lib/kitReview.js';
 
 test('readReview drops bad states and non-strings, and caps', () => {
     const r = readReview(JSON.stringify({ keywords: [{ term: 'A', state: 'used' }, { term: 'B', state: 'bogus' }, { state: 'used' }], truth: ['x', 5, ''] }));
-    assert.deepEqual(r, { keywords: [{ term: 'A', state: 'used' }], truth: ['x'], questions: [] });
+    assert.deepEqual(r, { keywords: [{ term: 'A', state: 'used' }], truth: ['x'], questions: [], ready: false });
     assert.equal(readReview('not json'), null);
 });
 
@@ -30,4 +30,13 @@ test('asked keeps every question across reviews; askedBlock adds the current one
     assert.deepEqual(two.asked, ['redis?', 'Go?', 'Kafka?']);
     assert.equal(askedBlock({ questions: [q('Legacy?')] }, [{ questions: [q('Go?')] }]), '- Legacy?\n- Go?');
     assert.equal(askedBlock({}), '');
+});
+
+test('readyAt: set only when every reviewer says ready, cleared by a later not-ready review', () => {
+    const r = (model, ready) => ({ model, keywords: [], truth: [], questions: [], ready });
+    assert.equal(readReview(JSON.stringify({ ready: 'yes' })).ready, false);
+    assert.equal(mergeReviews({}, [r('claude', true), r('codex', false)], 'T1').readyAt, undefined);
+    const both = mergeReviews({}, [r('claude', true), r('codex', true)], 'T1');
+    assert.equal(both.readyAt, 'T1');
+    assert.equal(mergeReviews(both, [r('claude', false)], 'T2').readyAt, undefined);
 });
