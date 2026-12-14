@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { threadPath, appendAskMany, contextMessages, GENERAL } from '../lib/ask.js';
 import { prepareAsk, finishAskMany, findLead } from '../lib/askRun.js';
+import { loadThread, appendMessages, threadKey } from '../lib/askThreads.js';
+import { saveKit } from '../lib/kits.js';
 import { blankCompany } from '../lib/companies.js';
 import { writeRows, loadAll } from '../lib/store.js';
 import { sqliteD1, applySchema } from './sqliteD1.js';
@@ -78,10 +80,11 @@ test('prepare gives the record without events, slim postings and the newest writ
 
 test('a job ask gives that posting, finds its kit by posting id, copies the newest pieces and tags the thread', async () => {
     const { db, r } = await setup();
-    const kit = join(r, 'applications', 'lantern-staff');
+    const kit = join(r, 'seed');
     mkdirSync(kit, { recursive: true });
     writeFileSync(join(kit, 'meta.json'), JSON.stringify({ company: NAME, role: 'Newest posting', postingId: 'b' }));
     for (const [f, t] of [['posting.md', 'P'], ['draft-1.md', 'old'], ['draft-2.md', 'new'], ['cover-letter-1.md', 'L'], ['review-codex.md', 'R']]) writeFileSync(join(kit, f), t);
+    await saveKit(db, 'lantern-staff', kit);
     const dir = join(r, '.ask');
     await prepareAsk(db, r, dir, { company: NAME, question: 'Good enough?', postingId: 'b' });
     const ctx = JSON.parse(readFileSync(join(dir, 'context.json'), 'utf8'));
@@ -109,7 +112,8 @@ test('a general ask: own thread file, the pipeline as context, and a patch propo
     const t = await finishAskMany(db, r, [{ askDir: dir, model: 'claude' }], { at: 'T1' });
     assert.equal(t.messages.length, 2);
     assert.equal((await record(db)).proposals?.length ?? 0, 0);
-    assert.ok(readFileSync(join(r, 'asks', '_general.json'), 'utf8').includes('Focus here.'));
+    assert.equal(existsSync(join(r, 'asks')), false);
+    assert.equal((await loadThread(db, GENERAL)).messages[1].text, 'Focus here.');
 });
 
 test('a reply with a proposal lands on the company with base; the thread has no status', async () => {
@@ -189,4 +193,57 @@ test('a stale write redoes on the reloaded company', async () => {
 test('finishAskMany without at throws', async () => {
     const { db, r } = await setup();
     await assert.rejects(finishAskMany(db, r, [{ askDir: r, model: 'claude' }], {}), /at/);
+});
+
+test('appendMessages twice with same by|at adds once', async () => {
+    const { db } = await setup();
+    const msgs = [{ by: 'owner', text: 'q', at: 'T' }, { by: 'claude', text: 'a', at: 'T' }];
+    await appendMessages(db, NAME, msgs);
+    await appendMessages(db, NAME, msgs);
+    const t = await loadThread(db, NAME);
+    assert.deepEqual(t.messages, msgs);
+    assert.equal(threadKey(NAME), 'lanternfoundation');
+});
+
+test('loadThread restores extra fields (proposal, about, failed)', async () => {
+    const { db } = await setup();
+    const msgs = [{ by: 'owner', text: 'q', at: 'T', about: 'Staff' }, { by: 'claude', text: 'no', at: 'T', failed: true }, { by: 'codex', text: 'x', at: 'T', proposal: { id: 'p' } }];
+    await appendMessages(db, NAME, msgs);
+    assert.deepEqual(await loadThread(db, NAME), { company: NAME, messages: msgs });
+    assert.deepEqual(await loadThread(db, 'Nobody'), { company: 'Nobody', messages: [] });
+});
+
+test('prepareAsk copies newest kit pieces from D1', async () => {
+    const { db, r } = await setup();
+    const kit = join(r, 'seed');
+    mkdirSync(kit);
+    writeFileSync(join(kit, 'meta.json'), JSON.stringify({ company: NAME, role: 'R' }));
+    for (const f of ['draft-1.md', 'draft-3.md', 'critique-1.md', 'critique-2.md', 'resume.docx']) writeFileSync(join(kit, f), f);
+    await saveKit(db, 'k1', kit);
+    const dir = join(r, '.ask');
+    await prepareAsk(db, r, dir, { company: NAME, question: 'q', kit: 'k1' });
+    const ctx = JSON.parse(readFileSync(join(dir, 'context.json'), 'utf8'));
+    assert.deepEqual(ctx.kit, { name: 'k1', role: 'R', files: ['resume.md', 'critique.md'] });
+    assert.equal(readFileSync(join(dir, 'kit', 'resume.md'), 'utf8'), 'draft-3.md');
+    assert.equal(readFileSync(join(dir, 'kit', 'critique.md'), 'utf8'), 'critique-2.md');
+});
+
+test('general prepare exports every thread to askDir/asks', async () => {
+    const { db, r } = await setup();
+    await appendMessages(db, NAME, [{ by: 'owner', text: 'q', at: 'T' }]);
+    await appendMessages(db, GENERAL, [{ by: 'owner', text: 'g', at: 'T' }]);
+    const dir = join(r, '.ask');
+    await prepareAsk(db, r, dir, { company: GENERAL, question: 'x' });
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, 'asks', 'lanternfoundation.json'), 'utf8')), { company: NAME, messages: [{ by: 'owner', text: 'q', at: 'T' }] });
+    assert.equal(JSON.parse(readFileSync(join(dir, 'asks', '_general.json'), 'utf8')).company, GENERAL);
+});
+
+test('finishAskMany writes no asks/ file', async () => {
+    const { db, r } = await setup();
+    const dir = join(r, '.ask');
+    await prepareAsk(db, r, dir, { company: NAME, question: 'q' });
+    answer(dir, 'a');
+    await finishAskMany(db, r, [{ askDir: dir, model: 'claude' }], { at: 'T' });
+    assert.equal(existsSync(join(r, 'asks')), false);
+    assert.equal((await loadThread(db, NAME)).messages.length, 2);
 });

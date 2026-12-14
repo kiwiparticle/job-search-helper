@@ -8,7 +8,7 @@ Read `{{OUT}}/context.json`. It holds:
 Also read `{{INSTRUCTIONS_FILE}}`: it holds the owner's rules and preferences. More of the app's data is in the repo; grep it, don't read whole files:
 - `data/companies.jsonl` and `data/postings.jsonl`: every company and posting, one JSON record per line (a daily export, so up to a day old)
 - `runs/index.json` and `runs/<run>/report.json`: search runs and what each found
-- `asks/<company>.json`: earlier questions about one company
+- `asks/<company>.json` in this folder: earlier questions about one company
 - `history.md`: a dated archive; grep by company name
 - `master-resume.md`: the owner's real experience; grep it before calling anything a gap
 
