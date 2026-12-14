@@ -43,6 +43,9 @@ prompt=$(cat "$out/prompt.txt")
 # What the usage page groups by: the prompt's name, plus the search kind (search/vertical, review/tracked).
 task=$(basename "$prompt_file" .md)${WORKFLOW:+/$WORKFLOW}
 start=$(date +%s%3N)
+# All runners share one user and /tmp: two runs that both pick /tmp/gen_out.py ran each other's scripts. Own folder per run.
+scratch=$(mktemp -d "${RUNNER_TEMP:-/tmp}/scratch.XXXXXX"); export TMPDIR=$scratch
+case $runner in claude|codex) prompt+=$'\n\nPut any scratch file (scripts, notes) in '"$scratch"$', never in /tmp or the repo.' ;; esac
 
 case $runner in
   claude)
@@ -61,13 +64,13 @@ case $runner in
       timeout 50m claude -p ${mname:+--model "$mname"} --output-format json --effort medium --setting-sources project --strict-mcp-config \
       --allowedTools "${web}Read,Write,Edit,Bash(grep:*),Bash(ls:*),Bash(cat:*),Bash(sed:*),Bash(head:*),Bash(wc:*),Bash(mkdir:*),Bash(cd:*),Bash($repo/bin/page-count.sh:*)" \
       ${NO_WEB:+--disallowedTools "WebSearch,WebFetch"} \
-      --add-dir "$out") >"$log" 2>&1
+      --add-dir "$out" "$scratch") >"$log" 2>&1
     rc=$? ;;
   codex)
     # --search is a top-level flag; it must come before `exec`.
     # ponytail: NO_WEB covers claude and codex only; opencode and agy keep their web tools (local re-check is rare).
     search=--search; [ "${NO_WEB:-}" = 1 ] && search=
-    timeout 50m codex $search exec -s workspace-write -C "$repo" --add-dir "$out" --skip-git-repo-check "$prompt" >"$log" 2>&1
+    timeout 50m codex $search exec -s workspace-write -C "$repo" --add-dir "$out" --add-dir "$scratch" --skip-git-repo-check "$prompt" >"$log" 2>&1
     rc=$? ;;
   opencode)
     # Permissions are built per call with the real $out (UNVERIFIED env var name and syntax; see lib/opencodeConfig.js).
@@ -98,6 +101,7 @@ case $runner in
   *) echo "unsupported runner $runner for $model" >&2; echo failed >"$status"; echo "unsupported runner $runner" >"$reason"; exit 0 ;;
 esac
 
+rm -rf "$scratch"
 # Candidates saved one per file (prompts/search.md) become candidates.json, strongest first.
 compgen -G "$out/candidates/*.json" >/dev/null && node "$repo/bin/merge-candidates.js" "$out"
 
