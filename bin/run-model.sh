@@ -38,6 +38,8 @@ if [ -n "$ctx" ]; then
   rm -f "$out/refused.txt"
 fi
 prompt=$(cat "$out/prompt.txt")
+# Without this, no-web claude runs write a python script to build their output, get blocked, and finish with no file.
+[ "${NO_WEB:-}" = 1 ] && [ "$runner" = claude ] && prompt+=$'\n\nShell access here is read-only (grep, ls, cat, sed, head, wc, mkdir); python, node, jq and curl are blocked. Write every output file directly with the Write tool.'
 # What the usage page groups by: the prompt's name, plus the search kind (search/vertical, review/tracked).
 task=$(basename "$prompt_file" .md)${WORKFLOW:+/$WORKFLOW}
 start=$(date +%s%3N)

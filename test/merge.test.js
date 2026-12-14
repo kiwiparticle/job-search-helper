@@ -39,6 +39,11 @@ test('candidates wrapped in an object still parse', () => {
     assert.equal(out.candidates.length, 1);
 });
 test('missing candidates.json is failed, not thrown', () => assert.equal(readModelOutput(dir({ 'status.txt': 'ok' })).status, 'failed'));
+test('a finished run with a report but no candidates.json is an empty ok run', () => {
+    const out = readModelOutput(dir({ 'status.txt': 'ok', 'report.md': '# Nothing new' }));
+    assert.equal(out.status, 'ok');
+    assert.deepEqual(out.candidates, []);
+});
 
 test('a failed searcher says why: the runner reason first, else what the reader saw', () => {
     assert.equal(readModelOutput(dir({ 'status.txt': 'ok' })).reason, 'finished but wrote no candidates.json');
