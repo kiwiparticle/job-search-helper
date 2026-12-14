@@ -5,7 +5,9 @@ import { dataUrl, getBlob, getJson, getText } from '../api';
 import { describeRun, useAct, useActiveRuns, useCompanies, usePostings, useSupplement, useWorking } from '../data';
 import { whenText } from '../format';
 import type { Company } from '../model';
-import { ActionsMenu } from './Actions';
+import { OpenAction } from './OpenAction';
+import { KIT_REVIEW, MARK_APPLIED, kitAdd, kitRevise } from '../actions';
+import type { Ctx } from '../actions';
 import { CompanyLink } from './CompanyLink';
 import { Working } from './CompanyPage';
 import { useWriteUp } from './JobPage';
@@ -276,7 +278,11 @@ export function KitPage() {
     if (!data) return <main className="page"><Link to="/kits">Back to kits</Link><p className="sub">Loading…</p></main>;
     const { meta, kit, critique, files, draftAt, reviews } = data;
     const has = (f: string) => files.includes(f);
-    const draftNo = Math.max(0, ...files.map((f) => Number(/^draft-(\d)\.md$/.exec(f)?.[1] ?? 0)));
+    const latestNo = (piece: string) => Math.max(0, ...files.map((f) => Number(new RegExp(`^${piece}-(\\d)\\.md$`).exec(f)?.[1] ?? 0)));
+    const draftNo = latestNo('draft');
+    const letterNo = latestNo('cover-letter');
+    const answersNo = latestNo('answers');
+    const ctx: Ctx | null = meta.company && meta.role ? { company: meta.company, role: meta.role, url: meta.url, postingId: meta.postingId, applied: Boolean(applied) } : null;
     // A kit made from pasted text has no URL, so the rerun resends the captured posting.
     const rerun = (note: string) => async () => {
         const posting_text = meta.url ? '' : await getText(`${dir}/posting.md`);
@@ -303,10 +309,7 @@ export function KitPage() {
                     </p>
                     {company && <p className="sub"><CompanyLink company={company}>Open the company</CompanyLink></p>}
                     <p className="sub">{kit.reviewer ? `${who(kit.drafter)} drafted, ${who(kit.reviewer)} reviewed. ${kit.rounds ?? '?'} rounds.` : `${who(meta.drafter)} drafted, no critique.`}</p>
-                    <p className="sub">
-                        Resume is draft {draftNo}{draftAt && ` (saved ${whenText(new Date(draftAt))})`}.
-                        {kit.reviews?.map((r) => ` ${who(r.model)} reviewed it ${new Date(r.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`).join('')}
-                    </p>
+                    {!!kit.reviews?.length && <p className="sub">{kit.reviews.map((r) => `${who(r.model)} reviewed it ${new Date(r.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`).join(' ')}</p>}
                 </div>
                 <div className="row">
                     {/* Only what this kit asked for: meta.pieces lists it. */}
@@ -316,14 +319,39 @@ export function KitPage() {
                             ? <Decide kind="save" body={body} done={`Back on: ${meta.role}.`} title="Pursue this job again. It moves back to Saved.">Pursue again</Decide>
                             : <Decide kind="skip" body={body} done={`Not pursuing ${meta.role}.`} title="Skip this kit's job. The kit stays, hidden on Kits behind a toggle.">Skip job</Decide>;
                     })()}
-                    {meta.company && meta.role && <ActionsMenu item="kit" ctx={{ company: meta.company, role: meta.role, url: meta.url, postingId: meta.postingId, applied: Boolean(applied), pieces: meta.pieces ?? 'resume' }} onDone={started} />}
-                    {preview('resume.docx', 'Preview resume')}
-                    {download('resume.docx', 'Download resume')}
-                    {(meta.pieces ?? 'resume').split(',').includes('cover-letter') && preview('cover-letter.docx', 'Preview cover letter')}
-                    {(meta.pieces ?? 'resume').split(',').includes('cover-letter') && download('cover-letter.docx', 'Download cover letter')}
-                    {(meta.pieces ?? 'resume').split(',').includes('answers') && download('answers.md', 'Download answers')}
+                    {ctx && !applied && <OpenAction def={MARK_APPLIED} ctx={ctx}>Mark applied</OpenAction>}
+                    {ctx && <OpenAction def={KIT_REVIEW} ctx={ctx} onDone={started}>Get feedback + questions…</OpenAction>}
                 </div>
             </header>
+            {/* One row per piece: what it is now, then what you can do with it. */}
+            <section className="kit-pieces" aria-label="Pieces">
+                <div className="kit-piece" role="group" aria-label="Resume">
+                    <h3>Resume</h3>
+                    <span className="meta">{draftNo ? `Draft ${draftNo}${draftAt ? `, saved ${whenText(new Date(draftAt))}` : ''}` : 'None yet'}</span>
+                    <div className="row">
+                        {ctx && draftNo > 0 && <OpenAction def={kitRevise('resume')} ctx={ctx} onDone={started}>Rewrite…</OpenAction>}
+                        {preview('resume.docx', 'Preview')}
+                        {download('resume.docx', 'Download')}
+                    </div>
+                </div>
+                <div className="kit-piece" role="group" aria-label="Cover letter">
+                    <h3>Cover letter</h3>
+                    <span className="meta">{letterNo ? `Version ${letterNo}` : 'None yet'}</span>
+                    <div className="row">
+                        {ctx && (letterNo ? <OpenAction def={kitRevise('cover-letter')} ctx={ctx} onDone={started}>Rewrite…</OpenAction> : <OpenAction def={kitAdd('cover-letter', false)} ctx={ctx} onDone={started}>Write…</OpenAction>)}
+                        {letterNo > 0 && preview('cover-letter.docx', 'Preview')}
+                        {letterNo > 0 && download('cover-letter.docx', 'Download')}
+                    </div>
+                </div>
+                <div className="kit-piece" role="group" aria-label="Form answers">
+                    <h3>Form answers</h3>
+                    <span className="meta">{answersNo ? `Version ${answersNo}` : 'None yet'}</span>
+                    <div className="row">
+                        {ctx && <OpenAction def={kitAdd('answers', answersNo > 0)} ctx={ctx} onDone={started}>{answersNo ? 'Write new version…' : 'Write…'}</OpenAction>}
+                        {answersNo > 0 && download('answers.md', 'Download')}
+                    </div>
+                </div>
+            </section>
             {meta.company && <Working company={meta.company} role={meta.role} />}
             {lead?.overview && <section className="section" aria-label="Job overview"><h3>About the job</h3><p><RichText text={lead.overview} /></p></section>}
             <div className="kit-cols">

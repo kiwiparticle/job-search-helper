@@ -112,38 +112,33 @@ export const KIT_REVIEW: ActionDef = {
     done: () => 'Review started. It takes a few minutes.',
 };
 
-export const KIT_REVISE: ActionDef = {
-    ...kitAction('kitRevise', 'Rewrite from feedback…'),
-    tip: 'One model rewrites the resume or cover letter from the reviews and critique and your note, then rebuilds its .docx.',
+export type KitPiece = 'resume' | 'cover-letter' | 'answers';
+export const PIECE_NAME: Record<KitPiece, string> = { resume: 'resume', 'cover-letter': 'cover letter', answers: 'form answers' };
+
+// Each piece row on the kit page opens one of these with its piece fixed.
+export const kitRevise = (piece: 'resume' | 'cover-letter'): ActionDef => ({
+    ...kitAction('kitRevise', 'Rewrite…'),
+    title: () => `Rewrite the ${PIECE_NAME[piece]} from feedback`,
+    tip: `One model rewrites the ${PIECE_NAME[piece]} from the reviews, the critique and your note, then rebuilds its .docx.`,
     params: [
-        {
-            kind: 'choice', name: 'piece', label: 'What to rewrite', default: 'resume',
-            options: [{ value: 'resume', label: 'Resume' }, { value: 'cover-letter', label: 'Cover letter' }],
-            show: (c) => (c.pieces ?? 'resume').split(',').includes('cover-letter'),
-        },
         { kind: 'choice', name: 'reviser', label: 'Who rewrites', options: KIT_MODELS, default: 'claude' },
         { kind: 'textarea', name: 'note', label: 'Note for the model', max: 2000 },
     ],
-    body: (c, v) => ({ type: 'kitRevise', company: c.company, role: c.role, reviser: v.reviser, note: v.note, ...(v.piece === 'cover-letter' && { piece: v.piece }) }),
-    done: (_c, v) => (v.piece === 'cover-letter' ? 'Revising. A new cover letter and cover-letter.docx land in a few minutes.' : 'Revising. A new draft and resume.docx land in a few minutes.'),
-};
+    body: (c, v) => ({ type: 'kitRevise', company: c.company, role: c.role, reviser: v.reviser, note: v.note, ...(piece === 'cover-letter' && { piece }) }),
+    done: () => (piece === 'cover-letter' ? 'Revising. A new cover letter and cover-letter.docx land in a few minutes.' : 'Revising. A new draft and resume.docx land in a few minutes.'),
+});
 
-export const KIT_ADD: ActionDef = {
-    ...kitAction('kitAdd', 'Add a piece…'),
-    tip: 'Write a cover letter or form answers for this job. Pick one you already have to write a new version.',
+export const kitAdd = (piece: 'cover-letter' | 'answers', again: boolean): ActionDef => ({
+    ...kitAction('kitAdd', again ? 'Write new version…' : 'Write…'),
+    title: () => `Write ${again ? 'a new version of the' : 'the'} ${PIECE_NAME[piece]}`,
+    tip: again ? `Write the ${PIECE_NAME[piece]} again from scratch. The current one stays in the folder.` : `Write the ${PIECE_NAME[piece]} for this job.`,
     params: [
-        {
-            kind: 'checks', name: 'pieces', label: 'Pieces', required: true,
-            options: (c) => ([['cover-letter', 'Cover letter'], ['answers', 'Form answers']] as const).map(([value, label]) => ({
-                value, label: (c.pieces ?? 'resume').split(',').includes(value) ? `${label} (new version)` : label,
-            })),
-        },
         { kind: 'choice', name: 'drafter', label: 'Who writes', options: KIT_MODELS, default: 'claude' },
-        { kind: 'textarea', name: 'note', label: 'Note for the new piece', max: 2000 },
+        { kind: 'textarea', name: 'note', label: 'Note for the model', max: 2000 },
     ],
-    body: (c, v) => ({ type: 'kitAdd', company: c.company, role: c.role, pieces: v.pieces, drafter: v.drafter, note: v.note }),
+    body: (c, v) => ({ type: 'kitAdd', company: c.company, role: c.role, pieces: piece, drafter: v.drafter, note: v.note }),
     done: () => 'Writing it. The new file lands in a few minutes.',
-};
+});
 
 export const RUN_SEARCH: ActionDef = {
     id: 'runSearch',
@@ -308,7 +303,7 @@ export const RULE_OUT: ActionDef = {
     done: (c) => `${c.company} is ruled out.`,
 };
 
-export const ACTIONS: ActionDef[] = [REVIEW_JOB, ADD_JOB, MARK_APPLIED, EDIT_POSTING_LINK, SEARCH_JOB, FILL_FACTS, ASK, EDIT_LINKS, SWEEP_TOGGLE, RULE_OUT, KIT_REVIEW, KIT_REVISE, KIT_ADD];
+export const ACTIONS: ActionDef[] = [REVIEW_JOB, ADD_JOB, MARK_APPLIED, EDIT_POSTING_LINK, SEARCH_JOB, FILL_FACTS, ASK, EDIT_LINKS, SWEEP_TOGGLE, RULE_OUT, KIT_REVIEW];
 
 export const actionsFor = (item: ItemType, ctx: Ctx): ActionDef[] =>
     ACTIONS.filter((a) => a.items.includes(item) && (a.available?.(ctx) ?? true));

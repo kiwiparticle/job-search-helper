@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ADD_JOB, ASK, EDIT_LINKS, FILL_FACTS, MARK_APPLIED, RULE_OUT, SWEEP_TOGGLE, KIT_ADD, KIT_REVIEW, KIT_REVISE, REVIEW_JOB, RUN_SEARCH, SEARCH_JOB, actionsFor } from './actions';
+import { ADD_JOB, ASK, EDIT_LINKS, FILL_FACTS, MARK_APPLIED, RULE_OUT, SWEEP_TOGGLE, KIT_REVIEW, REVIEW_JOB, RUN_SEARCH, SEARCH_JOB, actionsFor, kitAdd, kitRevise } from './actions';
 
 const ctx = { company: 'Acme', role: 'Staff', url: 'https://x/1' };
 
@@ -8,8 +8,8 @@ test('actionsFor filters by item and availability', () => {
     expect(actionsFor('job', { ...ctx, postingId: 'p1' }).map((a) => a.id)).toEqual(['reviewJob', 'markApplied', 'editPostingLink', 'ruleOut']);
     expect(actionsFor('job', { company: 'Acme', role: 'Staff' }).map((a) => a.id)).toEqual(['markApplied', 'ruleOut']);
     expect(actionsFor('company', { company: 'Acme' }).map((a) => a.id)).toEqual(['addJob', 'markApplied', 'searchJob', 'fillFacts', 'ask', 'editLinks', 'sweepToggle', 'ruleOut']);
-    expect(actionsFor('kit', { company: 'Acme', role: 'Staff', pieces: 'resume' }).map((a) => a.id)).toEqual(['markApplied', 'kitReview', 'kitRevise', 'kitAdd']);
-    expect(actionsFor('kit', { company: 'Acme', role: 'Staff', pieces: 'resume', applied: true }).map((a) => a.id)).toEqual(['kitReview', 'kitRevise', 'kitAdd']);
+    expect(actionsFor('kit', { company: 'Acme', role: 'Staff', pieces: 'resume' }).map((a) => a.id)).toEqual(['markApplied', 'kitReview']);
+    expect(actionsFor('kit', { company: 'Acme', role: 'Staff', pieces: 'resume', applied: true }).map((a) => a.id)).toEqual(['kitReview']);
 });
 
 test('reviewJob body', () => {
@@ -37,18 +37,16 @@ const kctx = { company: 'Acme', role: 'Staff', pieces: 'resume,answers' };
 
 test('kit action bodies', () => {
     expect(KIT_REVIEW.body(kctx, { reviewers: 'both', note: '' }, {})).toEqual({ type: 'kitReview', company: 'Acme', role: 'Staff', reviewers: 'both', note: '' });
-    expect(KIT_REVISE.body(kctx, { reviser: 'codex', note: 'n' }, {})).toEqual({ type: 'kitRevise', company: 'Acme', role: 'Staff', reviser: 'codex', note: 'n' });
-    expect(KIT_REVISE.body(kctx, { piece: 'cover-letter', reviser: 'claude', note: '' }, {})).toEqual({ type: 'kitRevise', company: 'Acme', role: 'Staff', reviser: 'claude', note: '', piece: 'cover-letter' });
-    expect(KIT_REVISE.params[0].show?.({ ...kctx, pieces: 'resume' })).toBe(false);
-    expect(KIT_REVISE.params[0].show?.({ ...kctx, pieces: 'resume,cover-letter' })).toBe(true);
-    expect(KIT_ADD.body(kctx, { pieces: 'cover-letter,answers', drafter: 'claude', note: '' }, {})).toEqual({ type: 'kitAdd', company: 'Acme', role: 'Staff', pieces: 'cover-letter,answers', drafter: 'claude', note: '' });
+    expect(kitRevise('resume').body(kctx, { reviser: 'codex', note: 'n' }, {})).toEqual({ type: 'kitRevise', company: 'Acme', role: 'Staff', reviser: 'codex', note: 'n' });
+    expect(kitRevise('cover-letter').body(kctx, { reviser: 'claude', note: '' }, {})).toEqual({ type: 'kitRevise', company: 'Acme', role: 'Staff', reviser: 'claude', note: '', piece: 'cover-letter' });
+    expect(kitAdd('answers', true).body(kctx, { drafter: 'claude', note: '' }, {})).toEqual({ type: 'kitAdd', company: 'Acme', role: 'Staff', pieces: 'answers', drafter: 'claude', note: '' });
 });
 
-test('kit titles are plain and Add a piece marks pieces the kit already has', () => {
+test('kit titles name the piece', () => {
     expect(KIT_REVIEW.title?.(kctx)).toBe('Get feedback + questions');
-    const p = KIT_ADD.params[0];
-    if (p.kind !== 'checks') throw new Error('checks');
-    expect(p.options(kctx)).toEqual([{ value: 'cover-letter', label: 'Cover letter' }, { value: 'answers', label: 'Form answers (new version)' }]);
+    expect(kitRevise('cover-letter').title?.(kctx)).toBe('Rewrite the cover letter from feedback');
+    expect(kitAdd('cover-letter', false).title?.(kctx)).toBe('Write the cover letter');
+    expect(kitAdd('answers', true).title?.(kctx)).toBe('Write a new version of the form answers');
 });
 
 test('runSearch body', () => {
