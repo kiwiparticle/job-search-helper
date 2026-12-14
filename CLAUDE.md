@@ -8,7 +8,7 @@ A private job-search tool for one person (the owner), run from a private copy of
 
 - **Subscriptions only.** Models run through the `claude`, `codex`, `opencode` (local llama) and `agy` (Gemini) CLIs on the owner's logins or GPU. Never add paid API keys.
 - **One user.** Cloudflare Access allows only the owner's email, pages included.
-- **Settled, don't relitigate:** self-hosted runner on the owner's machine; D1 for data; git for run reports, ask threads, kits, follow-up drafts (`followups/`), owner files and a daily export; React + Vite + TanStack Query + React Router (the owner is learning React).
+- **Settled, don't relitigate:** self-hosted runner on the owner's machine; D1 for data, kits, ask threads, follow-ups and pass reasons; git for run reports, owner files and a daily export; React + Vite + TanStack Query + React Router (the owner is learning React).
 - **Free Cloudflare plan** (10 ms CPU per request): page writes are versioned D1 row writes, never file edits.
 - **Hosting:** a Cloudflare Pages project (direct upload; its name is `name` in `wrangler.toml`) on its `pages.dev` domain and any custom domain, one Access app for all.
 
@@ -59,6 +59,12 @@ Database `job-search`, bound as `DB`. Schema `db/schema.sql`. Each row is one re
 | `gh_runs` | GitHub Actions runs for Status (unversioned mirror, newest 300) | `POST /api/github-hook` |
 | `usage` | % left on each model plan, one row per plan (unversioned, replaced whole) | `bin/usage.js` |
 | `model_runs` | one row per model run: runner, model, task (prompt name plus `/WORKFLOW`), status, minutes, tokens, Claude's `costUSD` (unversioned, add-only, 90 days) | `bin/usage.js`, from the runner's `~/.cache/job-search-usage.jsonl` |
+| `kits` | one row per kit (key = `<companyKey>-<role slug>`, `bin/kit-dir.js`): the old `meta.json` as columns, `kit.json` as `state`, `version` | kit workflows' finish (`bin/kit-save.js`), `bin/import-kits.js` |
+| `kit_files` | one row per kit file, names as before (`draft-3.md`, `review-claude.md`, `resume.docx`); `.docx` as base64 in `b64` | the same save |
+| `ask_threads` | one row per thread: key `companyKey(name)` or `_general`, display `company` | ask finish (`appendMessages`) |
+| `ask_messages` | one row per message, numbered `n`; `UNIQUE (thread, by, at)` makes a rerun add nothing | ask finish |
+| `followups` | follow-up drafts, one row per (`id` = `followUpName`, `n`) | followup finish (`bin/followup-save.js`) |
+| `pass_reasons` | why a model passed a posting (the Passed page) | search finish, recover-dropped |
 | `seen` | what the owner has seen, shared by every device: `new` (posting ids opened on New), `run` (failed searchers marked seen on Status), `status` (when Status was last opened); add-only, pruned after 90 days (unversioned) | page `markRead` (`functions/lib/seen.js`), read by `/api/seen` (`useSeen`) |
 
 - **Versioned writes.** Every UPDATE/DELETE names the version it read and is followed by `INSERT INTO guard (ok) SELECT 0 WHERE changes() = 0`. A moved version fails the CHECK and aborts the whole batch. `lib/store.js` `writeRows` turns that into `409 stale write`. Only write D1 through `writeRows`.
@@ -66,9 +72,9 @@ Database `job-search`, bound as `DB`. Schema `db/schema.sql`. Each row is one re
 - **Delta reads.** Each `writeRows` batch that writes companies or postings bumps `meta.seq` once, stamps those rows' `seq` and records deletes in `deleted`. `/api/companies` and `/api/postings` send `x-seq` with a full load; `?since=<seq>` returns only rows and deleted ids after it (`deltaJson`, over 700 rows says `full`). The page keeps the seq in its cache. A write that skips `writeRows` is never seen by an open page.
 - **Page writes:** read the rows, run a pure function from `lib/ownerActions.js`, write naming the versions. One retry, then "Someone else changed the data at the same moment. Nothing was saved."
 - **Run patches apply once:** only when the run's `finished_runs` row is absent; otherwise the report is rebuilt from the stored result. Deleting the row re-applies.
-- **Token:** `CLOUDFLARE_API_TOKEN` (GitHub secret, D1 edit only) goes only to trusted script steps: search `setup`/`finish`, recover-dropped, ask/fill/triage/find-boards `prepare`/`finish`, check-postings, resolve-links, sweep, merge-master, tune `prepare`/`finish`, rescore `prepare`/`finish`, classify `prepare`/`finish`, tune-apply, usage. Never to a job that runs a model.
+- **Token:** `CLOUDFLARE_API_TOKEN` (GitHub secret, D1 edit only) goes only to trusted script steps: search `setup`/`finish`, recover-dropped, ask/fill/triage/find-boards `prepare`/`finish`, kit-review/kit-revise/kit-add/followup `prepare`/`finish`, kit `finish`, check-postings, resolve-links, sweep, merge-master, tune `prepare`/`finish`, rescore `prepare`/`finish`, classify `prepare`/`finish`, tune-apply, usage. Never to a job that runs a model.
 - **New table:** add it to `TABLES`, the `writeRows` table list and the UNIQUE regex in `lib/store.js`, plus `db/schema.sql`. Run `npx wrangler d1 execute job-search --remote --file db/schema.sql` before `pnpm run deploy`.
-- **Backup:** `check-postings.yml` (twice daily) exports `data/*.jsonl` and commits. D1 Time Travel covers 7 days. There is no loader from the export back to D1.
+- **Backup:** `check-postings.yml` (twice daily) exports `data/*.jsonl` (kits, text kit files, threads, follow-ups and pass reasons included; a `.docx` rebuilds from its markdown) and commits. D1 Time Travel covers 7 days. There is no loader from the export back to D1.
 
 ## How it fits together
 
@@ -76,9 +82,10 @@ Database `job-search`, bound as `DB`. Schema `db/schema.sql`. Each row is one re
 GitHub Actions on the owner's machine (self-hosted runner, polls outbound)
   search.yml   setup -> search (1-2 searchers) -> review (optional) -> finish
   ask.yml / fill.yml           prepare -> model -> finish
-  kit*.yml                     model -> finish
+  kit-review/revise/add.yml, followup.yml   prepare -> model -> finish
+  kit.yml                      model -> finish
   sweep.yml, check-postings.yml, resolve-links.yml, merge-master.yml   scripts only
-        | D1 writes from trusted jobs only; git commits for runs/, asks/, applications/, data/
+        | D1 writes from trusted jobs only; git commits for runs/, data/
         v
 Cloudflare Pages Functions (functions/): Access JWT on every request, D1 binding, GitHub API
         ^ same-origin JSON
@@ -155,11 +162,11 @@ Run folders: `runs/YYYY-MM-DD-<workflow>-HHMMSS`. `job` runs screen one posting 
 
 ### Ask, fill, kits, supplement
 
-- **Ask** (`ask.yml`): one question about one company to a registry model or `both` (Claude and Codex, separately). A reply may carry a patch, saved as a `proposal` the owner applies or dismisses. Asked from a job's Ask tab or a kit page, it also sends `job` (posting id) and `kit`: prepare adds the posting and its write-up (`job`, `jobLead`) and copies the kit's newest pieces, posting, reviews and critique into `<askDir>/kit/` (`findKit` finds the kit by `meta.postingId` when none is named). The thread stays per company; the question carries `about` (the role).
+- **Ask** (`ask.yml`): one question about one company to a registry model or `both` (Claude and Codex, separately). A reply may carry a patch, saved as a `proposal` the owner applies or dismisses. Asked from a job's Ask tab or a kit page, it also sends `job` (posting id) and `kit`: prepare adds the posting and its write-up (`job`, `jobLead`) and exports the kit from D1 and copies its newest pieces, posting, reviews and critique into `<askDir>/kit/` (`findKitByPosting` finds it by `kits.posting_id` when none is named). The thread stays per company in `ask_messages`; the question carries `about` (the role).
 - **Fill** (`fill.yml`): fills only empty fact fields (`FACT_FIELDS`).
-- **Follow-up** (`followup.yml`, `followup` action): Claude drafts a stage-fitting email for an open application from its stored fields (`sendTo` via `setSendTo`), saved as `followups/<kit folder name>-<last 12 of the application id slug>/followup-N.md` (one folder per application; `followUpName` in `web/src/data.ts` and `followup.yml` build it alike). Nothing is sent. The handler builds the inputs; only `note` comes from the page. Draft follow-up shows when `needsFollowUp`, or from the card's Actions menu.
+- **Follow-up** (`followup.yml`, `followup` action): Claude drafts a stage-fitting email for an open application from its stored fields (`sendTo` via `setSendTo`), saved as the next `followups` row for id `<kit key>-<last 12 of the application id slug>` (one id per application; `followUpName` in `web/src/data.ts` and `followup.yml` build it alike). Prepare exports the kit's posting and draft for the model. Nothing is sent. The handler builds the inputs; only `note` comes from the page. Draft follow-up shows when `needsFollowUp`, or from the card's Actions menu.
 - **Kits stay Claude/Codex only** (kit, kit-review, kit-revise, kit-add). With one of them off: ask and kit-review `both` run only the one on, `kit.yml` drafts one round with no critique, and the page hides the off one.
-- Kit folders are named by company and role, and `kit.yml` replaces the whole folder. The `kit` action refuses when the folder exists, unless the kit page's rerun sends `replace`; it always refuses for another posting with the same title.
+- Kits live in D1 (`kits`, `kit_files`), keyed by company and role. Prepare exports the kit to a folder for the model (`bin/kit-export.js`); finish exports it again, applies the run, renders and saves (`bin/kit-save.js`: only changed files, naming the exported version; exit 75 means another run saved first, so the loop exports and redoes, 4 tries). `kit.yml` saves with `--replace`, dropping old files and state. The `kit` action refuses when the kit exists, unless the kit page's rerun sends `replace`; it always refuses for another posting with the same title.
 - **Posting read** (`kit.yml`, no `posting_text`): `bin/read-posting.mjs` tries `readPosting` (board API or page HTML), then headless Chromium (`--render`), then a Claude fetch; each keeps text only when it names the role. All three failing stops the run. The job then shows Kit failed (`kitStatus` `failed`, from `/api/activity`) with a link to the run and a paste box that reruns with `posting_text`.
 - `kit.yml` drafts and critiques; `kit-review.yml` reviews the latest draft (never edits it); `kit-revise.yml` writes the next `draft-N.md` and `resume.docx` (input `piece: cover-letter`: the next `cover-letter-N.md` and `cover-letter.docx`, from `prompts/kit-revise-letter.md`); `kit-add.yml` adds a cover letter or answers. The kit page has one row per piece (Resume, Cover letter, Form answers) with its own Rewrite… or Write… button (`kitRevise(piece)`, `kitAdd(piece, again)` in `web/src/actions.ts`); Mark applied and Get feedback are header buttons, no Actions menu. Revise and piece run titles end in ` | <piece>`, so a piece's buttons wait only for runs on that piece or the whole kit (`pieceBusy`). Draft, revise and add prompts put a `<!-- Notes: ... -->` comment at the top of the resume and cover letter (the .docx drops it); the kit page shows the newest ones as Notes from the writer (`topNotes`). Reviews and critiques open with a Big picture section; revisers may make changes nobody asked for and list them in those notes. Only truth, the resume layout and the owner's punctuation rules stay strict. `bin/page-count.sh` checks the two-page target.
 - **Supplement:** reviewer `questions` answered on the kit page become `supplement` rows. Open facts go to kit prompts as `SUPPLEMENT_BLOCK`. Skip saves one as `dismissed`. `kit.json` `asked` keeps every question a review asked; `kit-review.yml` sends it, plus an earlier model's questions from the same run, as `ASKED_BLOCK` so reviewers don't repeat them. The Master page merges one into `master-resume.md` through `merge-master.yml`.
@@ -246,7 +253,7 @@ sudo ~/actions-runner/svc.sh status|start|stop   # each runner folder has its ow
 - **The sidebar is `white-space: nowrap`** (`.side`), and `StatusBar` cards render inside it: anything there that should wrap sets `white-space: normal`.
 - **`style.css` reuses short class names** (`.running`, `.dot`, `.status`): give a new element a prefixed class (`bar-dot-running`), not a second generic one.
 - **Names differing by a suffix** (Acme / Acme PBC, Acme / Acme Software) don't match by script; use Merge companies. Only legal forms (Inc, LLC, Ltd, Co, Corp) are dropped from keys: Software, Technologies and Health were dropped until 2026-12-14 and merged CAI Software into CAI Technologies. A possible-duplicate check (prefix match) was removed 2026-12-10: it flagged only different companies.
-- **`SUFFIXES` in `lib/keys.js` builds company row keys,** and page actions look rows up by `companyKey(name)`. Changing the list re-keys existing companies: it needs a re-key of companies and their postings in the same change. `bin/rekey-companies.js` (dry run, then `--apply --repo <owner repo>`) does it: companies, postings, job states, history, seen marks, `asks/` and `applications/` folders.
+- **`SUFFIXES` in `lib/keys.js` builds company row keys,** and page actions look rows up by `companyKey(name)`. Changing the list re-keys existing companies: it needs a re-key of companies and their postings in the same change. `bin/rekey-companies.js` (dry run, then `--apply --repo <owner repo>`) does it: companies, postings, job states, history, seen marks, and the `kits`, `kit_files`, `followups`, `ask_threads` and `ask_messages` rows, after checking every new key is free.
 - **Test files define helpers between tests.** Deleting a test block can take a helper with it. Grep for the helper after removing tests.
 - **Prompt injection:** model CLIs read untrusted pages on the owner's machine and logins.
 
