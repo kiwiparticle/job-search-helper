@@ -55,7 +55,7 @@ jobs:
           echo "kit=$kit" >> "$GITHUB_OUTPUT"
           node bin/kit-export.js "${kit#applications/}" "$RUNNER_TEMP/kit-in"
           test -f "$RUNNER_TEMP/kit-in/meta.json" || { echo "No kit $kit in D1"; exit 1; }
-          node bin/facts-export.js "$RUNNER_TEMP/kit-in/owner-facts.md"
+          node bin/facts-export.js "$RUNNER_TEMP/kit-in/owner-facts.md" "${kit#applications/}"
       - uses: actions/upload-artifact@v7
         with: { name: kit-in, path: '${{ runner.temp }}/kit-in', include-hidden-files: true, if-no-files-found: error }
 

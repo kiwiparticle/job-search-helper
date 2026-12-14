@@ -74,7 +74,13 @@ export type SavedRole = { postingId: string; role: string; fit: number | null; m
 export type SavedGroup = { company: string; key: string; best: number | null; roles: SavedRole[] };
 
 // A fact the owner supplied outside master-resume.md (lib/supplement.js).
-export type SupplementEntry = { id: string; text: string; question?: string; kit?: string; at: string; status: 'open' | 'merging' | 'merged' | 'dismissed'; section?: string; error?: string };
+export type SupplementEntry = {
+    id: string; text: string; question?: string; kit?: string; at: string; section?: string; error?: string;
+    status: 'open' | 'merging' | 'merged' | 'dismissed' | 'proposed' | 'folded' | 'accepted';
+    // A tidy run's proposal (lib/tidyFacts.js): the answers it covers, and why or what they disagree on.
+    tidy?: 'master' | 'kit' | 'drop'; from?: string[]; conflict?: string; why?: string;
+    into?: string; kitOnly?: boolean;
+};
 
 export type HistoryLine = { companyKey: string; heading: string; text: string };
 export type KitMeta = { company?: string; role?: string; url?: string; pieces?: string; drafter?: string; postingId?: string };

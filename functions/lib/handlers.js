@@ -3,7 +3,7 @@ import * as O from '../../lib/ownerActions.js';
 import { updateCompanies } from './companiesWrite.js';
 import { currentSeq, deltaJson, historyLines, jsonLines, loadSome, scriptSummaries, writeRows } from '../../lib/store.js';
 import { companyOf } from '../../lib/tags.js';
-import { newEntry } from '../../lib/supplement.js';
+import { newEntry, acceptTidy } from '../../lib/supplement.js';
 import { blankCompany, needsCultureFill } from '../../lib/companies.js';
 import { loadThread } from '../../lib/askThreads.js';
 import { getKit } from '../../lib/kits.js';
@@ -23,6 +23,7 @@ const RESCORE = 'rescore';
 const RECOVERY = 'recovery';
 const FIND_BOARDS = 'find-boards';
 const CLASSIFY = 'classify';
+const TIDY = 'tidy';
 const RUN_RE = /^\d{4}-\d{2}-\d{2}-(daily|tracked|links|culture|vertical|reconcile|job|directed)(-\d{4,6})?$/;
 const PIECES_RE = /^(resume|cover-letter|answers)(,(resume|cover-letter|answers))*$/;
 
@@ -222,7 +223,7 @@ const actions = {
         return err ? bad(err) : json(200, { ok: true });
     },
     async run(b, { gh }) {
-        if (b.workflow !== RESOLVE && b.workflow !== SWEEP && b.workflow !== TUNE && b.workflow !== TRIAGE && b.workflow !== RESCORE && b.workflow !== RECOVERY && b.workflow !== FIND_BOARDS && b.workflow !== CLASSIFY && !WORKFLOWS.includes(b.workflow)) return bad('unknown workflow');
+        if (b.workflow !== RESOLVE && b.workflow !== SWEEP && b.workflow !== TUNE && b.workflow !== TRIAGE && b.workflow !== RESCORE && b.workflow !== RECOVERY && b.workflow !== FIND_BOARDS && b.workflow !== CLASSIFY && b.workflow !== TIDY && !WORKFLOWS.includes(b.workflow)) return bad('unknown workflow');
         // A topic names the verticals for a vertical sweep, or is the owner's direction for a directed search (required there).
         if (b.workflow === 'directed' && !str(b.topic, 2000)) return bad('a directed search needs a direction');
         if (b.topic != null && b.topic !== '' && b.workflow !== 'directed' && (b.workflow !== 'vertical' || !str(b.topic, 3000))) return bad('bad topic');
@@ -238,6 +239,7 @@ const actions = {
         if (b.workflow === RESCORE) { await gh.dispatch('rescore.yml', b.scope === 'wide' ? { scope: 'wide' } : {}); return json(202, { ok: true }); }
         if (b.workflow === FIND_BOARDS) { await gh.dispatch('find-boards.yml', {}); return json(202, { ok: true }); }
         if (b.workflow === CLASSIFY) { await gh.dispatch('classify.yml', {}); return json(202, { ok: true }); }
+        if (b.workflow === TIDY) { await gh.dispatch('tidy-facts.yml', {}); return json(202, { ok: true }); }
         if (b.workflow === TRIAGE) { await gh.dispatch('triage.yml', {}); return json(202, { ok: true }); }
         if (b.workflow === RESOLVE) { await gh.dispatch('resolve-links.yml', {}); return json(202, { ok: true }); }
         // One search per picked vertical, all started at once, each spending the whole run on its vertical.
@@ -433,6 +435,22 @@ const actions = {
         });
         await gh.dispatch('merge-master.yml', { id: b.id });
         return json(202, { ok: true });
+    },
+    // A tidy proposal (lib/tidyFacts.js): the proposal and its answers change in one versioned batch.
+    async acceptTidy(b, { db, gh }) {
+        if (!str(b.id, 80) || !/^tidy:/.test(b.id) || !opt(b.mode, 10) || !opt(b.section, 200) || !opt(b.text, 1500)) return bad('bad tidy fields');
+        const row = (await loadSome(db, 'supplement', [b.id])).get(b.id);
+        if (!row) throw O.fail(404, 'No such proposal.');
+        const ids = row.record.from ?? [];
+        const rows = await loadSome(db, 'supplement', ids);
+        const out = acceptTidy(row.record, ids.flatMap((id) => (rows.has(id) ? [rows.get(id).record] : [])), b);
+        if (out.error) throw O.fail(409, out.error);
+        await writeRows(db, { supplement: [
+            { id: b.id, version: row.version, record: out.proposal },
+            ...out.answers.map((e) => ({ id: e.id, version: rows.get(e.id).version, record: e })),
+        ] });
+        if (out.proposal.status === 'merging') await gh.dispatch('merge-master.yml', { id: b.id });
+        return json(out.proposal.status === 'merging' ? 202 : 200, { ok: true });
     },
     // A tune proposal: Apply hands it to tune-apply.yml (which refuses it if its text changed), Dismiss drops it.
     async applyTune(b, { db, gh }) {

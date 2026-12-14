@@ -855,3 +855,7 @@ h1 { letter-spacing: -0.01em; }
 .usage-num { text-align: right; white-space: nowrap; }
 .usage-bar { display: inline-block; width: 64px; height: 6px; margin-left: var(--s2); background: var(--rule); border-radius: 3px; vertical-align: middle; overflow: hidden; }
 .usage-bar i { display: block; height: 100%; background: var(--action); }
+.tidy-conflict { padding: var(--s2) var(--s3); border-left: 3px solid var(--amber); background: var(--amber-tint); color: var(--amber-ink); white-space: normal; }
+ul.tidy-list, ul.tidy-sources { padding-left: 0; list-style: none; }
+ul.tidy-list { display: flex; flex-direction: column; gap: var(--s3); }
+.tidy-sources li { padding: var(--s2) 0; border-top: 1px solid var(--rule); }

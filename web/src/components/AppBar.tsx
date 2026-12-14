@@ -3,6 +3,8 @@ import { ModelsDialog } from './ModelsDialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
+import { waiting } from '../../../lib/supplement.js';
+import type { SupplementEntry } from '../model';
 import { useActiveRuns, useActivity, useSeen, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns, useSupplement } from '../data';
 import { pageTitle } from '../pageTitle';
 import { searchAll } from '../search';
@@ -120,6 +122,11 @@ function TokenNotice() {
     return n && <div role="status" className={`token-notice token-notice-${n.level}`}>{n.text}</div>;
 }
 
+const masterWaiting = (facts: SupplementEntry[]) => {
+    const { proposals, answers } = waiting(facts) as { proposals: SupplementEntry[]; answers: SupplementEntry[] };
+    return proposals.length + answers.filter((f) => f.status === 'open').length;
+};
+
 // The shell around every page: a sidebar with search, the nav in three groups with counts, and plan usage; the page beside it.
 export function AppShell() {
     const { data: companies = [] } = useCompanies();
@@ -132,8 +139,8 @@ export function AppShell() {
         jobs: jobRows.length,
         applications: companies.filter((c) => c.applications.length).length,
         companies: companies.filter((c) => c.stance).length,
-        // Answers waiting on the Master page to be added; none shows no count.
-        master: facts.filter((f) => f.status === 'open').length || undefined,
+        // What waits on the Master page: tidy proposals, and open answers none of them covers. None shows no count.
+        master: masterWaiting(facts) || undefined,
     };
     const [modelsOpen, setModelsOpen] = useState(false);
     const client = useQueryClient();
