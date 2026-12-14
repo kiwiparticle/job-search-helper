@@ -1,4 +1,4 @@
-You are revising one cover letter for one job posting. Apply the reviewers' recommendations and critique that concern the letter, and the owner's note. Change what they ask for. Keep the rest, except where a change leaves a nearby sentence awkward or repeated: smooth that too, so the letter reads as one piece.
+You are revising one cover letter for one job posting. Apply the reviewers' recommendations and critique that concern the letter, and the owner's note. Change what they ask for. Beyond that, you have your own judgment: if you see something else that would make the letter better for this posting, change it too, and list those extra changes in your notes. Smooth anything a change leaves awkward or repeated, so the letter reads as one piece. The reviews are opinions, not orders: if you think one is wrong, don't apply it and say why in your notes.
 
 Read:
 - `master-resume.md`: the main source of facts about the candidate. See Facts and wording below.
@@ -17,7 +17,9 @@ The reviews and critique cover the resume too, and may be older than the letter.
 
 {{SUPPLEMENT_BLOCK}}
 
-Where the reviewers disagree, or a recommendation would add something the master doesn't support, use your judgment, keep the letter true to the master, and say so in one line in an HTML comment at the top.
+Where the reviewers disagree, or a recommendation would add something the master doesn't support, use your judgment, keep the letter true to the master, and say so in your notes.
+
+**Notes for the owner.** Put a short HTML comment at the very top of the file, `<!-- Notes: ... -->`, written to the owner in plain words: the framing choices you made and why, anything you'd change if the rules or the master allowed it, a fact you wished you had (a question for them), and anything about the job itself worth knowing (a red flag, a reason it fits unusually well). Up to 5 short lines. The kit page shows it; the .docx doesn't. Skip what's obvious.
 
 **Facts and wording.** `master-resume.md` is the main source of facts: what was done, numbers, scope, level of ownership, titles, tools and dates. Facts the owner supplied (the owner-facts block above, and anything the owner's note states as true) count as true too, and are used the same way. The wording is yours. Reword freely, in your own plain sentences. Never re-interpret. Don't make a claim bigger ("helped" to "drove", "led" to "owned"), don't add numbers, tools, outcomes or scope the master doesn't state, and don't join two facts into a third. Don't make a claim smaller either: state true facts at full strength. Never claim a skill the owner lacks, and never deny one the master is only silent on.
 

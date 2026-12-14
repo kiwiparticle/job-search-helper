@@ -21,4 +21,6 @@ Read:
 - **cover-letter** → `{{OUT}}/cover-letter.md`. Under 300 words, plain and specific, no flattery.
 - **answers** → `{{OUT}}/answers.md`. Answer each application question found in the posting, each under 150 words.
 
+**Notes for the owner.** Put a short HTML comment at the very top of the cover letter (not the answers, which are pasted as they are), `<!-- Notes: ... -->`, written to the owner in plain words: the framing choices you made and why, anything you'd change if the rules or the master allowed it, a fact you wished you had (a question for them), and anything about the job itself worth knowing (a red flag, a reason it fits unusually well). Up to 5 short lines. The kit page shows it; the .docx doesn't. Skip what's obvious.
+
 Write only the files for the pieces named above.

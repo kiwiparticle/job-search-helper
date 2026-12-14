@@ -241,7 +241,19 @@ function Questions({ kitName, questions }: { kitName: string; questions: { quest
     );
 }
 
-type KitData = { meta: Meta; kit: KitResult; critique: { n: number; text: string } | null; files: string[]; draftAt: string; reviews: { model: string; text: string }[] };
+type KitData = { meta: Meta; kit: KitResult; critique: { n: number; text: string } | null; files: string[]; draftAt: string; reviews: { model: string; text: string }[]; notes: { piece: string; text: string }[] };
+
+// The writer's notes: the HTML comments at the top of a draft. The .docx leaves them out.
+export const topNotes = (md: string): string => {
+    const out: string[] = [];
+    let rest = md;
+    for (let m = /^\s*<!--([\s\S]*?)-->/.exec(rest); m; m = /^\s*<!--([\s\S]*?)-->/.exec(rest)) {
+        out.push(m[1].trim().replace(/^Notes:\s*/i, ''));
+        rest = rest.slice(m[0].length);
+    }
+    return out.filter(Boolean).join('\n');
+};
+const newestOf = (names: string[], piece: string) => Math.max(0, ...names.map((f) => Number(new RegExp(`^${piece}-(\\d)\\.md$`).exec(f)?.[1] ?? 0)));
 
 export function KitPage() {
     const { name = '' } = useParams();
@@ -258,7 +270,11 @@ export function KitPage() {
         const names = files.map((f) => f.name);
         const n = Math.max(0, ...names.map((f) => Number(/^draft-(\d)\.md$/.exec(f)?.[1] ?? 0)));
         const draftAt = n ? await fetch(`${dataUrl(`${dir}/draft-${n}.md`)}&when=1`).then((r) => r.json()).then((j) => j.at as string).catch(() => '') : '';
-        setData({ meta, kit, critique, files: names, draftAt, reviews: reviews.filter((r) => r.text) });
+        const notes = await Promise.all([['Resume', 'draft'], ['Cover letter', 'cover-letter']].map(async ([piece, base]) => {
+            const k = newestOf(names, base);
+            return { piece, text: k ? topNotes(await getText(`${dir}/${base}-${k}.md`).catch(() => '')) : '' };
+        }));
+        setData({ meta, kit, critique, files: names, draftAt, reviews: reviews.filter((r) => r.text), notes: notes.filter((x) => x.text) });
     }, [dir]);
     useEffect(() => { if (NAME_RE.test(name)) load(); }, [name, load]);
     const { started } = useKitStatus(load, (t) => {
@@ -277,9 +293,9 @@ export function KitPage() {
 
     if (!NAME_RE.test(name)) return <main className="page"><Link to="/kits">Back to kits</Link><p className="empty">No such kit.</p></main>;
     if (!data) return <main className="page"><Link to="/kits">Back to kits</Link><p className="sub">Loading…</p></main>;
-    const { meta, kit, critique, files, draftAt, reviews } = data;
+    const { meta, kit, critique, files, draftAt, reviews, notes } = data;
     const has = (f: string) => files.includes(f);
-    const latestNo = (piece: string) => Math.max(0, ...files.map((f) => Number(new RegExp(`^${piece}-(\\d)\\.md$`).exec(f)?.[1] ?? 0)));
+    const latestNo = (piece: string) => newestOf(files, piece);
     const draftNo = latestNo('draft');
     const letterNo = latestNo('cover-letter');
     const answersNo = latestNo('answers');
@@ -363,6 +379,12 @@ export function KitPage() {
             {lead?.overview && <section className="section" aria-label="Job overview"><h3>About the job</h3><p><RichText text={lead.overview} /></p></section>}
             <div className="kit-cols">
                 <div className="kit-side" aria-label="Reviews">
+                    {!!notes.length && (
+                        <section className="card" aria-label="Notes from the writer">
+                            <h3>Notes from the writer</h3>
+                            {notes.map((x) => <div key={x.piece}><h5>{x.piece}</h5><p className="prose kit-notes">{x.text}</p></div>)}
+                        </section>
+                    )}
                     {!!kit.questions?.length && <Questions kitName={name} questions={kit.questions} />}
                     {reviews.map((r) => <Fold key={r.model} className="fold-box" title={`Read ${who(r.model)}'s latest review`}><div className="doc">{r.text}</div></Fold>)}
                     {critique && <Fold className="fold-box" title={`Read the full critique, round ${critique.n}`}><div className="doc">{critique.text}</div></Fold>}

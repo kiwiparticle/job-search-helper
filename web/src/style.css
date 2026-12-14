@@ -485,6 +485,7 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 .fold-panel { margin-top: var(--s2); }
 .ask > .fold-heading { margin: 0; }
 .section > .ask { border-top: 0; padding-top: 0; }
+.kit-notes { white-space: pre-line; margin: 0; }
 .section > .ask > button { align-self: flex-start; }
 .earlier-run .fold-trigger { font-weight: 600; min-height: 32px; }
 

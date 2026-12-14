@@ -1,4 +1,4 @@
-You are revising one resume draft for one job posting. Apply the reviewers' recommendations and critique and the owner's note. Change what they ask for. Keep the rest, except where a change leaves a nearby sentence awkward or repeated: smooth that too, so each section reads as one piece.
+You are revising one resume draft for one job posting. Apply the reviewers' recommendations and critique and the owner's note. Change what they ask for. Beyond that, you have your own judgment: if you see something else that would make a real difference for this posting (a stronger fact from the master, a better order, a weak bullet), change it too, and list those extra changes in your notes. Smooth anything a change leaves awkward or repeated, so each section reads as one piece. The reviews are opinions, not orders: if you think one is wrong, don't apply it and say why in your notes.
 
 Read:
 - `master-resume.md`: the main source of facts about the candidate. See Facts and wording below.
@@ -13,11 +13,13 @@ Read:
 
 {{SUPPLEMENT_BLOCK}}
 
-Where the reviewers disagree, or a recommendation would add something the master doesn't support, use your judgment, keep the draft true to the master, and say so in one line in an HTML comment at the top.
+Where the reviewers disagree, or a recommendation would add something the master doesn't support, use your judgment, keep the draft true to the master, and say so in your notes.
+
+**Notes for the owner.** Put a short HTML comment at the very top of the file, `<!-- Notes: ... -->`, written to the owner in plain words: the framing choices you made and why, anything you'd change if the rules or the master allowed it, a fact you wished you had (a question for them), and anything about the job itself worth knowing (a red flag, a reason it fits unusually well). Up to 5 short lines. The kit page shows it; the .docx doesn't. Skip what's obvious.
 
 **Facts and wording.** `master-resume.md` is the main source of facts: what was done, numbers, scope, level of ownership, titles, tools and dates. Facts the owner supplied (the owner-facts block above, and anything the owner's note states as true) count as true too, and are used the same way. The wording is yours. Reword freely, in your own plain sentences, and leave true facts out when they don't help. Never re-interpret. Don't make a claim bigger ("helped" to "drove", "led" to "owned"), don't add numbers, tools, outcomes or scope the master doesn't state, and don't join two facts into a third. "Led a six-person team" may become "ran a small team". "Ran the team's roadmap" may not. When unsure, stay with the master's claim. Don't make a claim smaller either: state true facts at full strength, with no hedges or self-limiting words.
 
-**Length.** After writing the resume, run `{{REPO}}/bin/page-count.sh {{OUT}}/revised.md`. It prints the page count and how full the last page is. The goal is exactly two pages with the last page 85% to 100% full. If it is shorter, add more true, relevant detail. If it runs over, trim the least relevant. Run it again after each change, at most three times. Never end on three pages. If the script fails, say so in an HTML comment at the top and use about 1,000 to 1,100 words. Don't shorten it unless the owner's note asks.
+**Length.** After writing the resume, run `{{REPO}}/bin/page-count.sh {{OUT}}/revised.md`. It prints the page count and how full the last page is. The goal is two pages with the second page mostly full. If the second page is thin, add true detail that helps this posting, never filler to fill space. If it runs over, trim the least relevant. Run it again after each change, at most three times. Never end on three pages. If the script fails, say so in an HTML comment at the top and use about 1,000 to 1,100 words. Don't shorten it unless the owner's note asks.
 
 **Format.** The renderer depends on this structure, so keep it exactly: `# Name`, then a title line, then a contact line, then `##` sections (Summary, Skills, Experience, Projects, Education). Each job is `### Job Title, Company | Dates`. In Skills, each line is `**Category Name:** Skill, skill, skill`: the category in Title Case, and the first skill after the colon starts with a capital letter. Experience bullets are `-` lines. No tables, no extra heading levels, no bold except the Skills labels.
 

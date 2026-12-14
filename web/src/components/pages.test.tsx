@@ -669,6 +669,22 @@ test('asking from the kit page sends the job and the kit', async () => {
     expect(posts[0]).toMatchObject({ type: 'ask', company: 'Acme', question: 'Is this good enough?', postingId: 'pa1', kit: 'acme-staff' });
 });
 
+test('the writer notes at the top of the newest draft show on the kit page, not older ones', async () => {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+        const p = path(String(url));
+        if (p === 'applications/acme-staff') return new Response('[{"name":"draft-1.md"},{"name":"draft-2.md"}]');
+        if (p === 'applications/acme-staff/draft-1.md') return new Response('<!-- Notes: old -->\n# Name');
+        if (p === 'applications/acme-staff/draft-2.md') return new Response('<!-- Notes: Led with the editor.\nAsk them about FEM. -->\n<!-- Kept the summary. -->\n# Name');
+        return base(url, init);
+    });
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    const notes = await screen.findByRole('region', { name: 'Notes from the writer' });
+    expect(notes.textContent).toContain('Led with the editor.');
+    expect(notes.textContent).toContain('Kept the summary.');
+    expect(notes.textContent).not.toContain('old');
+});
+
 test('Mark applied is a button that posts the old body', async () => {
     companies = [company({ name: 'Acme' })];
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
