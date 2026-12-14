@@ -13,6 +13,7 @@ import { PostingLink, RichText } from '../text';
 import { ActionButton, useAction, useToast } from '../toast';
 import { LinkRow } from './Tags';
 import { Button, Check, Choice, Fold } from './ui';
+import { Decide } from './Decide';
 import { useModels } from '../models';
 
 type Meta = { company?: string; role?: string; url?: string; pieces?: string; drafter?: string; postingId?: string; startedAt?: string };
@@ -29,6 +30,9 @@ const NAME_RE = /^[a-z0-9-]+$/;
 const appliedFor = (companies: Company[], meta: Meta) => companies
     .find((c) => c.name.toLowerCase() === meta.company?.toLowerCase())
     ?.applications?.find((x) => (meta.postingId ? x.postingId === meta.postingId : false) || x.role.toLowerCase() === meta.role?.toLowerCase());
+// Not pursuing: the kit's job was skipped. Undo is saving the job again.
+const notPursuing = (companies: Company[], meta: Meta) => Boolean(meta.postingId) && companies
+    .find((c) => c.name.toLowerCase() === meta.company?.toLowerCase())?.jobs?.[meta.postingId!]?.state === 'skipped';
 const who = (m?: string) => (m === 'codex' ? 'Codex' : 'Claude');
 
 type Pending = { company: string; role: string };
@@ -145,7 +149,9 @@ export function KitsPage() {
     const co = (m: Meta) => companies.find((c) => c.name.toLowerCase() === m.company?.toLowerCase());
     // ISO strings sort as text; a kit with no date goes last.
     const key = (k: Listed) => (sort === 'created' ? k.meta.startedAt : k.updatedAt) ?? '';
-    const shown = [...(kits ?? [])].sort((a, b) => key(b).localeCompare(key(a)));
+    const [showDropped, setShowDropped] = useState(false);
+    const dropped = (kits ?? []).filter((k) => notPursuing(companies, k.meta)).length;
+    const shown = [...(kits ?? [])].filter((k) => showDropped || !notPursuing(companies, k.meta)).sort((a, b) => key(b).localeCompare(key(a)));
     const head = (id: string, label: string) => (
         <th scope="col" aria-sort={sort === id ? 'descending' : undefined}>
             <button type="button" className="th-sort" onClick={() => setSort(id)}>{label}{sort === id ? ' ↓' : ''}</button>
@@ -178,7 +184,7 @@ export function KitsPage() {
                                                 <div className="co muted">{co(k.meta) ? <CompanyLink company={co(k.meta)!} /> : (k.meta.company ?? k.name)}</div>
                                             </td>
                                             <td className="small">
-                                                {appliedFor(companies, k.meta) ? <span className="tag applied">Applied</span> : <span className="meta">Not applied</span>}
+                                                {appliedFor(companies, k.meta) ? <span className="tag applied">Applied</span> : notPursuing(companies, k.meta) ? <span className="tag">Not pursuing</span> : <span className="meta">Not applied</span>}
                                                 {k.meta.company && <Working company={k.meta.company} role={k.meta.role} />}
                                             </td>
                                             <td className="small nowrap muted">{dateOf(k.meta.startedAt)}</td>
@@ -190,6 +196,7 @@ export function KitsPage() {
                         </div>
                     )
                     : <p className="empty">No kits yet. Start one with New kit or from a job.</p>}
+            {dropped > 0 && <Button className="link" onClick={() => setShowDropped((x) => !x)}>{showDropped ? 'Hide' : 'Show'} {dropped} not pursuing</Button>}
             {formOpen && <NewKitForm onStarted={(kit) => { setPending((x) => [kit, ...x]); setFormOpen(false); started(); }} />}
         </main>
     );
@@ -260,6 +267,7 @@ export function KitPage() {
     const companies = useCompanies().data ?? [];
     const company = companies.find((c) => c.name.toLowerCase() === data?.meta.company?.toLowerCase());
     const applied = data && appliedFor(companies, data.meta);
+    const dropped = data && notPursuing(companies, data.meta);
     // The job this kit is for, and its write-up's overview (the job page's "About the job").
     const posting = usePostings().data?.find((p) => p.id === data?.meta.postingId);
     const { lead } = useWriteUp(posting);
@@ -287,6 +295,7 @@ export function KitPage() {
             <header className="top">
                 <div>
                     <h1>{meta.company ?? name}, {meta.role ?? ''}</h1>
+                    {!applied && dropped && <p className="tag">Not pursuing</p>}
                     {applied && <p className={`tag${applied.outcome === 'applied' ? ' applied' : ''}`}>{applied.outcome === 'applied' ? 'Applied' : `Applied, ${applied.outcome}`} <span>{applied.approx ? 'about ' : ''}{applied.appliedOn}</span></p>}
                     <p className="row">
                         {meta.postingId && <Link className="posting" to={`/jobs/${meta.postingId}`}>Open the job</Link>}
@@ -301,6 +310,12 @@ export function KitPage() {
                 </div>
                 <div className="row">
                     {/* Only what this kit asked for: meta.pieces lists it. */}
+                    {!applied && meta.company && meta.role && meta.postingId && (() => {
+                        const body = { company: meta.company, postingId: meta.postingId, leadKey: posting?.leadKey ?? company?.jobs?.[meta.postingId]?.leadKey, role: meta.role, url: meta.url };
+                        return dropped
+                            ? <Decide kind="save" body={body} done={`Back on: ${meta.role}.`} title="Pursue this job again. It moves back to Saved.">Pursue again</Decide>
+                            : <Decide kind="skip" body={body} done={`Not pursuing ${meta.role}.`} title="Skip this kit's job. The kit stays, hidden on Kits behind a toggle.">Not pursuing</Decide>;
+                    })()}
                     {meta.company && meta.role && <ActionsMenu item="kit" ctx={{ company: meta.company, role: meta.role, url: meta.url, postingId: meta.postingId, applied: Boolean(applied), pieces: meta.pieces ?? 'resume' }} onDone={started} />}
                     {preview('resume.docx', 'Preview resume')}
                     {download('resume.docx', 'Download resume')}
@@ -313,7 +328,7 @@ export function KitPage() {
             {lead?.overview && <section className="section" aria-label="Job overview"><h3>About the job</h3><p><RichText text={lead.overview} /></p></section>}
             <div className="kit-cols">
                 <div className="kit-side" aria-label="Reviews">
-                    {!!kit.questions?.length && <Questions kitName={name} questions={kit.questions.slice(0, 8)} />}
+                    {!!kit.questions?.length && <Questions kitName={name} questions={kit.questions} />}
                     {reviews.map((r) => <Fold key={r.model} className="fold-box" title={`Read ${who(r.model)}'s latest review`}><div className="doc">{r.text}</div></Fold>)}
                     {critique && <Fold className="fold-box" title={`Read the full critique, round ${critique.n}`}><div className="doc">{critique.text}</div></Fold>}
                     {kit.open?.map((o) => (
