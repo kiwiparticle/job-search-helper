@@ -33,3 +33,32 @@ test('a taken key is a clash, not a write', () => {
     const [g] = rekeyPlan([co('cai', 'CAI Technologies'), co('caitechnologies', 'CAI Technologies')], []);
     assert.match(g.clash, /caitechnologies is taken/);
 });
+
+test('rekeyStatements moves kits, their files, follow-ups and the thread; refuses a taken key', async () => {
+    const { sqliteD1, applySchema } = await import('./sqliteD1.js');
+    const { rekeyClash, rekeyStatements } = await import('../lib/rekey.js');
+    const db = sqliteD1();
+    await applySchema(db);
+    const kit = (key, ck) => db.prepare("INSERT INTO kits (key, company_key, company, role, updated_at, version) VALUES (?, ?, 'Acme Health', 'SWE', 't', 1)").bind(key, ck);
+    await db.batch([
+        kit('acme-swe', 'acme'), kit('acmeco-swe', 'acmeco'),
+        db.prepare("INSERT INTO kit_files (kit_key, name, body, at) VALUES ('acme-swe', 'draft-1.md', 'x', 't')"),
+        db.prepare("INSERT INTO followups (id, n, body, at) VALUES ('acme-swe-1a2b', 1, 'hi', 't')"),
+        db.prepare("INSERT INTO ask_threads (thread, company) VALUES ('acme', 'Acme Health')"),
+        db.prepare("INSERT INTO ask_messages (thread, n, by, at, text) VALUES ('acme', 1, 'owner', 't', 'q')"),
+    ]);
+    assert.equal(await rekeyClash(db, 'acme', 'acmehealth'), '');
+    await db.batch(rekeyStatements(db, 'acme', 'acmehealth'));
+    const col = async (sql) => (await db.prepare(sql).all()).results.map((r) => Object.values(r).join('|'));
+    assert.deepEqual(await col('SELECT key, company_key FROM kits ORDER BY key'), ['acmeco-swe|acmeco', 'acmehealth-swe|acmehealth']);
+    assert.deepEqual(await col('SELECT kit_key, name FROM kit_files'), ['acmehealth-swe|draft-1.md']);
+    assert.deepEqual(await col('SELECT id FROM followups'), ['acmehealth-swe-1a2b']);
+    assert.deepEqual(await col('SELECT thread FROM ask_threads'), ['acmehealth']);
+    assert.deepEqual(await col('SELECT thread FROM ask_messages'), ['acmehealth']);
+
+    // Back the other way: every target is now taken by the rows just moved.
+    await db.batch([kit('acme-swe', 'acme'), db.prepare("INSERT INTO ask_threads (thread, company) VALUES ('acme', 'Acme')")]);
+    assert.match(await rekeyClash(db, 'acmehealth', 'acme'), /acme-swe/);
+    await db.prepare("DELETE FROM kits WHERE key = 'acme-swe'").run();
+    assert.match(await rekeyClash(db, 'acmehealth', 'acme'), /thread acme/);
+});
