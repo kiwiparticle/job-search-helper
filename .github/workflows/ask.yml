@@ -9,7 +9,7 @@ on:
       model: { default: claude, description: 'both, or a model id from data/models.json' }
       question: { required: true }
       job: { required: false, description: 'Posting id: the question is about this job' }
-      kit: { required: false, description: 'Kit folder name under applications/; else the kit made from the job, if any' }
+      kit: { required: false, description: 'Kit key (e.g. acme-staff-engineer); else the kit made from the job, if any' }
       at: { required: true, description: 'ISO time fixed when the page dispatched; names the run in D1' }
 
 # Three jobs. Only prepare and finish hold the Cloudflare token. The model job reads

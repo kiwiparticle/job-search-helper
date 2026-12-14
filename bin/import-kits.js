@@ -10,7 +10,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fromEnv, wranglerDb } from './d1rest.js';
-import { META_FIELDS, COLS, getKitFile } from '../lib/kits.js';
+import { META_FIELDS, COLS } from '../lib/kits.js';
 import { companyKey } from '../lib/keys.js';
 import { appendMessages } from '../lib/askThreads.js';
 
@@ -73,9 +73,10 @@ export async function importKits(db, repo, out = console) {
     const inD1 = new Set(keys.map((r) => r.key));
     for (const { key, files } of kits) {
         if (!inD1.has(key)) { miss(`kit ${key} missing`); continue; }
+        const { results: rows } = await db.prepare('SELECT name, body, b64 FROM kit_files WHERE kit_key = ?').bind(key).all();
+        const have = new Map(rows.map((r) => [r.name, r.b64 !== null ? Buffer.from(r.b64, 'base64') : Buffer.from(r.body, 'utf8')]));
         for (const { name, bytes } of files) {
-            const f = await getKitFile(db, key, name);
-            if (!f || sha(f.bytes ?? Buffer.from(f.body, 'utf8')) !== sha(bytes)) miss(`${key}/${name}`);
+            if (!have.has(name) || sha(have.get(name)) !== sha(bytes)) miss(`${key}/${name}`);
         }
     }
     for (const { thread, want } of threads) {

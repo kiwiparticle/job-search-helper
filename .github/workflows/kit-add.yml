@@ -159,7 +159,7 @@ jobs:
             done
             # meta.json lists the pieces the kit has; add the new ones.
             node -e 'const fs=require("fs"),f=process.argv[1]+"/meta.json",m=JSON.parse(fs.readFileSync(f,"utf8"));m.pieces=[...new Set([...(m.pieces||"resume").split(","),...process.env.PIECES.split(",")])].join(",");fs.writeFileSync(f,JSON.stringify(m,null,2)+"\n")' "$kit"
-            bin/render-kit.sh "$kit"
+            env -u CLOUDFLARE_API_TOKEN bin/render-kit.sh "$kit"
             # Actions runs bash -e: capture the code inside the if, or 75 ends the step.
             if node bin/kit-save.js "$key" "$kit"; then exit 0; else rc=$?; fi
             [ "$rc" = 75 ] || exit 1

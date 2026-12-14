@@ -57,6 +57,11 @@ test('kit-file serves text, json and docx bytes; 404 and 400', async () => {
     assert.equal(d.headers.get('content-type'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     assert.match(d.headers.get('content-disposition'), /^attachment/);
     assert.deepEqual(new Uint8Array(await d.arrayBuffer()), docx);
+    for (const r of [md, d]) {
+        assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+        assert.equal(r.headers.get('content-security-policy'), "sandbox; default-src 'none'");
+        assert.equal(r.headers.get('cache-control'), 'no-store');
+    }
     assert.equal((await get(kitFile, db, `/api/kit-file?key=${KEY}&name=nope.md`)).status, 404);
     assert.equal((await get(kitFile, db, `/api/kit-file?key=${KEY}&name=..%2Fx`)).status, 400);
 });

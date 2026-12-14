@@ -55,8 +55,18 @@ for (const f of d1Runs) {
 }
 
 for (const f of readdirSync(dir).filter(f => f.endsWith('.yml'))) {
-    test(`${f}: no model job holds a Cloudflare secret`, () => {
-        const model = jobBlocks(readFileSync(new URL(f, dir), 'utf8')).model;
-        if (model) assert.ok(!/CLOUDFLARE|D1_DATABASE_ID/.test(model), f);
+    test(`${f}: no job that runs a model holds a Cloudflare secret`, () => {
+        for (const [id, block] of Object.entries(jobBlocks(readFileSync(new URL(f, dir), 'utf8')))) {
+            if (/run-model\.sh/.test(block)) assert.ok(!/CLOUDFLARE|D1_DATABASE_ID/.test(block), `${f} ${id}`);
+        }
+    });
+}
+
+// pandoc reads model-written markdown; the token must not be in its env.
+for (const f of ['kit.yml', 'kit-revise.yml', 'kit-add.yml']) {
+    test(`${f}: render-kit.sh runs without the Cloudflare token`, () => {
+        const calls = readFileSync(new URL(f, dir), 'utf8').split('\n').filter((l) => l.includes('bin/render-kit.sh'));
+        assert.ok(calls.length);
+        for (const l of calls) assert.match(l, /env -u CLOUDFLARE_API_TOKEN bin\/render-kit\.sh/, `${f}: ${l.trim()}`);
     });
 }

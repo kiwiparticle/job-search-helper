@@ -159,7 +159,7 @@ jobs:
             last=$(ls "$kit/$f"-[0-9].md | sort | tail -1 | sed -E 's/.*-([0-9])\.md/\1/')
             [ "$last" -lt 9 ] || { echo "Limit reached ($f-9)."; exit 1; }
             head -c 60000 "$RUNNER_TEMP/fin/revised.md" > "$kit/$f-$((last + 1)).md"
-            bin/render-kit.sh "$kit"
+            env -u CLOUDFLARE_API_TOKEN bin/render-kit.sh "$kit"
             # Actions runs bash -e: capture the code inside the if, or 75 ends the step.
             if node bin/kit-save.js "$key" "$kit"; then exit 0; else rc=$?; fi
             [ "$rc" = 75 ] || exit 1

@@ -215,7 +215,7 @@ export const useKits = () =>
 
 // The newest follow-up draft for one application (followups table, id = followUpName), or null.
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-// followups/<kit folder name>-<last 12 of the application id's slug>: one folder per application (followup.yml builds the same).
+// Follow-up id: <kit key>-<last 12 of the application id's slug>, one per application (followup.yml builds the same).
 export const followUpName = (company: string, role: string, applicationId: string) => `${companyKey(company)}-${slug(role)}-${slug(applicationId).slice(-12)}`;
 export const useFollowUp = (company: string, role: string, applicationId: string, enabled = true) => {
     const name = followUpName(company, role, applicationId);

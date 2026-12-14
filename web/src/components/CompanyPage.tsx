@@ -112,7 +112,7 @@ export function InlineForm({ title, fields, submit, onClose, initial, check }: {
     );
 }
 
-// Kits made for this company, found in applications/*/meta.json.
+// Kits made for this company, from /api/kits.
 function CompanyKits({ company }: { company: Company }) {
     const { data } = useKits();
     const mine = (data ?? []).filter((k) => k.meta.company === company.name);

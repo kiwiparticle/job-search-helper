@@ -139,6 +139,17 @@ test('bin/check-postings leaves company versions unchanged and writes the postin
     assert.equal(p.version, 2);
 });
 
+test('pruning a posting deletes its pass_reasons row in the same batch', async () => {
+    const db = sqliteD1();
+    await applySchema(db);
+    const old = { lastRun: '2026-08-01-daily', wasLead: false };
+    await writeRows(db, { companies: [{ id: 'acme', version: null, record: acme() }], postings: [{ id: 'key:bare', version: null, record: post({ id: 'key:bare', leadKey: 'acme::bare', url: 'https://acme.com/x', ...old }) }],
+        passReasons: [{ postingId: 'key:bare', run: 'r', reason: 'no', at: 'x' }] });
+    await run(db, { today: '2026-11-01', ...deps(res(200, 'Staff Engineer')) });
+    assert.equal((await loadAll(db, 'postings')).length, 0);
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM pass_reasons').first()).n, 0);
+});
+
 test('readPosting: board APIs for pages that need JavaScript (Workday, Rippling, Workable, Gem)', async () => {
     const { readPosting } = await import('../lib/postingCheck.js');
     const json = (status, body) => ({ status, headers: new Headers(), text: async () => JSON.stringify(body), json: async () => body });
