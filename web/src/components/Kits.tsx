@@ -459,7 +459,8 @@ export function KitPage() {
                             {notes.filter((x) => x.text).map((x) => <div key={x.piece}><h5>{x.piece}</h5><p className="prose kit-notes">{x.text}</p></div>)}
                         </section>
                     )}
-                    <SuggestedChanges changes={kit.changes ?? []} decisions={decisions} decide={decide} />
+                    {/* A piece rewritten since the last review has had its changes applied: hide them until the next review. */}
+                    <SuggestedChanges changes={(kit.changes ?? []).filter((c) => !(Date.parse(savedAt[c.piece === 'resume' ? 'draft' : 'cover-letter']) > Date.parse(lastReview)))} decisions={decisions} decide={decide} />
                     <Questions kitName={name} questions={[...(kit.questions ?? []), ...notes.flatMap((x) => x.questions.map((question) => ({ question, why: `The writer asked, for the ${x.piece.toLowerCase()}.` })))]} />
                     {!!kit.truth?.length && (
                         <section className="card disputed"><h3>Claims not in your master resume</h3><ul className="plain">{kit.truth.map((t) => <li key={t}>{t}</li>)}</ul></section>

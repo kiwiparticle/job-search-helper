@@ -798,6 +798,19 @@ test("suggested changes: the owner's yes and no go with that piece's rewrite, af
     expect(JSON.parse(localStorage.getItem('kit-changes:acme-staff:T1')!)).toEqual({ 'Add .NET Core': 'yes', 'Cut the Vite bullet': 'no', 'Name the company': 'yes' });
 });
 
+test('suggested changes for a piece rewritten since the last review are hidden', async () => {
+    acmeFiles = [{ name: 'draft-1.md', at: '2026-12-01T00:00:00Z' }, { name: 'draft-2.md', at: '2026-12-03T00:00:00Z' }, { name: 'cover-letter-1.md', at: '2026-12-01T00:00:00Z' }];
+    const changes = [{ change: 'Add .NET Core', piece: 'resume' }, { change: 'Name the company', piece: 'cover-letter' }];
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => (String(url) === '/api/kit?key=acme-staff'
+        ? new Response(JSON.stringify({ kit: { ...acmeRow, state: { changes, reviews: [{ model: 'codex', at: '2026-12-02T00:00:00Z' }] } }, files: acmeFiles }))
+        : base(url, init)));
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    const card = await screen.findByRole('region', { name: 'Suggested changes' });
+    expect(card.textContent).toContain('Name the company');
+    expect(card.textContent).not.toContain('.NET Core');
+});
+
 test('Write on the cover letter row posts that piece with the drafter and note', async () => {
     const dialog = await openKit('Write…', 'Cover letter');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Who writes' }));
