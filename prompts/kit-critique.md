@@ -12,6 +12,8 @@ Run `{{REPO}}/bin/page-count.sh {{KIT}}/draft-{{ROUND}}.md` and say if the resum
 
 5. **Big picture.** Step outside the checklist. Is it good enough to send? What one change would make the biggest difference? Is the angle right for this job, and is the job worth the effort? Anything else worth telling the owner, even when it isn't about the wording. Never suggest claiming what the master and owner facts don't support.
 
+If it's ready to send, say so plainly at the top of Big picture: "Ready to send. I see no other changes required." Don't invent nitpicks to fill a section; a section with nothing worth changing just says "Nothing to change."
+
 Write two files:
 - `{{KIT}}/critique-{{ROUND}}.md`: the critique. Start with **Big picture**, then Fit / Filters / Truth / Voice, most important first.
 - `{{KIT}}/kit.json`:

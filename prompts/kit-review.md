@@ -17,6 +17,8 @@ Run `{{REPO}}/bin/page-count.sh {{OUT}}/draft.md` and note under Format if the r
 
 6. **Big picture.** Step outside the checklist. Is this application good enough to send as it is? What one change would make the biggest difference? Is the strongest angle for this job the one the draft takes? Is the job worth the effort at all (a red flag in the posting, a gap that's really blocking, or an unusually good fit)? Anything else you'd tell the owner: a piece worth adding, something to ask the recruiter, a different way in. Say it plainly, even when it isn't about the wording. Never suggest claiming what the master and owner facts don't support.
 
+If it's ready to send, say so plainly at the top of Big picture: "Ready to send. I see no other changes required." Don't invent nitpicks to fill a section; a section with nothing worth changing just says "Nothing to change."
+
 Write two files in `{{OUT}}/`:
 - `review.md`: the review. Start with **Big picture**, then Fit / Filters / Format / Voice / Truth, most important first. Under 700 words.
 - `review.json`:
