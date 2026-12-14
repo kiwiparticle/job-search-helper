@@ -112,3 +112,26 @@ test('~term allows only the lowercase code word; the Capitalized name still hits
     assert.match(r.stdout + r.stderr, /a\.js:2: Close/);
     assert.doesNotMatch(r.stdout + r.stderr, /a\.js:1/);
 });
+
+test('untracked files git ignores are skipped; a tracked one under an ignored folder still hits', () => {
+    const root = mkdtempSync(join(tmpdir(), 'privacy-ign-'));
+    const data = join(root, 'data');
+    const tree = join(root, 'tree');
+    mkdirSync(data);
+    mkdirSync(join(tree, 'plans'), { recursive: true });
+    writeFileSync(join(data, 'privacy-terms.txt'), 'Jane Q Owner\n');
+    writeFileSync(join(tree, '.gitignore'), 'plans/\n');
+    writeFileSync(join(tree, 'plans', 'local.md'), 'Jane Q Owner\n');
+    const git = (...a) => spawnSync('git', ['-C', tree, '-c', 'user.name=T', '-c', 'user.email=t@example.com', ...a], { encoding: 'utf8' });
+    const check = () => spawnSync('node', [script, tree], { encoding: 'utf8', env: { ...process.env, PRIVACY_DATA: data } });
+    git('init', '-q');
+    git('add', '.gitignore');
+    git('commit', '-q', '-m', 'init');
+    assert.equal(check().status, 0);
+    writeFileSync(join(tree, 'plans', 'kept.md'), 'Jane Q Owner\n');
+    git('add', '-f', 'plans/kept.md');
+    const r = check();
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^plans\/kept\.md:1: Jane Q Owner$/m);
+    assert.doesNotMatch(r.stdout, /local\.md/);
+});

@@ -78,11 +78,16 @@ function scanDocx(name, path) {
     }
 }
 
+// Untracked files git ignores are never pushed (local plans, builds): skip them. Tracked ones are still read.
+let ignored = new Set();
+try { ignored = new Set(execFileSync('git', ['-C', dir, 'ls-files', '-oiz', '--exclude-standard', '--directory'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\0').filter(Boolean).map((p) => p.replace(/\/$/, ''))); } catch { /* not a git checkout */ }
+
 function walk(d) {
     for (const entry of readdirSync(d, { withFileTypes: true })) {
         if (entry.name === 'node_modules' || entry.name === '.git') continue;
         const path = join(d, entry.name);
         if (relative(dir, path) === join('.claude', 'worktrees')) continue; // other checkouts, each checked on its own push
+        if (ignored.has(relative(dir, path))) continue;
         if (relative(dir, path) === 'dist') continue; // the local build (gitignored, never pushed); its source is checked
         if (entry.isDirectory()) { walk(path); continue; }
         if (!entry.isFile()) continue;

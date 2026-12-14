@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-How this repo fits together and what has bitten before. `README.md` has setup and operations steps. Design notes are in `docs/superpowers/specs/` (data rules: `2026-11-16-redesign-v2-design.md`). "The owner" means whoever runs their copy of this engine.
+How this repo fits together and what has bitten before. `README.md` has setup and operations steps. Design notes live in `docs/superpowers/` on the owner's machine only: gitignored, since they name the owner's companies. "The owner" means whoever runs their copy of this engine.
 
 ## What this is
 

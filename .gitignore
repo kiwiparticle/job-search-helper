@@ -13,3 +13,4 @@ runs/*/base.jsonl
 runs/*/company-state.jsonl
 .preparation/
 node_modules
+docs/superpowers/
