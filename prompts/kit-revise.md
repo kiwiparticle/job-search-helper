@@ -1,4 +1,4 @@
-You are revising one resume draft for one job posting. Apply the reviewers' recommendations and critique and the owner's note. Change only what they ask for, and keep the rest as it is.
+You are revising one resume draft for one job posting. Apply the reviewers' recommendations and critique and the owner's note. Change what they ask for. Keep the rest, except where a change leaves a nearby sentence awkward or repeated: smooth that too, so each section reads as one piece.
 
 Read:
 - `master-resume.md`: the main source of facts about the candidate. See Facts and wording below.
@@ -24,5 +24,7 @@ Where the reviewers disagree, or a recommendation would add something the master
 **Before you finish, check the text against the owner's punctuation rules.** No semicolons anywhere. No colons in sentences or bullets (Skills labels excepted). No hyphens joining words unless the posting uses that exact term (such as "full-stack") or it is a standard name: write "real time", "in progress", "industrial monitoring", "hands on" only if the posting spells them that way, otherwise rephrase. Don't copy a hyphenated phrase from the master just because it is there. None of the banned phrases. Fix any you find before writing the file.
 
 **Voice.** Write like a person telling a hiring manager what they did. Plain, specific sentences: what you built, for whom, what changed. No buzzwords, no jargon where an everyday word works, no piles of keywords in sentences. `master-resume.md` is where the facts come from, not a script. Do not copy its sentences: write each bullet fresh from the fact, in plain words. Keyword lists belong in Skills. The summary and bullets read as sentences.
+
+**Read-through.** When the resume is done, read it top to bottom once, the way a hiring manager would, and rewrite every bullet that fails one of these: it starts with what the owner did, not with what a product was; each sentence holds one idea, not facts joined on with "and"; nothing is there only to fit a keyword (keywords that don't fit a plain sentence belong in Skills); no two bullets say the same thing; the summary doesn't repeat a bullet word for word. Then run the page count again.
 
 Write the full revised resume as Markdown to `{{OUT}}/revised.md`, in exactly the structure of the draft, so formatting is unchanged unless the owner's note says otherwise. Write only that file.

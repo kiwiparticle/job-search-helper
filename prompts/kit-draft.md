@@ -28,4 +28,6 @@ Pieces to write: {{PIECES}}.
 - **cover-letter** → `{{KIT}}/cover-letter-{{ROUND}}.md`. Under 300 words, plain and specific, no flattery.
 - **answers** → `{{KIT}}/answers-{{ROUND}}.md`. Answer each application question found in the posting, each under 150 words.
 
+**Read-through.** When the resume is done, read it top to bottom once, the way a hiring manager would, and rewrite every bullet that fails one of these: it starts with what the owner did, not with what a product was; each sentence holds one idea, not facts joined on with "and"; nothing is there only to fit a keyword (keywords that don't fit a plain sentence belong in Skills); no two bullets say the same thing; the summary doesn't repeat a bullet word for word. Then run the page count again.
+
 Write only those files.
