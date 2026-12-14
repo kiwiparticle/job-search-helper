@@ -69,3 +69,20 @@ test('company plain-button bodies', () => {
     expect(RULE_OUT.body(c, { note: 'meh' }, {})).toEqual({ type: 'setStance', company: 'Acme', stance: 'Ruled out', ruleOutAsked: true, note: 'meh' });
     expect(RULE_OUT.title?.(c)).toBe('Rule out Acme');
 });
+
+test('a piece rewrite blocks only that piece; whole-kit and old untagged runs block all', async () => {
+    const { describeRun } = await import('./data');
+    const w = (...titles: string[]) => titles.map((t) => describeRun(t)!.what);
+    const letter = w('revise Acme | Staff | cover-letter');
+    expect(letter).toEqual(['Revising the cover letter']);
+    expect(kitRevise('cover-letter').disabled!(letter)).toBe(true);
+    expect(kitAdd('cover-letter', false).disabled!(letter)).toBe(true);
+    expect(kitRevise('resume').disabled!(letter)).toBe(false);
+    expect(kitAdd('answers', true).disabled!(letter)).toBe(false);
+    const answers = w('piece Acme | Staff | answers');
+    expect(kitAdd('answers', true).disabled!(answers)).toBe(true);
+    expect(kitRevise('resume').disabled!(answers)).toBe(false);
+    expect(kitRevise('resume').disabled!(w('revise Acme | Staff | resume'))).toBe(true);
+    for (const t of ['review Acme | Staff', 'kit Acme | Staff', 'revise Acme | Staff', 'piece Acme | Staff'])
+        expect(kitAdd('answers', true).disabled!(w(t))).toBe(true);
+});

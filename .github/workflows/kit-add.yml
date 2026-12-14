@@ -1,6 +1,7 @@
 name: kit-add
 
-run-name: piece ${{ inputs.company }} | ${{ inputs.role }}
+# The pieces are in the title so the page blocks only those pieces' buttons (describeRun in web/src/data.ts).
+run-name: piece ${{ inputs.company }} | ${{ inputs.role }} | ${{ inputs.pieces }}
 
 on:
   workflow_dispatch:

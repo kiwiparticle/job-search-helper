@@ -1,6 +1,7 @@
 name: kit-revise
 
-run-name: revise ${{ inputs.company }} | ${{ inputs.role }}
+# The piece is in the title so the page blocks only that piece's buttons (describeRun in web/src/data.ts).
+run-name: revise ${{ inputs.company }} | ${{ inputs.role }} | ${{ inputs.piece || 'resume' }}
 
 on:
   workflow_dispatch:

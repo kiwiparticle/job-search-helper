@@ -43,7 +43,8 @@ const PREFIX = { 'fill.yml': 'fill', 'ask.yml': 'ask', 'kit.yml': 'kit', 'kit-re
 export function dispatchTitle(workflow, i) {
     if (workflow === 'search.yml' && i.workflow === 'job') return `job ${i.job_company} | ${i.job_role}`;
     const p = PREFIX[workflow];
-    return p && i.company ? `${p} ${i.company}${i.role ? ` | ${i.role}` : ''}` : null;
+    const piece = workflow === 'kit-revise.yml' ? i.piece || 'resume' : workflow === 'kit-add.yml' ? i.pieces : '';
+    return p && i.company ? `${p} ${i.company}${i.role ? ` | ${i.role}` : ''}${piece ? ` | ${piece}` : ''}` : null;
 }
 
 // A row for a run just dispatched, so Status names its company while GitHub still calls it "fill".

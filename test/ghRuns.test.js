@@ -63,7 +63,9 @@ test('hook: a usage check shows only once it fails, never while running', async 
 
 test('dispatch: Status names the company while GitHub still titles the run "fill"', async () => {
     const d = await db();
-    assert.equal(dispatchTitle('kit-add.yml', { company: 'Acme', role: 'Staff' }), 'piece Acme | Staff');
+    assert.equal(dispatchTitle('kit-add.yml', { company: 'Acme', role: 'Staff', pieces: 'answers' }), 'piece Acme | Staff | answers');
+    assert.equal(dispatchTitle('kit-revise.yml', { company: 'Acme', role: 'Staff' }), 'revise Acme | Staff | resume');
+    assert.equal(dispatchTitle('kit-revise.yml', { company: 'Acme', role: 'Staff', piece: 'cover-letter' }), 'revise Acme | Staff | cover-letter');
     assert.equal(dispatchTitle('search.yml', { workflow: 'job', job_company: 'Acme', job_role: 'Staff' }), 'job Acme | Staff');
     assert.equal(dispatchTitle('sweep.yml', {}), null);
     await noteDispatch(d, 'fill.yml', { company: 'Acme', at: 'x' }, { workflow_run_id: 9, html_url: 'https://gh/9' });

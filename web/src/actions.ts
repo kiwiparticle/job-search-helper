@@ -101,6 +101,9 @@ const KIT_MODELS: Option[] = [{ value: 'claude', label: 'Claude' }, { value: 'co
 const kitAction = (id: string, label: string): Pick<ActionDef, 'id' | 'label' | 'items' | 'submit' | 'disabled' | 'title'> => ({
     id, label, items: ['kit'], submit: 'Start', disabled: (w) => w.length > 0, title: () => label.replace(/…$/, ''),
 });
+// A piece's buttons wait only for runs on that piece, or on the whole kit. Another piece's rewrite doesn't block them.
+const PIECE_RUN = /^(Revising|Writing) the /;
+const pieceBusy = (piece: KitPiece) => (w: string[]) => w.some((l) => !PIECE_RUN.test(l) || l.includes(PIECE_NAME[piece]));
 
 export const KIT_REVIEW: ActionDef = {
     ...kitAction('kitReview', 'Get feedback + questions…'),
@@ -119,6 +122,7 @@ export const PIECE_NAME: Record<KitPiece, string> = { resume: 'resume', 'cover-l
 // Each piece row on the kit page opens one of these with its piece fixed.
 export const kitRevise = (piece: 'resume' | 'cover-letter'): ActionDef => ({
     ...kitAction('kitRevise', 'Rewrite…'),
+    disabled: pieceBusy(piece),
     title: () => `Rewrite the ${PIECE_NAME[piece]} from feedback`,
     tip: `One model rewrites the ${PIECE_NAME[piece]} from the reviews, the critique and your note, then rebuilds its .docx.`,
     params: [
@@ -131,6 +135,7 @@ export const kitRevise = (piece: 'resume' | 'cover-letter'): ActionDef => ({
 
 export const kitAdd = (piece: 'cover-letter' | 'answers', again: boolean): ActionDef => ({
     ...kitAction('kitAdd', again ? 'Rewrite…' : 'Write…'),
+    disabled: pieceBusy(piece),
     title: () => `${again ? 'Rewrite' : 'Write'} the ${PIECE_NAME[piece]}`,
     tip: again ? `Write the ${PIECE_NAME[piece]} again from scratch. The current one stays in the folder.` : `Write the ${PIECE_NAME[piece]} for this job.`,
     params: [

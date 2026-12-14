@@ -8,6 +8,7 @@ import { companyKey } from '../../lib/keys.js';
 import { worthAnotherLook } from '../../lib/passedReview.js';
 import type { Company, RecoveryProgressState, HistoryLine, Job, KitMeta, NewItem, Posting, Report, RunSummary, SavedGroup, SupplementEntry, Unfiled } from './model';
 import { useConfirm, useToast } from './toast';
+import { PIECE_NAME, type KitPiece } from './actions';
 
 const getApi = async <T,>(url: string): Promise<T> => {
     const res = await fetch(url);
@@ -310,11 +311,13 @@ export function useActiveRuns(): ActiveRun[] {
 
 // Plain words for a run's title (see the run-name lines in the workflows). Null for runs that aren't about one company.
 export function describeRun(title = ''): { what: string; company: string; role?: string } | null {
-    const [company, role] = title.replace(/^\w+ /, '').split(' | ');
+    const [company, role, pieces] = title.replace(/^\w+ /, '').split(' | ');
+    // revise and piece runs name their pieces: "Revising the cover letter". Runs titled before that stay generic.
+    const named = pieces && pieces.split(',').every((p) => p in PIECE_NAME) ? `the ${pieces.split(',').map((p) => PIECE_NAME[p as KitPiece]).join(' and ')}` : '';
     const what = title.startsWith('ask ') ? 'Answering a question' : title.startsWith('fill ') ? 'Looking up facts'
         : title.startsWith('job ') ? 'Searching a job' : title.startsWith('kit ') ? 'Building a kit'
-        : title.startsWith('review ') ? 'Reviewing a kit' : title.startsWith('revise ') ? 'Revising a resume'
-        : title.startsWith('piece ') ? 'Writing kit pieces'
+        : title.startsWith('review ') ? 'Reviewing a kit' : title.startsWith('revise ') ? `Revising ${named || 'a resume'}`
+        : title.startsWith('piece ') ? (named ? `Writing ${named}` : 'Writing kit pieces')
         : title.startsWith('followup ') ? 'Drafting a follow-up' : null;
     return what ? { what, company, role } : null;
 }
