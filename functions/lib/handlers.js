@@ -5,7 +5,8 @@ import { currentSeq, deltaJson, historyLines, jsonLines, loadAll, loadSome, scri
 import { companyOf } from '../../lib/tags.js';
 import { newEntry, factsBlock } from '../../lib/supplement.js';
 import { blankCompany, needsCultureFill } from '../../lib/companies.js';
-import { threadPath } from '../../lib/ask.js';
+import { loadThread } from '../../lib/askThreads.js';
+import { getKit } from '../../lib/kits.js';
 import { postingId } from '../../lib/postingId.js';
 import { CHAIN_BATCHES } from '../../lib/chain.js';
 import { registryText, setEnabled } from '../../lib/modelsText.js';
@@ -37,7 +38,7 @@ export function isAllowedPath(path) {
     // %, ? and # would let an encoded `..` or a query reach the GitHub API URL.
     if (typeof path !== 'string' || !path || path.startsWith('/') || /[\\%?#]/.test(path)) return false;
     if (path.split('/').some((seg) => seg === '..' || seg === '.' || seg === '')) return false;
-    return ['data/unfiled-history.jsonl', 'data/verticals.json', 'data/models.json', 'data/master-sections.json', 'data/reasons.json', 'data/profile.json', 'data/schedule.json', 'data/search.json', 'data/sweep-filter.json', 'master-resume.md', 'applications', 'followups'].includes(path) || path.startsWith('runs/') || path.startsWith('applications/') || path.startsWith('followups/');
+    return ['data/unfiled-history.jsonl', 'data/verticals.json', 'data/models.json', 'data/master-sections.json', 'data/reasons.json', 'data/profile.json', 'data/schedule.json', 'data/search.json', 'data/sweep-filter.json', 'master-resume.md'].includes(path) || path.startsWith('runs/');
 }
 
 export async function handleData(path, { gh, when }) {
@@ -144,12 +145,12 @@ export async function handleActivity({ gh, db }) {
     }
 }
 
-export async function handleThread(company, { gh }) {
+export async function handleThread(company, { db }) {
     if (!str(company, 120)) return bad('bad company');
     try {
-        return json(200, JSON.parse((await gh.getFile(threadPath(company))).text));
+        return json(200, await loadThread(db, company));
     } catch (e) {
-        return e.status === 404 ? json(200, { company, messages: [] }) : json(502, { error: e.message });
+        return json(502, { error: e.message });
     }
 }
 
@@ -281,7 +282,7 @@ const actions = {
         // kit.yml replaces the whole folder (bin/kit-dir.js names it by company and role). Only a rerun from the kit's own page
         // (`replace`) may do that, and never for another posting with the same title.
         const slug = b.role.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-        const meta = await gh.getFile(`applications/${key}-${slug}/meta.json`).then((f) => JSON.parse(f.text), (e) => { if (e.status === 404) return null; throw e; });
+        const meta = (await getKit(db, `${key}-${slug}`))?.kit;
         if (meta) {
             const other = meta.postingId && b.postingId && meta.postingId !== b.postingId;
             if (other) return json(409, { error: `${b.role} at ${b.company} already has a kit for another posting with the same title. Open it from Kits.` });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { threadPath, appendAskMany, contextMessages, GENERAL } from '../lib/ask.js';
+import { appendAskMany, contextMessages, GENERAL } from '../lib/ask.js';
 import { prepareAsk, finishAskMany, findLead } from '../lib/askRun.js';
 import { loadThread, appendMessages, threadKey } from '../lib/askThreads.js';
 import { saveKit } from '../lib/kits.js';
@@ -14,11 +14,6 @@ import { sqliteD1, applySchema } from './sqliteD1.js';
 const NAME = 'Lantern Foundation (nonprofit)';
 const empty = (company) => ({ company, messages: [] });
 const reply = (model, answer, status = 'ok') => ({ model, answer, status });
-
-test('threadPath keys by company, ignoring notes and case', () => {
-    assert.equal(threadPath(NAME), 'asks/lanternfoundation.json');
-    assert.equal(threadPath('lantern foundation'), 'asks/lanternfoundation.json');
-});
 
 test('appendAskMany adds the question and each reply, text only', () => {
     const t = appendAskMany(empty('Lantern'), { question: 'Dig deeper', replies: [reply('claude', 'Found X.')], at: 'T' });
@@ -101,7 +96,6 @@ test('a job ask gives that posting, finds its kit by posting id, copies the newe
 });
 
 test('a general ask: own thread file, the pipeline as context, and a patch proposes nothing', async () => {
-    assert.equal(threadPath(GENERAL), 'asks/_general.json');
     const { db, r } = await setup({ jobs: { b: { state: 'saved', role: 'Newest posting', leadKey: 'k', at: '' } } });
     const dir = join(r, '.ask');
     await prepareAsk(db, r, dir, { company: GENERAL, question: 'Where should I focus?' });

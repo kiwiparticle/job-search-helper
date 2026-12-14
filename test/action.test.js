@@ -6,6 +6,11 @@ import { makeGithub } from '../functions/lib/github.js';
 import { blankCompany } from '../lib/companies.js';
 import { sqliteD1, applySchema } from './sqliteD1.js';
 import { loadAll, writeRows } from '../lib/store.js';
+import { appendMessages } from '../lib/askThreads.js';
+import { saveKit } from '../lib/kits.js';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 // In-memory stand-in for the GitHub contents + dispatch API.
 function fakeGithub(files) {
@@ -48,10 +53,7 @@ test('data rejects paths outside the allowlist', () => {
     assert.ok(isAllowedPath('data/verticals.json'));
     assert.ok(isAllowedPath('data/models.json'));
     assert.ok(isAllowedPath('runs/index.json'));
-    assert.ok(isAllowedPath('applications/cartwheelengine-staff/resume.docx'));
-    assert.ok(isAllowedPath('followups'));
-    assert.ok(isAllowedPath('followups/acme-senior-engineer/followup-1.md'));
-    assert.ok(!isAllowedPath('followups/../x'));
+    for (const p of ['applications', 'applications/cartwheelengine-staff/resume.docx', 'followups', 'followups/acme-senior-engineer/followup-1.md']) assert.ok(!isAllowedPath(p), p);
     assert.ok(!isAllowedPath('../.github/workflows/search.yml'));
     assert.ok(!isAllowedPath('runs/../.github/workflows/search.yml'));
     assert.ok(!isAllowedPath('.env'));
@@ -225,11 +227,6 @@ test('unknown type returns 400', async () => {
     assert.equal((await handleAction({ type: 'deleteEverything' }, deps(fakeGithub({})))).status, 400);
 });
 
-test('the applications folder itself can be listed', () => {
-    assert.ok(isAllowedPath('applications'));
-    assert.ok(!isAllowedPath('applications/'));
-});
-
 test('encoded traversal and query characters are rejected', () => {
     assert.ok(!isAllowedPath('runs/%2e%2e/history.md'));
     assert.ok(!isAllowedPath('runs/x?ref=other'));
@@ -333,13 +330,14 @@ test('run and reviewJob forward the reviewer tokens each and none', async () => 
 });
 
 test('thread endpoint returns an empty thread when none exists', async () => {
-    const body = await (await handleThread('Ostrander', { gh: fakeGithub({}) })).json();
+    const body = await (await handleThread('Ostrander', { db: await seededDb() })).json();
     assert.deepEqual(body, { company: 'Ostrander', messages: [] });
 });
 
-test('thread endpoint reads asks/<key>.json', async () => {
-    const gh = fakeGithub({ 'asks/ostrander.json': thread(undefined) });
-    assert.equal((await (await handleThread('Ostrander', { gh })).json()).messages.length, 2);
+test('thread endpoint reads the D1 thread', async () => {
+    const db = await seededDb();
+    await appendMessages(db, 'Ostrander', JSON.parse(thread(undefined)).messages);
+    assert.equal((await (await handleThread('Ostrander', { db })).json()).messages.length, 2);
 });
 
 test('recheck dispatches check-postings.yml with no inputs; fillFacts dispatches fill.yml', async () => {
@@ -727,7 +725,11 @@ test('setSendTo goes through the handler', async () => {
 
 test('kit refuses to replace a kit folder unless the rerun says so, and never for another posting', async () => {
     const db = await seededDb(rec('Cartwheel Engine'));
-    const gh = fakeGithub({ 'applications/cartwheelengine-staff/meta.json': JSON.stringify({ company: 'Cartwheel Engine', role: 'Staff', postingId: 'p1' }) });
+    const gh = fakeGithub({});
+    const dir = join(mkdtempSync(join(tmpdir(), 'kitact-')), 'kit');
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'meta.json'), JSON.stringify({ company: 'Cartwheel Engine', role: 'Staff', postingId: 'p1' }));
+    await saveKit(db, 'cartwheelengine-staff', dir);
     const body = { type: 'kit', company: 'Cartwheel Engine', role: 'Staff', url: 'https://x.example/1', pieces: 'resume', postingId: 'p1' };
     const first = await handleAction(body, deps(gh, db));
     assert.equal(first.status, 409);

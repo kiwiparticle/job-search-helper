@@ -30,14 +30,14 @@ test('file reads: an unchanged file is a free 304, a failing GitHub serves the k
     const sent = [];
     const gh = makeGithub({ token: 't', repo: 'o/r', cacheBase: 'https://x.test', fetchImpl: async (url, init) => { sent.push(init.headers['if-none-match']); return next(); } });
     next = () => new Response('v1', { headers: { etag: '"a"' } });
-    assert.equal(await (await gh.getRaw('applications/k/meta.json')).text(), 'v1');
+    assert.equal(await (await gh.getRaw('runs/k/meta.json')).text(), 'v1');
     next = () => new Response(null, { status: 304 });
-    const same = await gh.getRaw('applications/k/meta.json');
+    const same = await gh.getRaw('runs/k/meta.json');
     assert.deepEqual([await same.text(), same.headers.has('x-stale'), sent[1]], ['v1', false, '"a"']);
     next = limited;
-    const stale = await handleData('applications/k/meta.json', { gh });
+    const stale = await handleData('runs/k/meta.json', { gh });
     assert.deepEqual([stale.status, stale.headers.get('x-stale'), await stale.text()], [200, '1', 'v1']);
-    const none = await handleData('applications/other.json', { gh });
+    const none = await handleData('runs/other.json', { gh });
     assert.deepEqual([none.status, await none.json()], [503, { error: "GitHub's hourly limit is used up.", resetAt: '2026-12-14T16:16:27.000Z' }]);
     delete globalThis.caches;
 });
