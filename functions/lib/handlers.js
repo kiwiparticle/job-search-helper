@@ -336,7 +336,8 @@ const actions = {
         return json(202, { ok: true });
     },
     async kitRevise(b, { gh }) {
-        if (!str(b.company, 120) || !str(b.role, 160) || !opt(b.note, 2000)) return bad('bad revise fields');
+        // The typed note (2000) plus the owner's yes and no on up to 12 suggested changes.
+        if (!str(b.company, 120) || !str(b.role, 160) || !opt(b.note, 5000)) return bad('bad revise fields');
         if (!['claude', 'codex'].includes(b.reviser)) return bad('bad reviser');
         if (![undefined, 'resume', 'cover-letter'].includes(b.piece)) return bad('bad piece');
         await gh.dispatch('kit-revise.yml', { company: b.company, role: b.role, reviser: b.reviser, ...(b.piece === 'cover-letter' && { piece: b.piece }), ...(b.note && { note: b.note }) });

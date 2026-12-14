@@ -775,6 +775,29 @@ test('Rewrite on the resume row sends the reviser and the note', async () => {
     expect(posts).toEqual([{ type: 'kitRevise', company: 'Acme', role: 'Staff Engineer', reviser: 'codex', note: 'plainer summary' }]);
 });
 
+test("suggested changes: the owner's yes and no go with that piece's rewrite, after the typed note", async () => {
+    localStorage.clear();
+    const changes = [{ change: 'Add .NET Core', piece: 'resume' }, { change: 'Cut the Vite bullet', piece: 'resume' }, { change: 'Name the company', piece: 'cover-letter' }];
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => (String(url) === '/api/kit?key=acme-staff'
+        ? new Response(JSON.stringify({ kit: { ...acmeRow, state: { changes, reviews: [{ model: 'codex', at: 'T1' }] } }, files: acmeFiles }))
+        : base(url, init)));
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    const card = within(await screen.findByRole('region', { name: 'Suggested changes' }));
+    await userEvent.click(within(card.getByRole('group', { name: 'Add .NET Core' })).getByRole('button', { name: 'Yes' }));
+    await userEvent.click(within(card.getByRole('group', { name: 'Cut the Vite bullet' })).getByRole('button', { name: 'No' }));
+    await userEvent.click(within(card.getByRole('group', { name: 'Name the company' })).getByRole('button', { name: 'Yes' }));
+    expect(within(card.getByRole('group', { name: 'Add .NET Core' })).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(screen.getByRole('group', { name: 'Resume' })).getByRole('button', { name: 'Rewrite…' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Note for the model'), 'plainer summary');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
+    await screen.findByText(/Revising\./);
+    expect(posts).toEqual([{ type: 'kitRevise', company: 'Acme', role: 'Staff Engineer', reviser: 'claude',
+        note: "plainer summary\n\nThe owner said yes to these suggested changes. Make them:\n- Add .NET Core\n\nThe owner said no to these suggested changes. Don't make them, even though a reviewer suggested them:\n- Cut the Vite bullet" }]);
+    expect(JSON.parse(localStorage.getItem('kit-changes:acme-staff:T1')!)).toEqual({ 'Add .NET Core': 'yes', 'Cut the Vite bullet': 'no', 'Name the company': 'yes' });
+});
+
 test('Write on the cover letter row posts that piece with the drafter and note', async () => {
     const dialog = await openKit('Write…', 'Cover letter');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Who writes' }));

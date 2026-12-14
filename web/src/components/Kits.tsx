@@ -27,7 +27,61 @@ type KitResult = {
     questions?: { question: string; why?: string }[];
     keywords?: { term: string; state: string }[];
     readyAt?: string;
+    changes?: Change[];
 };
+type Change = { change: string; piece: 'resume' | 'cover-letter'; model?: string };
+type Decisions = Record<string, 'yes' | 'no'>;
+
+// Yes and no on the latest review's suggested changes. Kept in this browser until the next review replaces the changes.
+function useDecisions(key: string): [Decisions, (change: string, v: 'yes' | 'no') => void] {
+    const [all, setAll] = useState<Decisions>({});
+    useEffect(() => { try { setAll(JSON.parse(localStorage.getItem(key) ?? '{}')); } catch { setAll({}); } }, [key]);
+    const set = (change: string, v: 'yes' | 'no') => {
+        const next = { ...all };
+        if (next[change] === v) delete next[change]; else next[change] = v;
+        setAll(next);
+        localStorage.setItem(key, JSON.stringify(next));
+    };
+    return [all, set];
+}
+
+// What the rewrite of one piece is told about the owner's yes and no.
+export const decidedNote = (changes: Change[], d: Decisions, piece: Change['piece']) => {
+    const pick = (v: 'yes' | 'no') => changes.filter((c) => c.piece === piece && d[c.change] === v).map((c) => `- ${c.change}`);
+    const yes = pick('yes'), no = pick('no');
+    return [
+        yes.length ? `The owner said yes to these suggested changes. Make them:\n${yes.join('\n')}` : '',
+        no.length ? `The owner said no to these suggested changes. Don't make them, even though a reviewer suggested them:\n${no.join('\n')}` : '',
+    ].filter(Boolean).join('\n\n');
+};
+
+const PIECE_LABEL: [Change['piece'], string][] = [['resume', 'Resume'], ['cover-letter', 'Cover letter']];
+
+function SuggestedChanges({ changes, decisions, decide }: { changes: Change[]; decisions: Decisions; decide: (change: string, v: 'yes' | 'no') => void }) {
+    if (!changes.length) return null;
+    return (
+        <section className="card" aria-label="Suggested changes">
+            <h3>Suggested changes</h3>
+            <p className="meta">Say yes or no, then Rewrite that piece. The writer decides any you leave alone.</p>
+            {PIECE_LABEL.map(([piece, label]) => {
+                const mine = changes.filter((c) => c.piece === piece);
+                return !!mine.length && (
+                    <div key={piece} className="stack">
+                        <h5>{label}</h5>
+                        {mine.map((c) => (
+                            <div key={c.change} className="row" role="group" aria-label={c.change}>
+                                <span>{c.change}</span>
+                                {(['yes', 'no'] as const).map((v) => (
+                                    <button key={v} type="button" className="chip" aria-pressed={decisions[c.change] === v} onClick={() => decide(c.change, v)}>{v === 'yes' ? 'Yes' : 'No'}</button>
+                                ))}
+                            </div>
+                        ))}
+                    </div>
+                );
+            })}
+        </section>
+    );
+}
 const NAME_RE = /^[a-z0-9-]+$/;
 // The application for a kit's job: same posting id, else same role title.
 const appliedFor = (companies: Company[], meta: Meta) => companies
@@ -304,6 +358,8 @@ export function KitPage() {
         return !!d && KIT_RUN.test(t) && d.company.toLowerCase() === (data?.meta.company ?? '').toLowerCase() && (!d.role || d.role.toLowerCase() === (data?.meta.role ?? '').toLowerCase());
     });
     const act = useAct();
+    const lastReview = (data?.kit.reviews ?? []).reduce((m, r) => (r.at > m ? r.at : m), '');
+    const [decisions, decide] = useDecisions(`kit-changes:${name}:${lastReview}`);
     useEffect(() => { document.title = data?.meta.company ? `${data.meta.company}, ${data.meta.role ?? 'kit'} · Kit · Job search` : 'Kit · Job search'; }, [data?.meta.company, data?.meta.role]);
     const companies = useCompanies().data ?? [];
     const company = companies.find((c) => c.name.toLowerCase() === data?.meta.company?.toLowerCase());
@@ -365,7 +421,7 @@ export function KitPage() {
                     <h3>Resume</h3>
                     <span className="meta">{draftNo ? `Draft ${draftNo}${saved('draft')}` : 'None yet'}</span>
                     <div className="row">
-                        {ctx && draftNo > 0 && <OpenAction def={kitRevise('resume')} ctx={ctx} onDone={started}>Rewrite…</OpenAction>}
+                        {ctx && draftNo > 0 && <OpenAction def={kitRevise('resume', decidedNote(kit.changes ?? [], decisions, 'resume'))} ctx={ctx} onDone={started}>Rewrite…</OpenAction>}
                         {download('resume.docx', 'Download')}
                         {preview('resume.docx', 'Preview')}
                     </div>
@@ -374,7 +430,7 @@ export function KitPage() {
                     <h3>Cover letter</h3>
                     <span className="meta">{letterNo ? `Version ${letterNo}${saved('cover-letter')}` : 'None yet'}</span>
                     <div className="row">
-                        {ctx && (letterNo ? <OpenAction def={kitRevise('cover-letter')} ctx={ctx} onDone={started}>Rewrite…</OpenAction> : <OpenAction def={kitAdd('cover-letter', false)} ctx={ctx} onDone={started}>Write…</OpenAction>)}
+                        {ctx && (letterNo ? <OpenAction def={kitRevise('cover-letter', decidedNote(kit.changes ?? [], decisions, 'cover-letter'))} ctx={ctx} onDone={started}>Rewrite…</OpenAction> : <OpenAction def={kitAdd('cover-letter', false)} ctx={ctx} onDone={started}>Write…</OpenAction>)}
                         {letterNo > 0 && download('cover-letter.docx', 'Download')}
                         {letterNo > 0 && preview('cover-letter.docx', 'Preview')}
                     </div>
@@ -403,6 +459,7 @@ export function KitPage() {
                             {notes.filter((x) => x.text).map((x) => <div key={x.piece}><h5>{x.piece}</h5><p className="prose kit-notes">{x.text}</p></div>)}
                         </section>
                     )}
+                    <SuggestedChanges changes={kit.changes ?? []} decisions={decisions} decide={decide} />
                     <Questions kitName={name} questions={[...(kit.questions ?? []), ...notes.flatMap((x) => x.questions.map((question) => ({ question, why: `The writer asked, for the ${x.piece.toLowerCase()}.` })))]} />
                     {!!kit.truth?.length && (
                         <section className="card disputed"><h3>Claims not in your master resume</h3><ul className="plain">{kit.truth.map((t) => <li key={t}>{t}</li>)}</ul></section>

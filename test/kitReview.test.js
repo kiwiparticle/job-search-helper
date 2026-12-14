@@ -4,7 +4,7 @@ import { readReview, mergeReviews, askedBlock } from '../lib/kitReview.js';
 
 test('readReview drops bad states and non-strings, and caps', () => {
     const r = readReview(JSON.stringify({ keywords: [{ term: 'A', state: 'used' }, { term: 'B', state: 'bogus' }, { state: 'used' }], truth: ['x', 5, ''] }));
-    assert.deepEqual(r, { keywords: [{ term: 'A', state: 'used' }], truth: ['x'], questions: [], ready: false });
+    assert.deepEqual(r, { keywords: [{ term: 'A', state: 'used' }], truth: ['x'], questions: [], changes: [], ready: false });
     assert.equal(readReview('not json'), null);
 });
 
@@ -39,4 +39,12 @@ test('readyAt: set only when every reviewer says ready, cleared by a later not-r
     const both = mergeReviews({}, [r('claude', true), r('codex', true)], 'T1');
     assert.equal(both.readyAt, 'T1');
     assert.equal(mergeReviews(both, [r('claude', false)], 'T2').readyAt, undefined);
+});
+
+test('changes: kept per piece with the model that suggested them, junk dropped, replaced by the next review', () => {
+    const r = readReview(JSON.stringify({ changes: [{ change: ' Add .NET Core next to C# ', piece: 'resume' }, { change: 'x', piece: 'answers' }, { piece: 'resume' }] }));
+    assert.deepEqual(r.changes, [{ change: 'Add .NET Core next to C#', piece: 'resume' }]);
+    const one = mergeReviews({}, [{ model: 'claude', ...r }, { model: 'codex', keywords: [], truth: [], questions: [], changes: [{ change: 'add .net core next to c#', piece: 'resume' }, { change: 'Name the company', piece: 'cover-letter' }] }], 'T1');
+    assert.deepEqual(one.changes, [{ change: 'add .net core next to c#', piece: 'resume', model: 'codex' }, { change: 'Name the company', piece: 'cover-letter', model: 'codex' }]);
+    assert.deepEqual(mergeReviews(one, [{ model: 'claude', keywords: [], truth: [], questions: [], changes: [] }], 'T2').changes, []);
 });

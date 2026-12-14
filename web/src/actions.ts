@@ -120,7 +120,8 @@ export type KitPiece = 'resume' | 'cover-letter' | 'answers';
 export const PIECE_NAME: Record<KitPiece, string> = { resume: 'resume', 'cover-letter': 'cover letter', answers: 'form answers' };
 
 // Each piece row on the kit page opens one of these with its piece fixed.
-export const kitRevise = (piece: 'resume' | 'cover-letter'): ActionDef => ({
+// `decided`: the owner's yes and no on the reviewers' suggested changes, sent after the typed note.
+export const kitRevise = (piece: 'resume' | 'cover-letter', decided = ''): ActionDef => ({
     ...kitAction('kitRevise', 'Rewrite…'),
     disabled: pieceBusy(piece),
     title: () => `Rewrite the ${PIECE_NAME[piece]} from feedback`,
@@ -129,7 +130,7 @@ export const kitRevise = (piece: 'resume' | 'cover-letter'): ActionDef => ({
         { kind: 'choice', name: 'reviser', label: 'Who rewrites', options: KIT_MODELS, default: 'claude' },
         { kind: 'textarea', name: 'note', label: 'Note for the model', max: 2000 },
     ],
-    body: (c, v) => ({ type: 'kitRevise', company: c.company, role: c.role, reviser: v.reviser, note: v.note, ...(piece === 'cover-letter' && { piece }) }),
+    body: (c, v) => ({ type: 'kitRevise', company: c.company, role: c.role, reviser: v.reviser, note: [v.note, decided].filter(Boolean).join('\n\n'), ...(piece === 'cover-letter' && { piece }) }),
     done: () => (piece === 'cover-letter' ? 'Revising. A new cover letter and cover-letter.docx land in a few minutes.' : 'Revising. A new draft and resume.docx land in a few minutes.'),
 });
 
