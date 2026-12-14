@@ -140,8 +140,9 @@ export function AppShell() {
     const { data: allPostings = [] } = usePostings();
     const title = pageTitle(pathname, { newCount: queue.length, companies, postings: allPostings });
     useEffect(() => { if (title) document.title = title; }, [title]);
-    const item = (to: string, label: string, n?: number, hot = false) => (
-        <NavLink to={to}>{label}{n != null && <span className={hot && n > 0 ? 'n hot' : 'n'}>{n}</span>}</NavLink>
+    // minor: a page you visit now and then, drawn smaller and quieter.
+    const item = (to: string, label: string, n?: number, hot = false, minor = false) => (
+        <NavLink to={to} className={minor ? 'minor' : undefined}>{label}{n != null && <span className={hot && n > 0 ? 'n hot' : 'n'}>{n}</span>}</NavLink>
     );
     return (
         <div className="app">
@@ -161,11 +162,11 @@ export function AppShell() {
                     <div className="nav-group" role="group" aria-labelledby="nav-research">
                         <span className="nav-label" id="nav-research">Research</span>
                         {item('/companies', 'Companies', counts.companies)}
-                        {item('/passed', 'Passed', passed.jobs.length + passed.dismissed.length + passed.reviewSuggested.filter(({ p }) => p.filteredBy != null || p.triage?.keep === false).length)}
-                        {item('/directed', 'Directed')}
                         {item('/ask', 'Ask')}
+                        {item('/passed', 'Passed', passed.jobs.length + passed.dismissed.length + passed.reviewSuggested.filter(({ p }) => p.filteredBy != null || p.triage?.keep === false).length, false, true)}
+                        {item('/directed', 'Directed', undefined, false, true)}
                     </div>
-                    <div className="nav-group" role="group" aria-labelledby="nav-setup">
+                    <div className="nav-group minor" role="group" aria-labelledby="nav-setup">
                         <span className="nav-label" id="nav-setup">Setup</span>
                         {item('/searches', 'Searches')}
                         {item('/runs', 'Runs')}
