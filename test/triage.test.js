@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pickRoles, cleanTriage, applyTriage, finishTriage, prepareTriage } from '../lib/triage.js';
 import { readPosting } from '../lib/postingCheck.js';
+import { triageWaiting } from '../lib/newQueue.js';
 import { selectRoles } from '../lib/monitoring.js';
 import { sqliteD1, applySchema } from './sqliteD1.js';
 import { writeRows, loadSome, loadAll, finishedResult } from '../lib/store.js';
@@ -19,6 +20,7 @@ test('pickRoles: unjudged swept roles, or the filtered ones', () => {
     assert.deepEqual(pickRoles(cs, ps).map((p) => p.id), ['u']);
     assert.deepEqual(pickRoles(cs, ps, { filtered: true }).map((p) => p.id), ['f']);
     assert.deepEqual(pickRoles(cs, ps, { limit: 0 }).map((p) => p.id), []);
+    assert.equal(triageWaiting(cs, ps), 1, 'the Searches count matches what triage would pick, uncapped');
 });
 
 test('readPosting: api text, dead pages, pages that do not name the role', async () => {

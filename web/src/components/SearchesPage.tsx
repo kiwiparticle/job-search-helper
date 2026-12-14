@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router';
-import { rescoreCount } from '../../../lib/newQueue.js';
+import { rescoreCount, triageWaiting } from '../../../lib/newQueue.js';
 import { RECHECK, RECOVER, RUN_SEARCH } from '../actions';
 import { useAct, useActiveRuns, useActivity, useCompanies, usePostings, useRuns, useSchedule, useRecoveryStatus, type ActiveRun, type ActivityRun } from '../data';
 import { formatDuration, runWhen, scheduleText, whenText } from '../format';
@@ -90,6 +90,14 @@ function RecoveryLine() {
     );
 }
 
+// Swept roles the next triage runs will look at. Triage takes 80 a run (TRIAGE_LIMIT), so a big sweep leaves a backlog.
+function TriageWaiting() {
+    const { data: companies = [] } = useCompanies();
+    const { data: postings = [] } = usePostings();
+    const n = useMemo(() => triageWaiting(companies, postings), [companies, postings]);
+    return <p className="small"><strong>{n}</strong> <span className="muted">board {n === 1 ? 'role' : 'roles'} waiting for triage</span></p>;
+}
+
 function Card({ row, onRun, onOther }: { row: Row; onRun: (row: Row) => Promise<void>; onOther: (row: Row) => void }) {
     const [starting, setStarting] = useState(false); // spinner and no second click until the start request answers
     const { data: runs = [] } = useRuns();
@@ -118,6 +126,7 @@ function Card({ row, onRun, onOther }: { row: Row; onRun: (row: Row) => Promise<
                 {!row.models && !row.script && <span className="muted small">Uses {label(searchDefaults(defaults, row.id).searchers[0])}</span>}
             </div>
             {row.id === 'recovery' && <RecoveryLine />}
+            {row.id === 'triage' && <TriageWaiting />}
             {last ? (
                 <div className="search-last">
                     <div className="search-last-head"><span className="muted small">Last run · {last.when}</span><PastLink link={last.link} /></div>
