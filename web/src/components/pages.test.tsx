@@ -51,9 +51,8 @@ beforeEach(() => {
         if (url.startsWith('/api/history')) return new Response(history);
         if (url.startsWith('/api/thread')) return new Response('{"messages":[]}');
         if (path(url).endsWith('report.json')) return new Response(JSON.stringify(typeof report === 'function' ? report(path(url)) : report));
-        if (path(url) === 'followups/x-staff-engineer-a1') return new Response('[{"name":"followup-1.md","type":"file"},{"name":"followup-2.md","type":"file"},{"name":"followup-10.md","type":"file"}]');
-        if (path(url) === 'followups/x-staff-engineer-a1/followup-10.md') return new Response('Subject: Checking in\n\nHi Dana, still keen.');
-        if (path(url).startsWith('followups/')) return new Response('old');
+        if (url === '/api/followup?id=x-staff-engineer-a1') return new Response(JSON.stringify({ text: 'Subject: Checking in\n\nHi Dana, still keen.' }));
+        if (url.startsWith('/api/followup')) return new Response('{"text":null}');
         if (path(url) === 'applications') return new Response('[{"name":"acme-staff","type":"dir"},{"name":"gamma-principal","type":"dir"}]');
         if (url.endsWith('&when=1')) return new Response(JSON.stringify({ at: path(url.replace('&when=1', '')) === 'applications/gamma-principal' ? '2026-11-25T12:00:00Z' : '2026-11-21T12:00:00Z' }));
         if (path(url) === 'applications/gamma-principal/meta.json') return new Response('{"company":"Gamma","role":"Principal","startedAt":"2026-11-10T12:00:00Z"}');

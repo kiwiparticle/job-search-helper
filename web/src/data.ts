@@ -215,7 +215,7 @@ export const useKits = () =>
         },
     });
 
-// The newest follow-up draft for one application (followups/<company key>-<role slug>/followup-N.md), or null.
+// The newest follow-up draft for one application (followups table, id = followUpName), or null.
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 // followups/<kit folder name>-<last 12 of the application id's slug>: one folder per application (followup.yml builds the same).
 export const followUpName = (company: string, role: string, applicationId: string) => `${companyKey(company)}-${slug(role)}-${slug(applicationId).slice(-12)}`;
@@ -224,10 +224,7 @@ export const useFollowUp = (company: string, role: string, applicationId: string
     return useQuery({
         queryKey: ['followup', name],
         enabled,
-        queryFn: async () => {
-            const nums = (await getJson<{ name: string }[]>(`followups/${name}`).catch(() => [])).flatMap((f) => /^followup-(\d+)\.md$/.exec(f.name)?.[1] ?? []).map(Number);
-            return nums.length ? getText(`followups/${name}/followup-${Math.max(...nums)}.md`) : null;
-        },
+        queryFn: async () => (await getApi<{ text: string | null }>(`/api/followup?id=${encodeURIComponent(name)}`)).text,
     });
 };
 
