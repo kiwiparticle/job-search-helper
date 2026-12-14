@@ -53,8 +53,8 @@ a.btn.primary:hover { background: var(--action-hover); }
 button.link { border: 0; background: transparent; color: var(--ink-2); }
 button.link:hover:not(:disabled) { background: transparent; color: var(--action); text-decoration: underline; }
 button:disabled { opacity: 0.55; cursor: progress; }
-/* A request in flight: the button keeps full strength and shows a spinner before its label. */
-button[aria-busy='true'] { display: inline-flex; align-items: center; gap: var(--s2); opacity: 1; cursor: progress; }
+/* A request in flight: the button dims like any disabled one and shows a spinner before its label. */
+button[aria-busy='true'] { display: inline-flex; align-items: center; gap: var(--s2); cursor: progress; }
 button[aria-busy='true']::before { content: ""; flex: none; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { button[aria-busy='true']::before { animation-duration: 2s; } }
