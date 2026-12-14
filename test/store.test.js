@@ -123,6 +123,16 @@ test('delta: rows written and ids deleted after a seq; a stale batch leaves the 
     assert.deepEqual(JSON.parse(await deltaJson(db, 'companies', 0, { limit: 1 })), { full: true }); // a and c changed
 });
 
+test('delta: 701 changed rows still come back as a delta, not a full reload', async () => {
+    const db = sqliteD1();
+    await applySchema(db);
+    const rows = Array.from({ length: 701 }, (_, i) => ({ id: `p${i}`, version: null, record: { id: `p${i}` } }));
+    await writeRows(db, { postings: rows });
+    const d = JSON.parse(await deltaJson(db, 'postings', 0));
+    assert.equal(d.full, undefined);
+    assert.equal(d.rows.length, 701);
+});
+
 test('loadAll with a cache reads only rows changed since, and matches a full read', async () => {
     const db = await fresh();
     const mem = new Map();

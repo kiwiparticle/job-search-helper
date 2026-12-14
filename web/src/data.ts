@@ -71,7 +71,8 @@ export const useCompanies = () => useTable<Company>('companies', 'key');
 
 export const usePostings = () => useTable<Posting>('postings', 'id');
 
-export const useSupplement = () => useQuery({ queryKey: ['supplement'], queryFn: () => getLines<SupplementEntry>('/api/supplement') });
+// No delta for supplement: each refetch reads every row, so refetch at most every 10 minutes. Owner actions still invalidate it.
+export const useSupplement = () => useQuery({ queryKey: ['supplement'], queryFn: () => getLines<SupplementEntry>('/api/supplement'), staleTime: 10 * 60_000 });
 
 // Search rule changes the weekly tune run proposed (lib/tune.js), still waiting or in flight.
 export type TuneProposal = { id: string; file: string; find: string; replace: string; why: string; at: string; status: 'open' | 'applying' | 'applied' | 'dismissed' | 'stale'; error?: string };
