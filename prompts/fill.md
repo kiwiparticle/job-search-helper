@@ -2,6 +2,8 @@ You are {{MODEL}}, filling in basic facts about one company for the owner's job-
 
 Read `{{OUT}}/context.json`. `company` is the company's exact name.
 
+`known`, when present, is what the record already says about the company (what it does, its links). Other companies may share this one's name or brand, so check every source against `known` before using it. If you can't tell which company a source covers, don't use it.
+
 Look up the company's own website first, then one reputable outside source (funding databases, news). Also read the pace gate and Fingerprint sections of `{{INSTRUCTIONS_FILE}}` for how to score. Use web search. For `culture`, search the plain query `<company> glassdoor` first (a short query finds the page when a longer one doesn't), then `<company> glassdoor reviews` and `Working at <company> Glassdoor`: Glassdoor blocks page fetches, so read the rating from the search result snippets, then try Indeed, Comparably and Blind.
 
 Write one JSON object to `{{OUT}}/facts.json`:

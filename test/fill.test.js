@@ -27,6 +27,14 @@ test('prepare writes the record exact name', async () => {
     assert.deepEqual(JSON.parse(readFileSync(join(dir, 'context.json'), 'utf8')), { company: 'Quillfeather PBC' });
 });
 
+test('prepare passes what the record already knows, skipping empty fields', async () => {
+    const { dir } = await setup(good, { record: { domain: 'Municipal GIS', jobsUrl: 'https://jobs.lever.co/quill' } });
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, 'context.json'), 'utf8')), {
+        company: 'Quillfeather PBC',
+        known: { domain: 'Municipal GIS', jobsUrl: 'https://jobs.lever.co/quill' },
+    });
+});
+
 test('good facts without company land on the context company', async () => {
     const t = await setup(good);
     await finishFill(t.db, t.dir, run);
