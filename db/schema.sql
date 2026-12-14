@@ -32,3 +32,54 @@ CREATE INDEX IF NOT EXISTS model_runs_at ON model_runs (at);
 -- What the owner has seen, shared by every device (functions/lib/seen.js): `new` = posting ids opened on New,
 -- `run` = run folders whose failed searchers were marked seen on Status, `status` (id 'status') = when Status was last opened.
 CREATE TABLE IF NOT EXISTS seen (kind TEXT NOT NULL, id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (kind, id));
+-- One row per kit. Columns are meta.json; kit.json's fields go in `state`.
+CREATE TABLE IF NOT EXISTS kits (
+  key TEXT PRIMARY KEY,          -- today's folder name: <companyKey>-<role slug> (bin/kit-dir.js)
+  company_key TEXT NOT NULL,
+  posting_id TEXT,
+  company TEXT NOT NULL, role TEXT NOT NULL, url TEXT,
+  pieces TEXT, drafter TEXT,
+  started_at TEXT,
+  updated_at TEXT NOT NULL,      -- replaces the commit-date lookup (`when=1`)
+  version INTEGER NOT NULL,      -- every save names it (writeRows guard)
+  state TEXT NOT NULL DEFAULT '{}'  -- kit.json: reviewer, rounds, open, keywords, truth, questions, asked, reviews
+);
+CREATE INDEX IF NOT EXISTS kits_company ON kits(company_key);
+CREATE INDEX IF NOT EXISTS kits_posting ON kits(posting_id);
+
+-- One row per file in the kit folder, named as today: draft-3.md, critique-2.md, resume.docx, posting.md…
+CREATE TABLE IF NOT EXISTS kit_files (
+  kit_key TEXT NOT NULL, name TEXT NOT NULL,
+  body TEXT,                     -- text files
+  b64 TEXT,                      -- .docx as base64 (15–18KB). d1rest binds JSON params only, so no BLOB
+  at TEXT NOT NULL,
+  PRIMARY KEY (kit_key, name)
+);
+
+CREATE TABLE IF NOT EXISTS ask_messages (
+  thread TEXT NOT NULL,          -- companyKey, or '_general'
+  n INTEGER NOT NULL,
+  by TEXT NOT NULL, at TEXT NOT NULL, text TEXT NOT NULL,
+  extra TEXT,                    -- any other message fields as JSON (proposal, about, failed), so /api/thread returns today's shape
+  PRIMARY KEY (thread, n),
+  UNIQUE (thread, by, at)        -- today's redo guard (appendAskMany skips same by|at): INSERT OR IGNORE
+);
+
+CREATE TABLE IF NOT EXISTS ask_threads (
+  thread TEXT PRIMARY KEY,       -- current companyKey, or '_general'
+  company TEXT NOT NULL          -- display name as stored today ('*' for general)
+);
+
+-- Follow-up drafts, one row per draft. Not under kits: an application from before kits has no kit.
+CREATE TABLE IF NOT EXISTS followups (
+  id TEXT NOT NULL,              -- today's folder name (followUpName)
+  n INTEGER NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL,
+  PRIMARY KEY (id, n)
+);
+
+CREATE TABLE IF NOT EXISTS pass_reasons (
+  posting_id TEXT PRIMARY KEY,
+  run TEXT NOT NULL,             -- the run whose note this is
+  reason TEXT NOT NULL,          -- already capped by lib/caps.js
+  at TEXT NOT NULL
+);
