@@ -1,5 +1,6 @@
 import { Popover } from '@base-ui/react/popover';
 import { useVerticals } from '../data';
+import { shortVertical } from './CompanyFilters';
 import { Check, Tip } from './ui';
 
 // A dropdown of checkboxes for the verticals in data/verticals.json, grouped. Each group's heading checks or clears the whole group.
@@ -20,7 +21,7 @@ export function VerticalPicker({ picked, setPicked }: { picked: string[]; setPic
                             <fieldset key={g}>
                                 <legend><Check checked={inGroup(g).every((n) => picked.includes(n))} onChange={(on) => setGroup(g, on)}>All {g}</Check></legend>
                                 {verticals.filter((v) => v.group === g).map((v) => (
-                                    <Check key={v.name} checked={picked.includes(v.name)} onChange={() => toggle(v.name)}>{v.name}</Check>
+                                    <Check key={v.name} checked={picked.includes(v.name)} onChange={() => toggle(v.name)}><Tip text={v.name === shortVertical(v.name) ? undefined : v.name}><span>{shortVertical(v.name)}</span></Tip></Check>
                                 ))}
                             </fieldset>
                         ))}
