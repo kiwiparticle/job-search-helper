@@ -314,7 +314,7 @@ export function KitPage() {
                         const body = { company: meta.company, postingId: meta.postingId, leadKey: posting?.leadKey ?? company?.jobs?.[meta.postingId]?.leadKey, role: meta.role, url: meta.url };
                         return dropped
                             ? <Decide kind="save" body={body} done={`Back on: ${meta.role}.`} title="Pursue this job again. It moves back to Saved.">Pursue again</Decide>
-                            : <Decide kind="skip" body={body} done={`Not pursuing ${meta.role}.`} title="Skip this kit's job. The kit stays, hidden on Kits behind a toggle.">Not pursuing</Decide>;
+                            : <Decide kind="skip" body={body} done={`Not pursuing ${meta.role}.`} title="Skip this kit's job. The kit stays, hidden on Kits behind a toggle.">Skip job</Decide>;
                     })()}
                     {meta.company && meta.role && <ActionsMenu item="kit" ctx={{ company: meta.company, role: meta.role, url: meta.url, postingId: meta.postingId, applied: Boolean(applied), pieces: meta.pieces ?? 'resume' }} onDone={started} />}
                     {preview('resume.docx', 'Preview resume')}
