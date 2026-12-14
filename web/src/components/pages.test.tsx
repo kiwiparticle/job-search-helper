@@ -716,6 +716,22 @@ test('the writer notes at the top of the newest draft show on the kit page, not 
     expect(notes.textContent).not.toContain('old');
 });
 
+test("the writer's questions move from the notes to the questions card", async () => {
+    acmeFiles = files('draft-1.md');
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+        if (String(url) === '/api/kit-file?key=acme-staff&name=draft-1.md') return new Response('<!-- Notes: Changed: led with the editor.\nQuestion: did you author Figma files?\nQuestion for you: is it remote? -->\n# Name');
+        return base(url, init);
+    });
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    const qs = await screen.findByRole('region', { name: 'Questions for you' });
+    expect(within(qs).getByText('did you author Figma files?')).toBeInTheDocument();
+    expect(within(qs).getByText('is it remote?')).toBeInTheDocument();
+    const notes = screen.getByRole('region', { name: 'Notes from the writer' });
+    expect(notes.textContent).toContain('led with the editor.');
+    expect(notes.textContent).not.toContain('Figma');
+});
+
 test('Mark applied is a button that posts the old body', async () => {
     companies = [company({ name: 'Acme' })];
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');

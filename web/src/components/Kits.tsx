@@ -231,7 +231,7 @@ function Questions({ kitName, questions }: { kitName: string; questions: { quest
     );
 }
 
-type KitData = { meta: Meta; kit: KitResult; files: { name: string; at: string }[]; savedAt: Record<string, string>; notes: { piece: string; text: string }[] };
+type KitData = { meta: Meta; kit: KitResult; files: { name: string; at: string }[]; savedAt: Record<string, string>; notes: { piece: string; text: string; questions: string[] }[] };
 
 // The writer's notes: the HTML comments at the top of a draft. The .docx leaves them out.
 export const topNotes = (md: string): string => {
@@ -242,6 +242,15 @@ export const topNotes = (md: string): string => {
         rest = rest.slice(m[0].length);
     }
     return out.filter(Boolean).join('\n');
+};
+// A `Question:` line in the notes goes to the questions card, where it can be answered.
+const QUESTION_LINE = /^\s*(?:-\s*)?`?Question(?: for you)?:`?\s*/i;
+export const splitNotes = (text: string) => {
+    const lines = text.split('\n');
+    return {
+        text: lines.filter((l) => !QUESTION_LINE.test(l)).join('\n').trim(),
+        questions: lines.filter((l) => QUESTION_LINE.test(l)).map((l) => l.replace(QUESTION_LINE, '').trim()).filter(Boolean),
+    };
 };
 const newestOf = (names: string[], piece: string) => Math.max(0, ...names.map((f) => Number(new RegExp(`^${piece}-(\\d)\\.md$`).exec(f)?.[1] ?? 0)));
 
@@ -285,9 +294,9 @@ export function KitPage() {
         }));
         const notes = await Promise.all([['Resume', 'draft'], ['Cover letter', 'cover-letter']].map(async ([piece, base]) => {
             const k = newestOf(names, base);
-            return { piece, text: k ? topNotes(await apiText(kitFileUrl(name, `${base}-${k}.md`)).catch(() => '')) : '' };
+            return { piece, ...splitNotes(k ? topNotes(await apiText(kitFileUrl(name, `${base}-${k}.md`)).catch(() => '')) : '') };
         }));
-        setData({ meta, kit: state ?? {}, files: got.files, savedAt, notes: notes.filter((x) => x.text) });
+        setData({ meta, kit: state ?? {}, files: got.files, savedAt, notes });
     }, [name]);
     useEffect(() => { if (NAME_RE.test(name)) load(); }, [name, load]);
     const { started } = useKitStatus(load, (t) => {
@@ -388,13 +397,13 @@ export function KitPage() {
             {meta.company && <Working company={meta.company} role={meta.role} />}
             <div className="kit-cols">
                 <div className="kit-side" aria-label="Reviews">
-                    {!!notes.length && (
+                    {notes.some((x) => x.text) && (
                         <section className="card" aria-label="Notes from the writer">
                             <h3>Notes from the writer</h3>
-                            {notes.map((x) => <div key={x.piece}><h5>{x.piece}</h5><p className="prose kit-notes">{x.text}</p></div>)}
+                            {notes.filter((x) => x.text).map((x) => <div key={x.piece}><h5>{x.piece}</h5><p className="prose kit-notes">{x.text}</p></div>)}
                         </section>
                     )}
-                    {!!kit.questions?.length && <Questions kitName={name} questions={kit.questions} />}
+                    <Questions kitName={name} questions={[...(kit.questions ?? []), ...notes.flatMap((x) => x.questions.map((question) => ({ question, why: `The writer asked, for the ${x.piece.toLowerCase()}.` })))]} />
                     {!!kit.truth?.length && (
                         <section className="card disputed"><h3>Claims not in your master resume</h3><ul className="plain">{kit.truth.map((t) => <li key={t}>{t}</li>)}</ul></section>
                     )}
