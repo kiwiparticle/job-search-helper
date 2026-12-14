@@ -27,7 +27,18 @@ for (const g of groups) {
     console.log(`${g.clash ? 'CLASH ' : ''}${g.from} -> ${g.to}: ${posts} postings, ${g.ids.size} lead keys${files.length ? `, ${files.map((f) => f.join(' -> ')).join(', ')}` : ''}${g.clash ? ` (${g.clash})` : ''}`);
     if (!apply || g.clash) { failed += g.clash ? 1 : 0; continue; }
     try {
-        await writeRows(db, { companies: g.companies, postings: g.postings });
+        // A company with many postings won't fit one wrangler command: postings go first in chunks of 40 rows,
+        // the company last. A failure between leaves postings moved; a rerun finishes the company.
+        // A delete and the insert after it (a moved key: id) stay in one chunk.
+        const chunks = [[]];
+        for (const p of g.postings) {
+            if (chunks.at(-1).length >= 40 && p.version !== null) chunks.push([]);
+            chunks.at(-1).push(p);
+        }
+        if (chunks.length > 1 && !process.env.CLOUDFLARE_API_TOKEN) {
+            for (const postings of chunks) await writeRows(db, { postings });
+            await writeRows(db, { companies: g.companies });
+        } else await writeRows(db, { companies: g.companies, postings: g.postings });
     } catch (e) {
         failed++;
         console.log(`  failed: ${e.message}`);
