@@ -1,8 +1,30 @@
 export const dataUrl = (path: string) => `/api/data?path=${encodeURIComponent(path)}`;
 
+// Set while GitHub can't answer file reads: the newest read decides. AppBar's GithubNotice shows it.
+export const notFound = (e: unknown) => (e as { status?: number })?.status === 404;
+
+export type GithubTrouble = { stale: boolean; resetAt?: string } | null;
+let trouble: GithubTrouble = null;
+const listeners = new Set<() => void>();
+export const githubTrouble = {
+    get: () => trouble,
+    subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
+    set(next: GithubTrouble) {
+        if (JSON.stringify(next) === JSON.stringify(trouble)) return;
+        trouble = next;
+        listeners.forEach((fn) => fn());
+    },
+};
+
 async function data(path: string) {
     const res = await fetch(dataUrl(path));
-    if (!res.ok) throw new Error(`${path}: ${res.status}`);
+    if (res.status === 502 || res.status === 503) {
+        const body = await res.json().catch(() => ({}));
+        githubTrouble.set({ stale: false, ...(body.resetAt && { resetAt: body.resetAt }) });
+        throw new Error(body.error ?? `${path}: ${res.status}`);
+    }
+    if (!res.ok) throw Object.assign(new Error(`${path}: ${res.status}`), { status: res.status });
+    githubTrouble.set(res.headers.has('x-stale') ? { stale: true } : null);
     return res;
 }
 export const getJson = async <T = any>(path: string): Promise<T> => (await data(path)).json();

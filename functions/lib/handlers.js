@@ -43,7 +43,7 @@ export function isAllowedPath(path) {
 export async function handleData(path, { gh, when }) {
     if (!isAllowedPath(path)) return json(403, { error: 'path not allowed' });
     try {
-        if (when) return json(200, { at: await gh.lastCommitAt(path) });
+        if (when) { const { at, stale } = await gh.lastCommitAt(path); return json(200, { at, ...(stale && { stale }) }); }
         const res = await gh.getRaw(path);
         // Files under runs/ are model-written; never let one render as an active page on this origin.
         return new Response(res.body, { headers: {
@@ -51,9 +51,10 @@ export async function handleData(path, { gh, when }) {
             'cache-control': 'no-store',
             'x-content-type-options': 'nosniff',
             'content-security-policy': "sandbox; default-src 'none'",
+            ...(res.headers.has('x-stale') && { 'x-stale': '1' }),
         } });
     } catch (e) {
-        return json(e.status === 404 ? 404 : 502, { error: e.message });
+        return json(e.status === 404 ? 404 : e.status === 429 ? 503 : 502, { error: e.message, ...(e.resetAt && { resetAt: e.resetAt }) });
     }
 }
 
@@ -116,9 +117,9 @@ export async function handleStatus({ gh }) {
 // The page's GitHub token: { status, expires } with expires as ISO time or null. The page warns on 401/403/404 and near expiry.
 export async function handleToken({ gh }) {
     try {
-        const { status, expires } = await gh.tokenStatus();
+        const { status, expires, resetAt } = await gh.tokenStatus();
         const iso = expires ? new Date(expires.replace(' UTC', 'Z').replace(' ', 'T')) : null;
-        return json(200, { status, expires: iso && !Number.isNaN(+iso) ? iso.toISOString() : null });
+        return json(200, { status, expires: iso && !Number.isNaN(+iso) ? iso.toISOString() : null, ...(resetAt && { resetAt }) });
     } catch (e) {
         return json(502, { error: e.message });
     }

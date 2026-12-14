@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { dataUrl, getBlob, getJson, getText } from '../api';
+import { dataUrl, getBlob, getJson, getText, notFound } from '../api';
 import { describeRun, useAct, useActiveRuns, useCompanies, usePostings, useSupplement, useWorking } from '../data';
 import { whenText } from '../format';
 import type { Company } from '../model';
@@ -125,8 +125,11 @@ const dateOf = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-US'
 
 export function KitsPage() {
     const [kits, setKits] = useState<Listed[] | null>(null);
+    const [failed, setFailed] = useState('');
     const load = useCallback(async () => {
-        const items = await getJson<{ name: string; type: string }[]>('applications').catch(() => []);
+        // A failed listing keeps what's shown; with nothing shown yet, the page says why (AppBar says when it'll be back).
+        let items: { name: string; type: string }[];
+        try { items = await getJson('applications'); setFailed(''); } catch (e) { if (!notFound(e)) { setFailed((e as Error).message); return; } items = []; }
         // Updated is the newest commit in the kit's folder: one GitHub call per kit.
         setKits(await Promise.all(items.filter((x) => x.type === 'dir').map(async (d) => {
             const [meta, updatedAt] = await Promise.all([
@@ -165,7 +168,7 @@ export function KitsPage() {
                 <h1>Application kits</h1>
                 {!formOpen && <Button className="primary" onClick={() => setFormOpen(true)}>New kit</Button>}
             </header>
-            {!kits ? <p className="sub">Loading…</p>
+            {!kits ? <p className="sub">{failed ? `Couldn't load the kits. ${failed}` : 'Loading…'}</p>
                 : kits.length || waiting.length
                     ? (
                         <div className="table-box">
@@ -279,12 +282,16 @@ export function KitPage() {
     const { name = '' } = useParams();
     const dir = `applications/${name}`;
     const [data, setData] = useState<KitData | null>(null);
+    const [failed, setFailed] = useState('');
     const load = useCallback(async () => {
+        // Without the file list there's no kit to show: keep what's shown, or say why.
         const [meta, kit, files] = await Promise.all([
             getJson<Meta>(`${dir}/meta.json`).catch(() => ({})),
             getJson<KitResult>(`${dir}/kit.json`).catch(() => ({})),
-            getJson<{ name: string }[]>(dir).catch(() => []),
+            getJson<{ name: string }[]>(dir).catch((e: Error) => e),
         ]);
+        if (files instanceof Error) { setFailed(notFound(files) ? 'No such kit.' : `Couldn't load this kit. ${files.message}`); return; }
+        setFailed('');
         const names = files.map((f) => f.name);
         // When each piece's newest version was saved.
         const savedAt = Object.fromEntries(await Promise.all(['draft', 'cover-letter', 'answers'].map(async (base) => {
@@ -313,7 +320,7 @@ export function KitPage() {
     const { lead } = useWriteUp(posting);
 
     if (!NAME_RE.test(name)) return <main className="page"><Link to="/kits">Back to kits</Link><p className="empty">No such kit.</p></main>;
-    if (!data) return <main className="page"><Link to="/kits">Back to kits</Link><p className="sub">Loading…</p></main>;
+    if (!data) return <main className="page"><Link to="/kits">Back to kits</Link><p className="sub">{failed || 'Loading…'}</p></main>;
     const { meta, kit, files, savedAt, notes } = data;
     const saved = (base: string) => (savedAt[base] ? `, saved ${whenText(new Date(savedAt[base]))}` : '');
     const has = (f: string) => files.includes(f);

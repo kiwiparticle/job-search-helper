@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { ActivityRun } from './data';
-import { runsWithFailedSearchers, statusState, tokenNotice } from './status';
+import { githubNotice, runsWithFailedSearchers, statusState, tokenNotice } from './status';
 import type { RunSummary } from './model';
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
@@ -49,4 +49,11 @@ test('tokenNotice: expired or refused is bad, 14 days or less warns, otherwise n
     expect(tokenNotice({ status: 200, expires: '2027-06-01T00:00:00Z' }, now)).toBeNull();
     expect(tokenNotice({ status: 200, expires: null }, now)).toBeNull();
     expect(tokenNotice(undefined, now)).toBeNull();
+});
+
+test('githubNotice: says when GitHub is back, and whether kept copies are showing', () => {
+    const resetAt = '2026-12-14T16:16:27Z';
+    expect(tokenNotice({ status: 429, expires: null, resetAt })?.text).toMatch(/hourly limit is used up until/);
+    expect(githubNotice({ stale: true, resetAt })).toMatch(/last copy saved/);
+    expect(githubNotice({ stale: false })).toMatch(/isn't answering.*won't work/);
 });

@@ -1,12 +1,13 @@
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { ModelsDialog } from './ModelsDialog';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { useActiveRuns, useActivity, useSeen, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns } from '../data';
 import { pageTitle } from '../pageTitle';
 import { searchAll } from '../search';
-import { statusState, tokenNotice } from '../status';
+import { githubTrouble } from '../api';
+import { githubNotice, statusState, tokenNotice } from '../status';
 import { useToast } from '../toast';
 import { StatusBar } from './StatusBar';
 import { UsageStrip } from './UsageStrip';
@@ -113,7 +114,9 @@ function ToTop() {
 }
 
 function TokenNotice() {
-    const n = tokenNotice(useToken().data);
+    const trouble = useSyncExternalStore(githubTrouble.subscribe, githubTrouble.get);
+    const token = useToken().data;
+    const n = trouble ? { level: 'warn', text: githubNotice(trouble) } : tokenNotice(token);
     return n && <div role="status" className={`token-notice token-notice-${n.level}`}>{n.text}</div>;
 }
 
