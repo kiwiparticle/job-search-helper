@@ -9,6 +9,7 @@ import { sqliteD1, applySchema } from './sqliteD1.js';
 import { loadAll } from '../lib/store.js';
 import { handleAction } from '../functions/lib/handlers.js';
 import { edit, mark } from '../bin/merge-master.js';
+import { ownerFacts } from '../bin/facts-export.js';
 import { readReview, mergeReviews } from '../lib/kitReview.js';
 
 const MASTER = ['# Name', '', '## Experience', '', '### Job A', '', '- one', '- two', '', '### Job B', '', '- three', '', '## Skills', '', '- **Languages:** JS', ''].join('\n');
@@ -27,13 +28,13 @@ test('addBullet: a ## section runs through its ### children; a missing heading r
     assert.equal(addBullet(once, 'Job B', '- again'), once);
 });
 
-test('factsBlock uses open and merging facts, oldest first, dropping the oldest over budget', () => {
+test('factsBlock uses every open and merging fact, oldest first, with no cap', () => {
     const e = (id, text, status, at, question) => ({ id, text, status, at, ...(question && { question }) });
     const list = [e('2', 'second', 'open', '2026-11-02'), e('1', 'first', 'merging', '2026-11-01', 'Did you use Redis?'), e('3', 'gone', 'dismissed', '2026-11-03'), e('4', 'in master', 'merged', '2026-11-04')];
     assert.equal(inUse(list).length, 2);
     assert.equal(factsBlock(list), '- Asked: "Did you use Redis?" The owner answered: first\n- second');
-    assert.equal(factsBlock(list, 30), '- second');
-    assert.equal(factsBlock(list, 5), '');
+    const many = Array.from({ length: 300 }, (_, i) => e(String(i), `fact ${i} `.padEnd(400, 'x'), 'open', `2026-11-01T00:${String(i).padStart(4, '0')}`));
+    assert.equal(factsBlock(many).split('\n').length, 300, 'the 20,000-char dispatch cap once dropped the oldest answers');
 });
 
 test('readReview keeps up to five clean questions; mergeReviews dedupes them', () => {
@@ -53,8 +54,7 @@ test('answers are saved, shown to the next kit review, and merged under an allow
     assert.equal((await call(db, gh, { type: 'addSupplement', text: 'Used Redis for sessions at Initech.', question: 'Redis?', kit: 'acme-staff' }))[0], 200);
     const [{ id, record }] = await loadAll(db, 'supplement');
     assert.equal(record.status, 'open');
-    await call(db, gh, { type: 'kitReview', company: 'Acme', role: 'Staff', reviewers: 'both' });
-    assert.match(gh.dispatches[0].inputs.supplement, /Used Redis for sessions at Initech\./);
+    assert.match(await ownerFacts(db), /Used Redis for sessions at Initech\./);
 
     assert.equal((await call(db, gh, { type: 'mergeSupplement', id, section: 'Job A', text: 'Used Redis for session storage at Initech.' }))[0], 202);
     assert.deepEqual(gh.dispatches.at(-1), { workflow: 'merge-master.yml', inputs: { id } });
@@ -67,8 +67,7 @@ test('answers are saved, shown to the next kit review, and merged under an allow
     assert.ok(readFileSync(join(dir, 'master-resume.md'), 'utf8').includes(`- two\n${bulletFor('Used Redis for session storage at Initech.', '2026-11-18')}\n`));
     await mark(db, { id });
     assert.equal((await loadAll(db, 'supplement'))[0].record.status, 'merged');
-    await call(db, gh, { type: 'kitReview', company: 'Acme', role: 'Staff', reviewers: 'both' });
-    assert.equal(gh.dispatches.at(-1).inputs.supplement, undefined, 'a merged fact is in the master, not sent again');
+    assert.equal(await ownerFacts(db), '', 'a merged fact is in the master, not sent again');
 });
 
 test('merging under a heading the owner did not list is refused and the fact goes back to open', async () => {
@@ -100,14 +99,13 @@ test('dismiss and edit rules', async () => {
 import { mkdirSync } from 'node:fs';
 function mkdirSync_(dir) { mkdirSync(join(dir, 'data'), { recursive: true }); }
 
-test('kitAdd dispatches kit-add.yml with the open facts, and refuses a bad piece', async () => {
+test('kitAdd dispatches kit-add.yml, and refuses a bad piece', async () => {
     const db = await fresh(); const gh = fakeGh();
     await call(db, gh, { type: 'addSupplement', text: 'Led the Redis move.' });
     assert.equal((await call(db, gh, { type: 'kitAdd', company: 'Acme', role: 'Staff', pieces: 'cover-letter,answers', drafter: 'codex', note: 'Warm tone' }))[0], 202);
     const sent = gh.dispatches.at(-1);
     assert.equal(sent.workflow, 'kit-add.yml');
-    assert.deepEqual({ ...sent.inputs, supplement: undefined }, { company: 'Acme', role: 'Staff', pieces: 'cover-letter,answers', drafter: 'codex', note: 'Warm tone', supplement: undefined });
-    assert.match(sent.inputs.supplement, /Led the Redis move/);
+    assert.deepEqual(sent.inputs, { company: 'Acme', role: 'Staff', pieces: 'cover-letter,answers', drafter: 'codex', note: 'Warm tone' });
     for (const pieces of ['resume', 'answers,answers,answers', '']) assert.equal((await call(db, gh, { type: 'kitAdd', company: 'Acme', role: 'Staff', pieces, drafter: 'claude' }))[0], 400);
     assert.equal((await call(db, gh, { type: 'kitAdd', company: 'Acme', role: 'Staff', pieces: 'answers', drafter: 'gpt' }))[0], 400);
 });
@@ -116,6 +114,5 @@ test('a skipped question is saved dismissed and never sent to a kit run', async 
     const db = await fresh(); const gh = fakeGh();
     assert.equal((await call(db, gh, { type: 'addSupplement', text: 'Skipped.', question: 'Redis?', kit: 'acme-staff', skip: true }))[0], 200);
     assert.equal((await loadAll(db, 'supplement'))[0].record.status, 'dismissed');
-    await call(db, gh, { type: 'kitReview', company: 'Acme', role: 'Staff', reviewers: 'both' });
-    assert.equal(gh.dispatches[0].inputs.supplement, undefined);
+    assert.equal(await ownerFacts(db), '');
 });

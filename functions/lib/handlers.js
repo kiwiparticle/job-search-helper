@@ -1,9 +1,9 @@
 import { companyKey, leadKey, sameCompany } from '../../lib/keys.js';
 import * as O from '../../lib/ownerActions.js';
 import { updateCompanies } from './companiesWrite.js';
-import { currentSeq, deltaJson, historyLines, jsonLines, loadAll, loadSome, scriptSummaries, writeRows } from '../../lib/store.js';
+import { currentSeq, deltaJson, historyLines, jsonLines, loadSome, scriptSummaries, writeRows } from '../../lib/store.js';
 import { companyOf } from '../../lib/tags.js';
-import { newEntry, factsBlock } from '../../lib/supplement.js';
+import { newEntry } from '../../lib/supplement.js';
 import { blankCompany, needsCultureFill } from '../../lib/companies.js';
 import { loadThread } from '../../lib/askThreads.js';
 import { getKit } from '../../lib/kits.js';
@@ -162,7 +162,6 @@ const readReport = async (gh, run) => JSON.parse((await gh.getFile(`runs/${run}/
 
 // One owner action on one company: the pure function mutates the record, updateCompanies writes it.
 // What the owner has supplied beyond the master, as one prompt block that fits in `budget` characters of dispatch input.
-const supplementInput = async (db, budget = 20000) => (budget > 200 ? factsBlock((await loadAll(db, 'supplement')).map((r) => r.record), budget) : '');
 
 // Reads one supplement row, applies `fn` to a copy, writes it back at the version read. A moved row is a 409.
 async function changeTune(db, id, fn) {
@@ -304,26 +303,21 @@ const actions = {
         const inputs = { company: b.company, role: b.role, pieces: b.pieces, drafter: b.drafter ?? 'claude' };
         for (const k of ['url', 'posting_text', 'note']) if (b[k]) inputs[k] = b[k];
         if (b.postingId) inputs.posting_id = b.postingId;
-        // One dispatch carries at most 65,535 characters in all, and the posting text can be most of it.
-        const facts = await supplementInput(db, Math.min(20000, 60000 - (b.posting_text?.length ?? 0) - (b.note?.length ?? 0)));
-        if (facts) inputs.supplement = facts;
         await gh.dispatch('kit.yml', inputs);
         return json(202, { ok: true });
     },
-    async kitReview(b, { gh, db }) {
+    async kitReview(b, { gh }) {
         if (!str(b.company, 120) || !str(b.role, 160) || !opt(b.note, 2000)) return bad('bad review fields');
         if (!['claude', 'codex', 'both'].includes(b.reviewers)) return bad('bad reviewers');
-        const facts = await supplementInput(db);
-        await gh.dispatch('kit-review.yml', { company: b.company, role: b.role, reviewers: b.reviewers, ...(b.note && { note: b.note }), ...(facts && { supplement: facts }) });
+        await gh.dispatch('kit-review.yml', { company: b.company, role: b.role, reviewers: b.reviewers, ...(b.note && { note: b.note }) });
         return json(202, { ok: true });
     },
     // Writes a cover letter or form answers for a kit that already has a resume. Leaves everything else in the kit alone.
-    async kitAdd(b, { gh, db }) {
+    async kitAdd(b, { gh }) {
         if (!str(b.company, 120) || !str(b.role, 160) || !opt(b.note, 2000)) return bad('bad piece fields');
         if (!/^(cover-letter|answers)(,(cover-letter|answers))?$/.test(b.pieces ?? '')) return bad('bad pieces');
         if (!['claude', 'codex'].includes(b.drafter)) return bad('bad drafter');
-        const facts = await supplementInput(db);
-        await gh.dispatch('kit-add.yml', { company: b.company, role: b.role, pieces: b.pieces, drafter: b.drafter, ...(b.note && { note: b.note }), ...(facts && { supplement: facts }) });
+        await gh.dispatch('kit-add.yml', { company: b.company, role: b.role, pieces: b.pieces, drafter: b.drafter, ...(b.note && { note: b.note }) });
         return json(202, { ok: true });
     },
     // Drafts a follow-up email for an open application. Every input but the note comes from the stored application.
@@ -339,12 +333,11 @@ const actions = {
             ...(a.stageOn && { stage_on: a.stageOn }), ...(a.sendTo && { send_to: a.sendTo }), ...(a.next?.text && { next: a.next.text }), ...(b.note && { note: b.note }) });
         return json(202, { ok: true });
     },
-    async kitRevise(b, { gh, db }) {
+    async kitRevise(b, { gh }) {
         if (!str(b.company, 120) || !str(b.role, 160) || !opt(b.note, 2000)) return bad('bad revise fields');
         if (!['claude', 'codex'].includes(b.reviser)) return bad('bad reviser');
         if (![undefined, 'resume', 'cover-letter'].includes(b.piece)) return bad('bad piece');
-        const facts = await supplementInput(db);
-        await gh.dispatch('kit-revise.yml', { company: b.company, role: b.role, reviser: b.reviser, ...(b.piece === 'cover-letter' && { piece: b.piece }), ...(b.note && { note: b.note }), ...(facts && { supplement: facts }) });
+        await gh.dispatch('kit-revise.yml', { company: b.company, role: b.role, reviser: b.reviser, ...(b.piece === 'cover-letter' && { piece: b.piece }), ...(b.note && { note: b.note }) });
         return json(202, { ok: true });
     },
     // Taken-down notices and saved-job updates can span companies: one write, one batch.
