@@ -245,8 +245,8 @@ sudo ~/actions-runner/svc.sh status|start|stop   # each runner folder has its ow
 - **Query cache** (IndexedDB, `main.tsx`) lives 7 days and survives deploys. Bump `CACHE_VERSION` only when cached data changes shape: dropping it costs every device a full ~10 MB reload.
 - **The sidebar is `white-space: nowrap`** (`.side`), and `StatusBar` cards render inside it: anything there that should wrap sets `white-space: normal`.
 - **`style.css` reuses short class names** (`.running`, `.dot`, `.status`): give a new element a prefixed class (`bar-dot-running`), not a second generic one.
-- **Names differing by a suffix** (Acme / Acme PBC) don't match by script; use Merge companies. A possible-duplicate check (prefix match) was removed 2026-12-10: it flagged only different companies.
-- **`SUFFIXES` in `lib/keys.js` builds company row keys,** and page actions look rows up by `companyKey(name)`. Changing the list re-keys existing companies: it needs a re-key of companies and their postings in the same change.
+- **Names differing by a suffix** (Acme / Acme PBC, Acme / Acme Software) don't match by script; use Merge companies. Only legal forms (Inc, LLC, Ltd, Co, Corp) are dropped from keys: Software, Technologies and Health were dropped until 2026-12-14 and merged CAI Software into CAI Technologies. A possible-duplicate check (prefix match) was removed 2026-12-10: it flagged only different companies.
+- **`SUFFIXES` in `lib/keys.js` builds company row keys,** and page actions look rows up by `companyKey(name)`. Changing the list re-keys existing companies: it needs a re-key of companies and their postings in the same change. `bin/rekey-companies.js` (dry run, then `--apply --repo <owner repo>`) does it: companies, postings, job states, history, seen marks, `asks/` and `applications/` folders.
 - **Test files define helpers between tests.** Deleting a test block can take a helper with it. Grep for the helper after removing tests.
 - **Prompt injection:** model CLIs read untrusted pages on the owner's machine and logins.
 

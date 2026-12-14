@@ -61,3 +61,34 @@ export function d1rest({ accountId, databaseId, token, fetchImpl = fetch }) {
         batch: (statements) => call({ batch: statements.map((s) => ({ sql: s.sql, params: s.params })) }),
     };
 }
+
+// The same D1 shape over `wrangler d1 execute --remote`, for one-off scripts run on the owner's wrangler login
+// (no API token locally). Params are inlined; a batch is one --command, which D1 runs as one transaction.
+// ponytail: one command line is capped near 128 KB (Linux MAX_ARG_STRLEN), so big batches throw.
+export function wranglerDb(name, cwd = '.') {
+    const lit = (v) => (v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
+    const inline = (sql, params) => { let i = 0; return sql.replace(/\?/g, () => lit(params[i++])); };
+    const run = async (sql) => {
+        if (sql.length > 120_000) throw new Error(`batch too big for one wrangler command (${sql.length} chars)`);
+        const { execFileSync } = await import('node:child_process');
+        let out;
+        try {
+            out = execFileSync('npx', ['--yes', 'wrangler@4', 'd1', 'execute', name, '--remote', '--json', '--command', sql], { cwd, encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'pipe'] });
+        } catch (e) {
+            throw new Error(`D1: ${String(e.stdout || '') + String(e.stderr || '') || e.message}`);
+        }
+        return JSON.parse(out);
+    };
+    const stmt = (sql, params = []) => ({
+        sql, params,
+        bind: (...values) => stmt(sql, values),
+        all: async () => ({ results: (await run(inline(sql, params)))[0].results }),
+        first: async () => (await run(inline(sql, params)))[0].results[0] ?? null,
+        run: async () => ({ meta: { changes: (await run(inline(sql, params)))[0].meta.changes } }),
+    });
+    return {
+        prepare: (sql) => stmt(sql),
+        exec: async (sql) => { await run(sql); },
+        batch: (statements) => run(statements.map((s) => inline(s.sql, s.params)).join(';\n')),
+    };
+}

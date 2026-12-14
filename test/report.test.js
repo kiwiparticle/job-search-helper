@@ -359,7 +359,7 @@ test('reviewInput lists only the other model\'s solo finds, with keys', async ()
     await prepareRun(db, r, runDir, 'daily', '2026-11-13');
     const both = { company: 'Brindle Health', role: 'Senior SWE', verdict: 'Worth interviewing' };
     model(runDir, 'claude', { 'status.txt': 'ok', 'candidates.json': JSON.stringify([both, { company: 'Cartwheel Engine', role: 'Staff', verdict: 'Human review needed' }]) });
-    model(runDir, 'codex', { 'status.txt': 'ok', 'candidates.json': JSON.stringify([{ ...both, company: 'Brindle' }, { company: 'Zelvi', role: 'SWE III', verdict: 'Human review needed' }]) });
+    model(runDir, 'codex', { 'status.txt': 'ok', 'candidates.json': JSON.stringify([{ ...both, company: 'Brindle Health, Inc.' }, { company: 'Zelvi', role: 'SWE III', verdict: 'Human review needed' }]) });
     assert.deepEqual(reviewInput(runDir, 'codex', LEGACY).map((i) => i.key), ['cartwheelengine::staff']);
     assert.deepEqual(reviewInput(runDir, 'claude', LEGACY).map((i) => i.key), ['zelvi::sweiii']);
 });

@@ -20,13 +20,14 @@ const dir = (files) => {
 const brindle = { company: 'Brindle Health', role: 'Senior Software Engineer, Full-Stack', url: 'https://jobs.lever.co/brindle/x', verdict: 'Worth interviewing', note: 'Broad product role.', questions: ['Python share?'] };
 const cartwheel = { company: 'Cartwheel Engine', role: 'Staff Software Engineer', url: 'https://jobs.ashbyhq.com/cartwheel/x', verdict: 'Human review needed', note: 'Slack responsiveness flag.', questions: ['On-call cadence?'] };
 
-test('Lanternby and Lanternby Software are one company', () => assert.ok(sameCompany('Lanternby', 'Lanternby Software')));
+test('Lanternby and Lanternby, Inc. are one company', () => assert.ok(sameCompany('Lanternby', 'Lanternby, Inc.')));
+test('descriptive words keep companies apart', () => assert.ok(!sameCompany('CAI Software', 'CAI Technologies')));
 test('alias form matches either side', () => assert.ok(sameCompany('Initech / Globex', 'Globex')));
 test('different companies do not match', () => assert.ok(!sameCompany('Ferncrest Healthcare', 'Lanternby Software')));
 test('companyKey ignores case and punctuation', () => assert.equal(companyKey('Classgrove.world'), companyKey('CLASSGROVE WORLD')));
 test('leadKey ignores role punctuation', () => assert.equal(
     leadKey('Brindle Health', 'Senior Software Engineer, Full-Stack'),
-    leadKey('Brindle', 'Senior Software Engineer (Full Stack)'),
+    leadKey('Brindle Health LLC', 'Senior Software Engineer (Full Stack)'),
 ));
 
 test('fenced JSON still parses', () => {
@@ -171,7 +172,7 @@ test('malformed assessment and estimate drop out instead of breaking the lead', 
 test('three-way ids: qwen + claude searchers, codex reviews', () => {
     const route = { searchers: ['qwen', 'claude'], reviewer: 'codex' };
     const [lead] = merge({ outputs: { qwen: ok([brindle]), claude: ok([]) }, route,
-        reviews: { codex: { items: [{ key: 'brindle::seniorsoftwareengineerfullstack', agree: true, verdict: 'Worth interviewing', note: 'ok' }] } } });
+        reviews: { codex: { items: [{ key: 'brindlehealth::seniorsoftwareengineerfullstack', agree: true, verdict: 'Worth interviewing', note: 'ok' }] } } });
     assert.equal(lead.foundBy, 'qwen');
     assert.ok(lead.opinions.qwen);
     assert.deepEqual(lead.reviewers, ['codex']);
