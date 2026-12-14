@@ -6,6 +6,7 @@ import { describeRun, useAct, useActiveRuns, useCompanies, usePostings, useSuppl
 import { whenText } from '../format';
 import type { Company } from '../model';
 import { OpenAction } from './OpenAction';
+import { AskPanel } from './AskPanel';
 import { KIT_REVIEW, MARK_APPLIED, kitAdd, kitRevise } from '../actions';
 import type { Ctx } from '../actions';
 import { CompanyLink } from './CompanyLink';
@@ -352,6 +353,7 @@ export function KitPage() {
                     </div>
                 </div>
             </section>
+            {meta.company && <AskPanel company={meta.company} postingId={meta.postingId} role={meta.role} kit={name} />}
             {meta.company && <Working company={meta.company} role={meta.role} />}
             {lead?.overview && <section className="section" aria-label="Job overview"><h3>About the job</h3><p><RichText text={lead.overview} /></p></section>}
             <div className="kit-cols">

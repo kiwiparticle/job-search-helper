@@ -3,7 +3,7 @@ import type { ModelPick } from './components/ModelPicker';
 export type ItemType = 'job' | 'company' | 'kit';
 export type Ctx = {
     company: string; role?: string; url?: string; pieces?: string; workflow?: string; workflowLabel?: string;
-    postingId?: string; leadKey?: string; topic?: string; careersUrl?: string; jobsUrl?: string; sweepOff?: boolean; applied?: boolean;
+    postingId?: string; leadKey?: string; kit?: string; topic?: string; careersUrl?: string; jobsUrl?: string; sweepOff?: boolean; applied?: boolean;
 };
 export type Option = { value: string; label: string };
 type ParamBase =
@@ -92,7 +92,8 @@ export const ASK: ActionDef = {
         { kind: 'model', name: 'model', label: 'Who answers', workflow: 'ask', extra: [{ value: 'both', label: 'Both (each answers on its own)' }] },
     ],
     submit: 'Ask',
-    body: (c, v) => ({ type: 'ask', company: c.company, model: v.model, question: v.question }),
+    title: (c) => (c.postingId || c.kit ? `Ask about ${c.role ? `the ${c.role} job` : 'this job'}` : 'Ask a question'),
+    body: (c, v) => ({ type: 'ask', company: c.company, model: v.model, question: v.question, ...(c.postingId && { postingId: c.postingId }), ...(c.kit && { kit: c.kit }) }),
     done: (_c, v, label) => `Asked ${v.model === 'both' ? 'both models' : label(v.model)}. The answer shows here in a few minutes.`,
 };
 

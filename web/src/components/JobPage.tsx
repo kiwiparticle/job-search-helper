@@ -297,7 +297,7 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
             <Tabs label="Job sections" defaultValue="job" tabs={[
                 { value: 'job', label: 'Job', panel: <JobTab posting={posting} lead={lead} pending={pending} /> },
                 { value: 'company', label: 'Company', panel: <CompanyPanel company={company} bare /> },
-                { value: 'ask', label: 'Ask', panel: <AskPanel company={company.name} open /> },
+                { value: 'ask', label: 'Ask', panel: <AskPanel company={company.name} postingId={job.id} role={job.role} open /> },
                 { value: 'history', label: <>History <span className="muted">{history.length}</span></>, panel: history.length
                     ? <ul className="postings history">{history.map((r, i) => <li key={i}>{r.node}</li>)}</ul>
                     : <p className="muted small">No history yet.</p> },

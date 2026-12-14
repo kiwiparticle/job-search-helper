@@ -154,7 +154,7 @@ Run folders: `runs/YYYY-MM-DD-<workflow>-HHMMSS`. `job` runs screen one posting 
 
 ### Ask, fill, kits, supplement
 
-- **Ask** (`ask.yml`): one question about one company to a registry model or `both` (Claude and Codex, separately). A reply may carry a patch, saved as a `proposal` the owner applies or dismisses.
+- **Ask** (`ask.yml`): one question about one company to a registry model or `both` (Claude and Codex, separately). A reply may carry a patch, saved as a `proposal` the owner applies or dismisses. Asked from a job's Ask tab or a kit page, it also sends `job` (posting id) and `kit`: prepare adds the posting and its write-up (`job`, `jobLead`) and copies the kit's newest pieces, posting, reviews and critique into `<askDir>/kit/` (`findKit` finds the kit by `meta.postingId` when none is named). The thread stays per company; the question carries `about` (the role).
 - **Fill** (`fill.yml`): fills only empty fact fields (`FACT_FIELDS`).
 - **Follow-up** (`followup.yml`, `followup` action): Claude drafts a stage-fitting email for an open application from its stored fields (`sendTo` via `setSendTo`), saved as `followups/<kit folder name>-<last 12 of the application id slug>/followup-N.md` (one folder per application; `followUpName` in `web/src/data.ts` and `followup.yml` build it alike). Nothing is sent. The handler builds the inputs; only `note` comes from the page. Draft follow-up shows when `needsFollowUp`, or from the card's Actions menu.
 - **Kits stay Claude/Codex only** (kit, kit-review, kit-revise, kit-add). With one of them off: ask and kit-review `both` run only the one on, `kit.yml` drafts one round with no critique, and the page hides the off one.

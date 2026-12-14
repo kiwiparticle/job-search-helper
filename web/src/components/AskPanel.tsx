@@ -9,7 +9,7 @@ import { useToast } from '../toast';
 import { useModels } from '../models';
 import { GENERAL } from '../../../lib/ask.js';
 
-type Message = { by: string; text: string; failed?: boolean };
+type Message = { by: string; text: string; failed?: boolean; about?: string };
 
 async function getThread(company: string): Promise<Message[]> {
     const res = await fetch(`/api/thread?company=${encodeURIComponent(company)}`);
@@ -29,7 +29,8 @@ function exchanges(messages: Message[]) {
 }
 
 // The per-company conversation: thread, proposals, and the Ask button. `open` drops the fold (the job pane's Ask tab holds nothing else).
-export function AskPanel({ company, open }: { company: string; open?: boolean }) {
+// With a job (postingId, role) or a kit, new questions are about that job: the model also gets its posting, write-up and kit.
+export function AskPanel({ company, open, postingId, role, kit }: { company: string; open?: boolean; postingId?: string; role?: string; kit?: string }) {
     const toast = useToast();
     const client = useQueryClient();
     const [messages, setMessages] = useState<Message[] | null>(null);
@@ -64,7 +65,7 @@ export function AskPanel({ company, open }: { company: string; open?: boolean })
 
     const msg = (m: Message, key: number, n?: number) => (
         <div key={key} className={`msg msg-${m.by}${m.failed ? ' msg-failed' : ''}`}>
-            <p className={`msg-by${m.by === 'owner' ? '' : ` mark ${m.by}`}`}>{label(m.by)}{n ? <span className="folded-note"> · {n} {n === 1 ? 'answer' : 'answers'} hidden</span> : null}</p>
+            <p className={`msg-by${m.by === 'owner' ? '' : ` mark ${m.by}`}`}>{label(m.by)}{m.about ? <span className="folded-note"> · about {m.about}</span> : null}{n ? <span className="folded-note"> · {n} {n === 1 ? 'answer' : 'answers'} hidden</span> : null}</p>
             <p className="msg-text"><RichText text={m.text} /></p>
         </div>
     );
@@ -83,7 +84,7 @@ export function AskPanel({ company, open }: { company: string; open?: boolean })
                                 </details>
                                 : <div key={x.i} className="exchange">{x.answers.map((m, k) => msg(m, k))}</div>)}
             </div>
-            <OpenAction def={ASK} ctx={{ company }} className="primary">Ask a question</OpenAction>
+            <OpenAction def={ASK} ctx={{ company, postingId, role, kit }} className="primary">{postingId || kit ? 'Ask about this job' : 'Ask a question'}</OpenAction>
         </>
     );
     if (open) return <section className="ask" aria-label={`Questions about ${name}`}>{body}</section>;

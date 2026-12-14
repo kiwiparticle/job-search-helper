@@ -658,6 +658,18 @@ test('a kit with a cover letter offers Rewrite on its row and posts the piece', 
     expect(posts).toEqual([{ type: 'kitRevise', company: 'Acme', role: 'Staff Engineer', reviser: 'claude', note: '', piece: 'cover-letter' }]);
 });
 
+test('asking from the kit page sends the job and the kit', async () => {
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    await userEvent.click(await screen.findByText('Conversation'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask about this job' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Ask about the Staff Engineer job')).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText('Question'), 'Is this good enough?');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ask' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({ type: 'ask', company: 'Acme', question: 'Is this good enough?', postingId: 'pa1', kit: 'acme-staff' });
+});
+
 test('Mark applied is a button that posts the old body', async () => {
     companies = [company({ name: 'Acme' })];
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');

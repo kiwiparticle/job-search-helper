@@ -538,7 +538,8 @@ const actions = {
     },
     async ask(b, { gh, now = defaultNow }) {
         if (!str(b.company, 120) || !(b.model === 'both' || isId(b.model)) || !str(b.question, 4000)) return bad('bad ask fields');
-        await gh.dispatch('ask.yml', { company: b.company, model: b.model, question: b.question, at: now() });
+        if ((b.postingId != null && !str(b.postingId, 200)) || (b.kit != null && !/^[a-z0-9][a-z0-9-]{0,150}$/.test(b.kit))) return bad('bad ask fields');
+        await gh.dispatch('ask.yml', { company: b.company, model: b.model, question: b.question, at: now(), ...(b.postingId && { job: b.postingId }), ...(b.kit && { kit: b.kit }) });
         return json(202, { ok: true });
     },
     async undo(b, { gh, db, today = defaultToday }) {

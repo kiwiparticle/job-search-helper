@@ -76,6 +76,27 @@ test('prepare gives the record without events, slim postings and the newest writ
     assert.equal(ctx.lead.role, 'Staff Product Engineer');
 });
 
+test('a job ask gives that posting, finds its kit by posting id, copies the newest pieces and tags the thread', async () => {
+    const { db, r } = await setup();
+    const kit = join(r, 'applications', 'lantern-staff');
+    mkdirSync(kit, { recursive: true });
+    writeFileSync(join(kit, 'meta.json'), JSON.stringify({ company: NAME, role: 'Newest posting', postingId: 'b' }));
+    for (const [f, t] of [['posting.md', 'P'], ['draft-1.md', 'old'], ['draft-2.md', 'new'], ['cover-letter-1.md', 'L'], ['review-codex.md', 'R']]) writeFileSync(join(kit, f), t);
+    const dir = join(r, '.ask');
+    await prepareAsk(db, r, dir, { company: NAME, question: 'Good enough?', postingId: 'b' });
+    const ctx = JSON.parse(readFileSync(join(dir, 'context.json'), 'utf8'));
+    assert.equal(ctx.job.role, 'Newest posting');
+    assert.deepEqual(ctx.kit, { name: 'lantern-staff', role: 'Newest posting', files: ['posting.md', 'resume.md', 'cover-letter.md', 'review-codex.md'] });
+    assert.equal(readFileSync(join(dir, 'kit', 'resume.md'), 'utf8'), 'new');
+    answer(dir, 'Almost.');
+    const t = await finishAskMany(db, r, [{ askDir: dir, model: 'claude' }], { at: 'T1' });
+    assert.deepEqual(t.messages[0], { by: 'owner', text: 'Good enough?', at: 'T1', about: 'Newest posting' });
+    await prepareAsk(db, r, dir, { company: NAME, question: 'Plain', kit: '../etc' });
+    const plain = JSON.parse(readFileSync(join(dir, 'context.json'), 'utf8'));
+    assert.equal(plain.kit, undefined);
+    assert.equal(plain.job, undefined);
+});
+
 test('a general ask: own thread file, the pipeline as context, and a patch proposes nothing', async () => {
     assert.equal(threadPath(GENERAL), 'asks/_general.json');
     const { db, r } = await setup({ jobs: { b: { state: 'saved', role: 'Newest posting', leadKey: 'k', at: '' } } });

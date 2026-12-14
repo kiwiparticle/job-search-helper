@@ -8,6 +8,8 @@ on:
       company: { required: true }
       model: { default: claude, description: 'both, or a model id from data/models.json' }
       question: { required: true }
+      job: { required: false, description: 'Posting id: the question is about this job' }
+      kit: { required: false, description: 'Kit folder name under applications/; else the kit made from the job, if any' }
       at: { required: true, description: 'ISO time fixed when the page dispatched; names the run in D1' }
 
 # Three jobs. Only prepare and finish hold the Cloudflare token or the job token. The model job reads
@@ -45,6 +47,8 @@ jobs:
           COMPANY: ${{ inputs.company }}
           QUESTION: ${{ inputs.question }}
           MODEL: ${{ inputs.model }}
+          JOB: ${{ inputs.job }}
+          KIT: ${{ inputs.kit }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}

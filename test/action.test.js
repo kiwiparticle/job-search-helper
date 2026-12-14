@@ -292,6 +292,14 @@ test('ask dispatches ask.yml and validates the model', async () => {
     assert.deepEqual(gh.calls.dispatches[0], { workflow: 'ask.yml', inputs: { company: 'Ostrander', model: 'codex', question: 'Dig deeper', at: '2026-11-16T10:00:00.000Z' } });
 });
 
+test('ask passes a job and a kit, and refuses a bad kit name', async () => {
+    const gh = fakeGithub({});
+    const now = () => 'T';
+    assert.equal((await handleAction({ type: 'ask', company: 'Ostrander', model: 'claude', question: 'q', kit: '../x' }, { ...deps(gh), now })).status, 400);
+    assert.equal((await handleAction({ type: 'ask', company: 'Ostrander', model: 'claude', question: 'Good enough?', postingId: 'ashby:1', kit: 'ostrander-staff' }, { ...deps(gh), now })).status, 202);
+    assert.deepEqual(gh.calls.dispatches[0].inputs, { company: 'Ostrander', model: 'claude', question: 'Good enough?', at: 'T', job: 'ashby:1', kit: 'ostrander-staff' });
+});
+
 test('ask accepts a registry id and both', async () => {
     const gh = fakeGithub({});
     const res = await handleAction({ type: 'ask', company: 'Ostrander', model: 'opencode-glm', question: 'q' }, { ...deps(gh), now: () => 'T' });
