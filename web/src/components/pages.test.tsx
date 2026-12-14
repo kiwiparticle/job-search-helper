@@ -557,12 +557,6 @@ test('the card menu sends setOutcome and deleteApplication; Delete confirms thro
     ]);
 });
 
-test('a rerun from the Kits screen sends the saved postingId', async () => {
-    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
-    await userEvent.click((await screen.findAllByRole('button', { name: /Go with/ }))[0]);
-    expect(posts[0]).toMatchObject({ type: 'kit', company: 'Acme', role: 'Staff Engineer', postingId: 'pa1' });
-});
-
 test('a started kit empties the form and shows a Starting row', async () => {
     wrap(<Routes><Route path="/kits" element={<KitsPage />} /></Routes>, '/kits?company=Beta&role=Lead&url=https%3A%2F%2Fb.example%2Fj&postingId=pb1');
     expect(await screen.findByLabelText('Company')).toHaveValue('Beta');

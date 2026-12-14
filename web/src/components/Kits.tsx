@@ -15,7 +15,7 @@ import { useWriteUp } from './JobPage';
 import { PostingLink, RichText } from '../text';
 import { ActionButton, useAction, useToast } from '../toast';
 import { LinkRow } from './Tags';
-import { Button, Check, Choice, Fold } from './ui';
+import { Button, Check, Choice } from './ui';
 import { Decide } from './Decide';
 import { useModels } from '../models';
 
@@ -23,7 +23,6 @@ type Meta = { company?: string; role?: string; url?: string; pieces?: string; dr
 type KitResult = {
     drafter?: string; reviewer?: string; rounds?: number;
     reviews?: { model: string; at: string }[];
-    open?: { issue: string; drafter: string; reviewer: string }[];
     truth?: string[];
     questions?: { question: string; why?: string }[];
     keywords?: { term: string; state: string }[];
@@ -205,14 +204,6 @@ export function KitsPage() {
     );
 }
 
-const latest = async (dir: string, base: string) => {
-    for (const n of [9, 8, 7, 6, 5, 4, 3, 2, 1]) {
-        const t = await getText(`${dir}/${base}-${n}.md`).catch(() => null);
-        if (t != null) return { n, text: t };
-    }
-    return null;
-};
-
 // Questions the reviewers want answered. An answer becomes a fact every later kit, review and revision may use.
 function Questions({ kitName, questions }: { kitName: string; questions: { question: string; why?: string }[] }) {
     const act = useAct();
@@ -241,7 +232,7 @@ function Questions({ kitName, questions }: { kitName: string; questions: { quest
     );
 }
 
-type KitData = { meta: Meta; kit: KitResult; critique: { n: number; text: string } | null; files: string[]; draftAt: string; reviews: { model: string; text: string }[]; notes: { piece: string; text: string }[] };
+type KitData = { meta: Meta; kit: KitResult; files: string[]; draftAt: string; notes: { piece: string; text: string }[] };
 
 // The writer's notes: the HTML comments at the top of a draft. The .docx leaves them out.
 export const topNotes = (md: string): string => {
@@ -260,12 +251,10 @@ export function KitPage() {
     const dir = `applications/${name}`;
     const [data, setData] = useState<KitData | null>(null);
     const load = useCallback(async () => {
-        const [meta, kit, critique, files, reviews] = await Promise.all([
+        const [meta, kit, files] = await Promise.all([
             getJson<Meta>(`${dir}/meta.json`).catch(() => ({})),
             getJson<KitResult>(`${dir}/kit.json`).catch(() => ({})),
-            latest(dir, 'critique'),
             getJson<{ name: string }[]>(dir).catch(() => []),
-            Promise.all(['claude', 'codex'].map(async (model) => ({ model, text: await getText(`${dir}/review-${model}.md`).catch(() => '') }))),
         ]);
         const names = files.map((f) => f.name);
         const n = Math.max(0, ...names.map((f) => Number(/^draft-(\d)\.md$/.exec(f)?.[1] ?? 0)));
@@ -274,7 +263,7 @@ export function KitPage() {
             const k = newestOf(names, base);
             return { piece, text: k ? topNotes(await getText(`${dir}/${base}-${k}.md`).catch(() => '')) : '' };
         }));
-        setData({ meta, kit, critique, files: names, draftAt, reviews: reviews.filter((r) => r.text), notes: notes.filter((x) => x.text) });
+        setData({ meta, kit, files: names, draftAt, notes: notes.filter((x) => x.text) });
     }, [dir]);
     useEffect(() => { if (NAME_RE.test(name)) load(); }, [name, load]);
     const { started } = useKitStatus(load, (t) => {
@@ -293,19 +282,13 @@ export function KitPage() {
 
     if (!NAME_RE.test(name)) return <main className="page"><Link to="/kits">Back to kits</Link><p className="empty">No such kit.</p></main>;
     if (!data) return <main className="page"><Link to="/kits">Back to kits</Link><p className="sub">Loading…</p></main>;
-    const { meta, kit, critique, files, draftAt, reviews, notes } = data;
+    const { meta, kit, files, draftAt, notes } = data;
     const has = (f: string) => files.includes(f);
     const latestNo = (piece: string) => newestOf(files, piece);
     const draftNo = latestNo('draft');
     const letterNo = latestNo('cover-letter');
     const answersNo = latestNo('answers');
     const ctx: Ctx | null = meta.company && meta.role ? { company: meta.company, role: meta.role, url: meta.url, postingId: meta.postingId, applied: Boolean(applied) } : null;
-    // A kit made from pasted text has no URL, so the rerun resends the captured posting.
-    const rerun = (note: string) => async () => {
-        const posting_text = meta.url ? '' : await getText(`${dir}/posting.md`);
-        const sent = await act({ type: 'kit', company: meta.company, role: meta.role, url: meta.url, posting_text, pieces: meta.pieces ?? 'resume', drafter: meta.drafter ?? 'claude', note, replace: true, ...(meta.postingId && { postingId: meta.postingId }) }, 'Rerunning with your call.');
-        if (sent) started();
-    };
     const preview = (file: string, label: string) => has(file) && <a className="btn" href={`#/kits/${name}/preview/${file}`} target="_blank" rel="noreferrer">{label}</a>;
     // The file is stored as resume.docx; the saved copy is named for the job, so it is ready to upload.
     const jobName = [meta.company, meta.role].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -369,6 +352,7 @@ export function KitPage() {
                     </div>
                 </div>
             </section>
+            {lead?.overview && <section className="section" aria-label="Job overview"><h3>About the job</h3><p><RichText text={lead.overview} /></p></section>}
             {meta.company && (
                 <section className="section" aria-label="Ask about this job">
                     <h3>Ask about this job</h3>
@@ -376,7 +360,6 @@ export function KitPage() {
                 </section>
             )}
             {meta.company && <Working company={meta.company} role={meta.role} />}
-            {lead?.overview && <section className="section" aria-label="Job overview"><h3>About the job</h3><p><RichText text={lead.overview} /></p></section>}
             <div className="kit-cols">
                 <div className="kit-side" aria-label="Reviews">
                     {!!notes.length && (
@@ -386,20 +369,6 @@ export function KitPage() {
                         </section>
                     )}
                     {!!kit.questions?.length && <Questions kitName={name} questions={kit.questions} />}
-                    {reviews.map((r) => <Fold key={r.model} className="fold-box" title={`Read ${who(r.model)}'s latest review`}><div className="doc">{r.text}</div></Fold>)}
-                    {critique && <Fold className="fold-box" title={`Read the full critique, round ${critique.n}`}><div className="doc">{critique.text}</div></Fold>}
-                    {kit.open?.map((o) => (
-                        <section key={o.issue} className="card disputed">
-                            <h3>Still open</h3>
-                            <p className="prose">{o.issue}</p>
-                            <p className="meta">{who(kit.drafter)}: {o.drafter}</p>
-                            <p className="meta">{who(kit.reviewer)}: {o.reviewer}</p>
-                            <div className="row">
-                                <ActionButton title="Uses a model to redraft this point with the drafter's version." action={rerun(`On "${o.issue}": go with the drafter's version.`)}>Go with {who(kit.drafter)}</ActionButton>
-                                <ActionButton title="Uses a model to redraft this point with the reviewer's version." action={rerun(`On "${o.issue}": go with the reviewer's version.`)}>Go with {who(kit.reviewer)}</ActionButton>
-                            </div>
-                        </section>
-                    ))}
                     {!!kit.truth?.length && (
                         <section className="card disputed"><h3>Claims not in your master resume</h3><ul className="plain">{kit.truth.map((t) => <li key={t}>{t}</li>)}</ul></section>
                     )}
