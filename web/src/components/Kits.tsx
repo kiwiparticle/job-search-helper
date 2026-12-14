@@ -320,11 +320,11 @@ export function KitPage() {
                     <h1>{meta.company ?? name}, {meta.role ?? ''}</h1>
                     {!applied && dropped && <p className="tag">Not pursuing</p>}
                     {applied && <p className={`tag${applied.outcome === 'applied' ? ' applied' : ''}`}>{applied.outcome === 'applied' ? 'Applied' : `Applied, ${applied.outcome}`} <span>{applied.approx ? 'about ' : ''}{applied.appliedOn}</span></p>}
-                    <p className="row">
-                        {meta.postingId && <Link className="posting" to={`/jobs/${meta.postingId}`}>Open the job</Link>}
-                        <PostingLink url={meta.url} text="Open the posting" />
+                    <p className="row kit-links">
+                        {meta.postingId && <Link to={`/jobs/${meta.postingId}`}>Open job</Link>}
+                        <PostingLink url={meta.url} text="Open posting" />
+                        {company && <CompanyLink company={company}>Open company</CompanyLink>}
                     </p>
-                    {company && <p className="sub"><CompanyLink company={company}>Open the company</CompanyLink></p>}
                     <p className="sub">{kit.reviewer ? `${who(kit.drafter)} drafted, ${who(kit.reviewer)} reviewed. ${kit.rounds ?? '?'} rounds.` : `${who(meta.drafter)} drafted, no critique.`}</p>
                     {!!kit.reviews?.length && <p className="sub">{kit.reviews.map((r) => `${who(r.model)} reviewed it ${new Date(r.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`).join(' ')}</p>}
                 </div>

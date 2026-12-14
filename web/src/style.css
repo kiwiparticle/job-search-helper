@@ -191,6 +191,9 @@ a.ext:hover { color: var(--action); text-decoration: underline; }
 /* A source link inside model text: purple with a faint underline, so it reads as a link but stays quiet. */
 a.ext.inline { color: var(--action-hover); white-space: normal; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--action-hover) 35%, transparent); text-underline-offset: 2px; }
 a.ext.inline:hover { color: var(--ink); text-decoration-color: currentColor; }
+/* The kit page header: job, posting and company read as links, not plain text. */
+.kit-links a { color: var(--action-hover); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--action-hover) 35%, transparent); text-underline-offset: 2px; }
+.kit-links a:hover { color: var(--ink); text-decoration-color: currentColor; }
 
 /* App shell: a sidebar (brand, search, nav in groups, plan usage) beside the page. Below 900px the sidebar is a top bar. */
 .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100dvh; }

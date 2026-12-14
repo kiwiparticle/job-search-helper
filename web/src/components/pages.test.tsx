@@ -622,7 +622,7 @@ test('the kit page links its job and shows the job overview', async () => {
     postings = [posting({ id: 'pa1', leadKey: 'acme::staff', lastRun: '2026-11-20-daily-0100' })];
     report = { leads: [{ key: 'acme::staff', company: 'Acme', role: 'Staff Engineer', foundBy: 'claude', overview: 'Build the billing platform.' }] };
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
-    expect(await screen.findByRole('link', { name: 'Open the job' })).toHaveAttribute('href', '/jobs/pa1');
+    expect(await screen.findByRole('link', { name: 'Open job' })).toHaveAttribute('href', '/jobs/pa1');
     expect(await screen.findByText('Build the billing platform.')).toBeInTheDocument();
 });
 
