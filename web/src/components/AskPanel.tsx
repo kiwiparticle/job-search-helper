@@ -75,7 +75,7 @@ export function AskPanel({ company, open, postingId, role, kit }: { company: str
             <div className="thread">
                 {error ? <p className="meta">{error}</p>
                     : !messages ? <p className="meta">Loading…</p>
-                        : !messages.length ? <p className="meta">No questions about {name} yet. Ask one below.</p>
+                        : !messages.length ? <p className="meta">{postingId || kit ? 'No questions yet. Ask whether it’s ready to send, or anything else.' : `No questions about ${name} yet. Ask one below.`}</p>
                             : exchanges(messages).map((x) => x.q
                                 // Click the question to fold its answers away.
                                 ? <details key={x.i} className="exchange" open>

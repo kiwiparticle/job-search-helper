@@ -353,7 +353,12 @@ export function KitPage() {
                     </div>
                 </div>
             </section>
-            {meta.company && <AskPanel company={meta.company} postingId={meta.postingId} role={meta.role} kit={name} />}
+            {meta.company && (
+                <section className="section" aria-label="Ask about this job">
+                    <h3>Ask about this job</h3>
+                    <AskPanel company={meta.company} postingId={meta.postingId} role={meta.role} kit={name} open />
+                </section>
+            )}
             {meta.company && <Working company={meta.company} role={meta.role} />}
             {lead?.overview && <section className="section" aria-label="Job overview"><h3>About the job</h3><p><RichText text={lead.overview} /></p></section>}
             <div className="kit-cols">

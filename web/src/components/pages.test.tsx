@@ -660,8 +660,7 @@ test('a kit with a cover letter offers Rewrite on its row and posts the piece', 
 
 test('asking from the kit page sends the job and the kit', async () => {
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
-    await userEvent.click(await screen.findByText('Conversation'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Ask about this job' }));
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Ask about this job' })).findByRole('button', { name: 'Ask about this job' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Ask about the Staff Engineer job')).toBeInTheDocument();
     await userEvent.type(within(dialog).getByLabelText('Question'), 'Is this good enough?');
