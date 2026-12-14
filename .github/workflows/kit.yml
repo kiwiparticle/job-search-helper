@@ -108,7 +108,7 @@ jobs:
     needs: model
     runs-on: self-hosted
     timeout-minutes: 15
-    permissions: { contents: write }
+    permissions: { contents: read }
     env:
       GIT_CONFIG_COUNT: '2'
       GIT_CONFIG_KEY_0: core.hooksPath
@@ -127,9 +127,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/download-artifact@v8
         with: { name: kit-out, path: '${{ runner.temp }}/raw' }
-      - name: Render and commit
+      - name: Render and save
         env:
-          GH_TOKEN: ${{ github.token }}
           COMPANY: ${{ inputs.company }}
           ROLE: ${{ inputs.role }}
           URL: ${{ inputs.url }}
@@ -137,10 +136,10 @@ jobs:
           DRAFTER: ${{ inputs.drafter }}
           POSTING_ID: ${{ inputs.posting_id }}
           STARTED: ${{ needs.model.outputs.started }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
         run: |
-          git config user.name "job-search bot"
-          git config user.email "actions@users.noreply.github.com"
-          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           [[ "$PIECES" =~ ^(resume|cover-letter|answers)(,(resume|cover-letter|answers))*$ ]] || { echo "bad pieces"; exit 1; }
           [[ "$STARTED" =~ ^[0-9T:.Z-]+$ ]] || STARTED=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
           kit=$(node bin/kit-dir.js "$COMPANY" "$ROLE")
@@ -148,19 +147,20 @@ jobs:
           names="kit.json posting.md"
           for r in 1 2; do names="$names draft-$r.md critique-$r.md cover-letter-$r.md answers-$r.md"; done
           /usr/bin/env -i /bin/bash bin/collect-output.sh "$RUNNER_TEMP/raw" "$RUNNER_TEMP/fin" $names || true
-          # If main moved meanwhile, reset to it and render again on top.
+          key=${kit#applications/}
+          # A kit saved meanwhile (exit 75): export it again and redo on top.
           for i in 1 2 3 4; do
+            rm -rf "$kit"; node bin/kit-export.js "$key" "$kit" || exit 1
+            # The kit is replaced whole; the export only supplies the version the save names.
             rm -rf "$kit" && mkdir -p "$kit"
             cp "$RUNNER_TEMP/fin/"* "$kit/" 2>/dev/null || true
             # meta.json comes from the dispatch inputs, never from the model.
             node -e 'const e=process.env;require("fs").writeFileSync(process.argv[1]+"/meta.json",JSON.stringify({company:e.COMPANY,role:e.ROLE,url:e.URL||"",pieces:e.PIECES,drafter:e.DRAFTER,postingId:e.POSTING_ID||undefined,startedAt:e.STARTED},null,2)+"\n")' "$kit"
             bin/render-kit.sh "$kit"
             test -f "$kit/resume.docx" || ! [[ "$PIECES" == *resume* ]] || { echo "no resume rendered"; exit 1; }
-            git add applications
-            git commit -qm "kit: $COMPANY — $ROLE" || exit 0
-            git push -q "$remote" HEAD:main && exit 0
-            git fetch -q "$remote" main || { sleep $((i * 5)); continue; }
-            git reset -q --hard FETCH_HEAD
+            # Actions runs bash -e: capture the code inside the if, or 75 ends the step.
+            if node bin/kit-save.js "$key" "$kit" --replace; then exit 0; else rc=$?; fi
+            [ "$rc" = 75 ] || exit 1
             sleep $((i * 5))
           done
           exit 1

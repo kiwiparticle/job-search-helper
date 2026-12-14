@@ -12,8 +12,8 @@ on:
       kit: { required: false, description: 'Kit folder name under applications/; else the kit made from the job, if any' }
       at: { required: true, description: 'ISO time fixed when the page dispatched; names the run in D1' }
 
-# Three jobs. Only prepare and finish hold the Cloudflare token or the job token. The model job reads
-# untrusted pages with neither. The boundary is the trusted jobs: each wipes the workspace first (a model
+# Three jobs. Only prepare and finish hold the Cloudflare token. The model job reads
+# untrusted pages without it. The boundary is the trusted jobs: each wipes the workspace first (a model
 # job on this one runner may have written anything there, .git included), checks out fresh, and filters the
 # model's artifact itself with its own copy of collect-output.sh. The model job's collector copy is hygiene only.
 
@@ -109,7 +109,7 @@ jobs:
       !cancelled() && vars.JOB_SEARCH_ENABLED == 'true' && (needs.prepare.result == 'success' && needs.model.result == 'success')
     runs-on: self-hosted
     timeout-minutes: 15
-    permissions: { contents: write }
+    permissions: { contents: read }
     env:
       GIT_CONFIG_COUNT: '2'
       GIT_CONFIG_KEY_0: core.hooksPath
@@ -133,7 +133,6 @@ jobs:
         with: { name: ask-out, path: '${{ runner.temp }}/raw' }
       - name: Save to the thread
         env:
-          GH_TOKEN: ${{ github.token }}
           COMPANY: ${{ inputs.company }}
           MODEL: ${{ inputs.model }}
           MODELS: ${{ needs.prepare.outputs.models }}
@@ -142,9 +141,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
         run: |
-          git config user.name "job-search bot"
-          git config user.email "actions@users.noreply.github.com"
-          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           targets=""
           for m in $MODELS; do
             # The trusted collector from this fresh checkout is the real filter: named files only, size cap, no links.
@@ -152,14 +148,5 @@ jobs:
             cp "$RUNNER_TEMP/ctx/$m/context.json" "$RUNNER_TEMP/fin/$m/context.json"
             targets="$targets $m=$RUNNER_TEMP/fin/$m"
           done
-          # If main moved meanwhile, reset to it and append the answer again on top (D1 writes are redo-safe).
-          for i in 1 2 3 4; do
-            node bin/ask-finish.js $targets || exit 1
-            git add asks
-            git commit -qm "ask: $COMPANY ($MODEL)" || exit 0
-            git push -q "$remote" HEAD:main && exit 0
-            git fetch -q "$remote" main || { sleep $((i * 5)); continue; }
-            git reset -q --hard FETCH_HEAD
-            sleep $((i * 5))
-          done
-          exit 1
+          # A rerun appends nothing twice (same by|at).
+          node bin/ask-finish.js $targets

@@ -30,3 +30,33 @@ for (const f of readdirSync(dir).filter(f => f.endsWith('.yml'))) {
         assert.deepEqual(body.filter((l) => /^[^ #]/.test(l)), [], `${f}: unindented line under jobs:`);
     });
 }
+
+// Each job's text, from its `  name:` line to the next job.
+function jobBlocks(text) {
+    const body = text.slice(text.indexOf('\njobs:') + 6);
+    return Object.fromEntries(body.split(/\n(?= {2}[\w-]+:\s*$)/m).filter((b) => b.trim()).map((b) => [b.trim().split(':')[0], b]));
+}
+
+const d1Runs = ['kit.yml', 'kit-review.yml', 'kit-revise.yml', 'kit-add.yml', 'followup.yml', 'ask.yml'];
+for (const f of d1Runs) {
+    test(`${f}: writes D1, never pushes`, () => {
+        const text = readFileSync(new URL(f, dir), 'utf8');
+        assert.ok(!/git (push|commit)/.test(text), f);
+        assert.ok(!text.includes('contents: write'), f);
+        const jobs = jobBlocks(text);
+        if (f !== 'kit.yml' && f !== 'ask.yml') {
+            assert.match(jobs.prepare, /CLOUDFLARE_API_TOKEN/);
+            assert.match(jobs.model, /needs: prepare/);
+        }
+        assert.match(jobs.finish, /CLOUDFLARE_API_TOKEN/);
+        // Actions runs bash -e: a bare `node bin/kit-save.js` returning 75 would end the step before the retry.
+        for (const l of text.split('\n').filter((l) => l.includes('bin/kit-save.js'))) assert.match(l, /\bif node bin\/kit-save\.js /, `${f}: ${l.trim()}`);
+    });
+}
+
+for (const f of readdirSync(dir).filter(f => f.endsWith('.yml'))) {
+    test(`${f}: no model job holds a Cloudflare secret`, () => {
+        const model = jobBlocks(readFileSync(new URL(f, dir), 'utf8')).model;
+        if (model) assert.ok(!/CLOUDFLARE|D1_DATABASE_ID/.test(model), f);
+    });
+}
