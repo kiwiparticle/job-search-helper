@@ -652,6 +652,15 @@ test('a kit with a cover letter offers Rewrite on its row and posts the piece', 
     expect(posts).toEqual([{ type: 'kitRevise', company: 'Acme', role: 'Staff Engineer', reviser: 'claude', note: '', piece: 'cover-letter' }]);
 });
 
+test('each piece row shows when its newest version was saved', async () => {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => (path(String(url)) === 'applications/acme-staff' ? new Response('[{"name":"draft-1.md"},{"name":"cover-letter-2.md"},{"name":"answers-1.md"}]') : base(url, init)));
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    expect(await within(await screen.findByRole('group', { name: 'Cover letter' })).findByText(/^Version 2, saved /)).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Form answers' })).getByText(/^Version 1, saved /)).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Resume' })).getByText(/^Draft 1, saved /)).toBeInTheDocument();
+});
+
 test('kit activity lists versions and reviews newest first, loading times on open', async () => {
     const base = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (url, init) => {

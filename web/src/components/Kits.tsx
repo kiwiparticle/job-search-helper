@@ -232,7 +232,7 @@ function Questions({ kitName, questions }: { kitName: string; questions: { quest
     );
 }
 
-type KitData = { meta: Meta; kit: KitResult; files: string[]; draftAt: string; notes: { piece: string; text: string }[] };
+type KitData = { meta: Meta; kit: KitResult; files: string[]; savedAt: Record<string, string>; notes: { piece: string; text: string }[] };
 
 // The writer's notes: the HTML comments at the top of a draft. The .docx leaves them out.
 export const topNotes = (md: string): string => {
@@ -286,13 +286,16 @@ export function KitPage() {
             getJson<{ name: string }[]>(dir).catch(() => []),
         ]);
         const names = files.map((f) => f.name);
-        const n = Math.max(0, ...names.map((f) => Number(/^draft-(\d)\.md$/.exec(f)?.[1] ?? 0)));
-        const draftAt = n ? await fetch(`${dataUrl(`${dir}/draft-${n}.md`)}&when=1`).then((r) => r.json()).then((j) => j.at as string).catch(() => '') : '';
+        // When each piece's newest version was saved.
+        const savedAt = Object.fromEntries(await Promise.all(['draft', 'cover-letter', 'answers'].map(async (base) => {
+            const k = newestOf(names, base);
+            return [base, k ? await fetch(`${dataUrl(`${dir}/${base}-${k}.md`)}&when=1`).then((r) => r.json()).then((j) => j.at as string).catch(() => '') : ''];
+        })));
         const notes = await Promise.all([['Resume', 'draft'], ['Cover letter', 'cover-letter']].map(async ([piece, base]) => {
             const k = newestOf(names, base);
             return { piece, text: k ? topNotes(await getText(`${dir}/${base}-${k}.md`).catch(() => '')) : '' };
         }));
-        setData({ meta, kit, files: names, draftAt, notes: notes.filter((x) => x.text) });
+        setData({ meta, kit, files: names, savedAt, notes: notes.filter((x) => x.text) });
     }, [dir]);
     useEffect(() => { if (NAME_RE.test(name)) load(); }, [name, load]);
     const { started } = useKitStatus(load, (t) => {
@@ -311,7 +314,8 @@ export function KitPage() {
 
     if (!NAME_RE.test(name)) return <main className="page"><Link to="/kits">Back to kits</Link><p className="empty">No such kit.</p></main>;
     if (!data) return <main className="page"><Link to="/kits">Back to kits</Link><p className="sub">Loading…</p></main>;
-    const { meta, kit, files, draftAt, notes } = data;
+    const { meta, kit, files, savedAt, notes } = data;
+    const saved = (base: string) => (savedAt[base] ? `, saved ${whenText(new Date(savedAt[base]))}` : '');
     const has = (f: string) => files.includes(f);
     const latestNo = (piece: string) => newestOf(files, piece);
     const draftNo = latestNo('draft');
@@ -356,7 +360,7 @@ export function KitPage() {
             <section className="kit-pieces" aria-label="Pieces">
                 <div className="kit-piece" role="group" aria-label="Resume">
                     <h3>Resume</h3>
-                    <span className="meta">{draftNo ? `Draft ${draftNo}${draftAt ? `, saved ${whenText(new Date(draftAt))}` : ''}` : 'None yet'}</span>
+                    <span className="meta">{draftNo ? `Draft ${draftNo}${saved('draft')}` : 'None yet'}</span>
                     <div className="row">
                         {ctx && draftNo > 0 && <OpenAction def={kitRevise('resume')} ctx={ctx} onDone={started}>Rewrite…</OpenAction>}
                         {download('resume.docx', 'Download')}
@@ -365,7 +369,7 @@ export function KitPage() {
                 </div>
                 <div className="kit-piece" role="group" aria-label="Cover letter">
                     <h3>Cover letter</h3>
-                    <span className="meta">{letterNo ? `Version ${letterNo}` : 'None yet'}</span>
+                    <span className="meta">{letterNo ? `Version ${letterNo}${saved('cover-letter')}` : 'None yet'}</span>
                     <div className="row">
                         {ctx && (letterNo ? <OpenAction def={kitRevise('cover-letter')} ctx={ctx} onDone={started}>Rewrite…</OpenAction> : <OpenAction def={kitAdd('cover-letter', false)} ctx={ctx} onDone={started}>Write…</OpenAction>)}
                         {letterNo > 0 && download('cover-letter.docx', 'Download')}
@@ -374,7 +378,7 @@ export function KitPage() {
                 </div>
                 <div className="kit-piece" role="group" aria-label="Form answers">
                     <h3>Form answers</h3>
-                    <span className="meta">{answersNo ? `Version ${answersNo}` : 'None yet'}</span>
+                    <span className="meta">{answersNo ? `Version ${answersNo}${saved('answers')}` : 'None yet'}</span>
                     <div className="row">
                         {ctx && <OpenAction def={kitAdd('answers', answersNo > 0)} ctx={ctx} onDone={started}>{answersNo ? 'Rewrite…' : 'Write…'}</OpenAction>}
                         {answersNo > 0 && download('answers.md', 'Download')}
