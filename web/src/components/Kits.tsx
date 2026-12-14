@@ -323,6 +323,7 @@ export function KitPage() {
                     {ctx && <OpenAction def={KIT_REVIEW} ctx={ctx} onDone={started}>Get feedback + questions…</OpenAction>}
                 </div>
             </header>
+            {lead?.overview && <section className="section" aria-label="Job overview"><h3>About the job</h3><p><RichText text={lead.overview} /></p></section>}
             {/* One row per piece: what it is now, then what you can do with it. */}
             <section className="kit-pieces" aria-label="Pieces">
                 <div className="kit-piece" role="group" aria-label="Resume">
@@ -352,7 +353,6 @@ export function KitPage() {
                     </div>
                 </div>
             </section>
-            {lead?.overview && <section className="section" aria-label="Job overview"><h3>About the job</h3><p><RichText text={lead.overview} /></p></section>}
             {meta.company && (
                 <section className="section" aria-label="Ask about this job">
                     <h3>Ask about this job</h3>
