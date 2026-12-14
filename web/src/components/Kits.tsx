@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { dataUrl, getBlob, getJson, getText, notFound } from '../api';
-import { describeRun, useAct, useActiveRuns, useCompanies, usePostings, useSupplement, useWorking } from '../data';
+import { apiBlob, apiText, kitFileUrl, notFound } from '../api';
+import { describeRun, getApi, type KitRow, useAct, useActiveRuns, useCompanies, usePostings, useSupplement, useWorking } from '../data';
 import { whenText } from '../format';
 import type { Company } from '../model';
 import { OpenAction } from './OpenAction';
@@ -129,16 +129,11 @@ export function KitsPage() {
     const [failed, setFailed] = useState('');
     const load = useCallback(async () => {
         // A failed listing keeps what's shown; with nothing shown yet, the page says why (AppBar says when it'll be back).
-        let items: { name: string; type: string }[];
-        try { items = await getJson('applications'); setFailed(''); } catch (e) { if (!notFound(e)) { setFailed((e as Error).message); return; } items = []; }
-        // Updated is the newest commit in the kit's folder: one GitHub call per kit.
-        setKits(await Promise.all(items.filter((x) => x.type === 'dir').map(async (d) => {
-            const [meta, updatedAt] = await Promise.all([
-                getJson<Meta>(`applications/${d.name}/meta.json`).catch((): Meta => ({})),
-                fetch(`${dataUrl(`applications/${d.name}`)}&when=1`).then((r) => r.json()).then((j) => (typeof j?.at === 'string' ? j.at : '')).catch(() => ''),
-            ]);
-            return { name: d.name, meta, updatedAt };
-        })));
+        try {
+            const rows = await getApi<KitRow[]>('/api/kits');
+            setKits(rows.map(({ key, updatedAt, ...meta }) => ({ name: key, meta, updatedAt: updatedAt ?? '' })));
+            setFailed('');
+        } catch (e) { setFailed((e as Error).message); }
     }, []);
     useEffect(() => { load(); }, [load]);
     const { started } = useKitStatus(load, (t) => KIT_RUN.test(t));
@@ -236,7 +231,7 @@ function Questions({ kitName, questions }: { kitName: string; questions: { quest
     );
 }
 
-type KitData = { meta: Meta; kit: KitResult; files: string[]; savedAt: Record<string, string>; notes: { piece: string; text: string }[] };
+type KitData = { meta: Meta; kit: KitResult; files: { name: string; at: string }[]; savedAt: Record<string, string>; notes: { piece: string; text: string }[] };
 
 // The writer's notes: the HTML comments at the top of a draft. The .docx leaves them out.
 export const topNotes = (md: string): string => {
@@ -253,58 +248,47 @@ const newestOf = (names: string[], piece: string) => Math.max(0, ...names.map((f
 const PIECE_NAMES: [string, string][] = [['draft', 'Resume'], ['cover-letter', 'Cover letter'], ['answers', 'Form answers']];
 const stamp = (at: string) => new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
-// Each saved version and each review, newest first. Closed by default: a version's time is a GitHub call, so they load on open.
-function KitLog({ dir, files, reviews }: { dir: string; files: string[]; reviews: { model: string; at: string }[] }) {
-    const versions = PIECE_NAMES.flatMap(([base, label]) => files.flatMap((f) => {
+// Each saved version and each review, newest first.
+function KitLog({ files, reviews }: { files: { name: string; at: string }[]; reviews: { model: string; at: string }[] }) {
+    const versions = PIECE_NAMES.flatMap(([base, label]) => files.flatMap(({ name: f, at }) => {
         const n = Number(new RegExp(`^${base}-(\\d+)\\.md$`).exec(f)?.[1] ?? 0);
-        return n ? [{ file: f, n, text: n === 1 ? `${label} written` : `${label} rewritten, version ${n}` }] : [];
+        return n ? [{ file: f, at, n, text: n === 1 ? `${label} written` : `${label} rewritten, version ${n}` }] : [];
     }));
-    const [times, setTimes] = useState<Record<string, string> | null>(null);
     if (!versions.length && !reviews.length) return null;
-    const open = () => {
-        if (times) return;
-        setTimes({});
-        Promise.all(versions.map(async (v) => [v.file, await fetch(`${dataUrl(`${dir}/${v.file}`)}&when=1`).then((r) => r.json()).then((j) => j.at as string).catch(() => '')] as const))
-            .then((pairs) => setTimes(Object.fromEntries(pairs)));
-    };
     const rows = [
-        ...versions.map((v) => ({ key: v.file, at: times?.[v.file] ?? '', text: v.text })),
+        ...versions.map((v) => ({ key: v.file, at: v.at, text: v.text })),
         ...reviews.map((r, i) => ({ key: `review-${i}`, at: r.at, text: `Feedback from ${who(r.model)}` })),
     ].sort((a, b) => b.at.localeCompare(a.at));
     return (
-        <details className="kit-log" onToggle={(e) => (e.currentTarget.open ? open() : undefined)}>
+        <details className="kit-log">
             <summary>Activity ({rows.length})</summary>
-            <ul>{rows.map((r) => <li key={r.key}><span className="meta">{r.at ? stamp(r.at) : times && !Object.keys(times).length ? '…' : ''}</span> {r.text}</li>)}</ul>
+            <ul>{rows.map((r) => <li key={r.key}><span className="meta">{r.at ? stamp(r.at) : ''}</span> {r.text}</li>)}</ul>
         </details>
     );
 }
 
 export function KitPage() {
     const { name = '' } = useParams();
-    const dir = `applications/${name}`;
     const [data, setData] = useState<KitData | null>(null);
     const [failed, setFailed] = useState('');
     const load = useCallback(async () => {
-        // Without the file list there's no kit to show: keep what's shown, or say why.
-        const [meta, kit, files] = await Promise.all([
-            getJson<Meta>(`${dir}/meta.json`).catch(() => ({})),
-            getJson<KitResult>(`${dir}/kit.json`).catch(() => ({})),
-            getJson<{ name: string }[]>(dir).catch((e: Error) => e),
-        ]);
-        if (files instanceof Error) { setFailed(notFound(files) ? 'No such kit.' : `Couldn't load this kit. ${files.message}`); return; }
+        // Without the kit there's nothing to show: keep what's shown, or say why.
+        let got: { kit: Meta & { state?: KitResult }; files: { name: string; at: string }[] };
+        try { got = await getApi(`/api/kit?key=${encodeURIComponent(name)}`); } catch (e) { setFailed(notFound(e) ? 'No such kit.' : `Couldn't load this kit. ${(e as Error).message}`); return; }
         setFailed('');
-        const names = files.map((f) => f.name);
+        const { state, ...meta } = got.kit;
+        const names = got.files.map((f) => f.name);
         // When each piece's newest version was saved.
-        const savedAt = Object.fromEntries(await Promise.all(['draft', 'cover-letter', 'answers'].map(async (base) => {
+        const savedAt = Object.fromEntries(['draft', 'cover-letter', 'answers'].map((base) => {
             const k = newestOf(names, base);
-            return [base, k ? await fetch(`${dataUrl(`${dir}/${base}-${k}.md`)}&when=1`).then((r) => r.json()).then((j) => j.at as string).catch(() => '') : ''];
-        })));
+            return [base, got.files.find((f) => f.name === `${base}-${k}.md`)?.at ?? ''];
+        }));
         const notes = await Promise.all([['Resume', 'draft'], ['Cover letter', 'cover-letter']].map(async ([piece, base]) => {
             const k = newestOf(names, base);
-            return { piece, text: k ? topNotes(await getText(`${dir}/${base}-${k}.md`).catch(() => '')) : '' };
+            return { piece, text: k ? topNotes(await apiText(kitFileUrl(name, `${base}-${k}.md`)).catch(() => '')) : '' };
         }));
-        setData({ meta, kit, files: names, savedAt, notes: notes.filter((x) => x.text) });
-    }, [dir]);
+        setData({ meta, kit: state ?? {}, files: got.files, savedAt, notes: notes.filter((x) => x.text) });
+    }, [name]);
     useEffect(() => { if (NAME_RE.test(name)) load(); }, [name, load]);
     const { started } = useKitStatus(load, (t) => {
         const d = describeRun(t);
@@ -324,8 +308,9 @@ export function KitPage() {
     if (!data) return <main className="page"><Link to="/kits">Back to kits</Link><p className="sub">{failed || 'Loading…'}</p></main>;
     const { meta, kit, files, savedAt, notes } = data;
     const saved = (base: string) => (savedAt[base] ? `, saved ${whenText(new Date(savedAt[base]))}` : '');
-    const has = (f: string) => files.includes(f);
-    const latestNo = (piece: string) => newestOf(files, piece);
+    const names = files.map((x) => x.name);
+    const has = (f: string) => names.includes(f);
+    const latestNo = (piece: string) => newestOf(names, piece);
     const draftNo = latestNo('draft');
     const letterNo = latestNo('cover-letter');
     const answersNo = latestNo('answers');
@@ -334,7 +319,7 @@ export function KitPage() {
     // The file is stored as resume.docx; the saved copy is named for the job, so it is ready to upload.
     const jobName = [meta.company, meta.role].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
     const savedAs = (file: string) => (jobName ? (file === 'resume.docx' ? `${jobName}.docx` : file === 'cover-letter.docx' ? `${jobName} - Cover letter.docx` : file) : file);
-    const download = (file: string, label: string) => has(file) && <a className="btn primary" href={dataUrl(`${dir}/${file}`)} download={savedAs(file)}>{label}</a>;
+    const download = (file: string, label: string) => has(file) && <a className="btn primary" href={kitFileUrl(name, file)} download={savedAs(file)}>{label}</a>;
 
     return (
         <main className="page">
@@ -350,7 +335,7 @@ export function KitPage() {
                         <PostingLink url={meta.url} text="Open posting" />
                         {company && <CompanyLink company={company}>Open company</CompanyLink>}
                     </p>
-                    <KitLog dir={dir} files={files} reviews={kit.reviews ?? []} />
+                    <KitLog files={files} reviews={kit.reviews ?? []} />
                 </div>
                 <div className="row">
                     {/* Only what this kit asked for: meta.pieces lists it. */}
@@ -450,7 +435,7 @@ export function DocPreview() {
         };
         let alive = true;
         (async () => {
-            const [{ renderAsync }, blob] = await Promise.all([import('docx-preview'), getBlob(`applications/${name}/${file}`)]);
+            const [{ renderAsync }, blob] = await Promise.all([import('docx-preview'), apiBlob(kitFileUrl(name, file))]);
             if (alive && box.current) await renderAsync(blob, box.current, undefined, { inWrapper: true, ignoreLastRenderedPageBreak: false });
             fit();
         })().catch((e) => alive && setError(e.message));

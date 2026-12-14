@@ -10,9 +10,10 @@ import type { Company, RecoveryProgressState, HistoryLine, Job, KitMeta, NewItem
 import { useConfirm, useToast } from './toast';
 import { PIECE_NAME, type KitPiece } from './actions';
 
-const getApi = async <T,>(url: string): Promise<T> => {
+export type KitRow = { key: string; company: string; role: string; url?: string; pieces?: string; drafter?: string; postingId?: string; startedAt?: string; updatedAt?: string };
+export const getApi = async <T,>(url: string): Promise<T> => {
     const res = await fetch(url);
-    if (!res.ok) throw new Error(`${url}: ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(`${url}: ${res.status}`), { status: res.status });
     return res.json();
 };
 
@@ -205,14 +206,11 @@ export function useAct() {
     );
 }
 
-// The kits listing (applications/*/meta.json). A kit made from a posting carries its postingId.
+// The kits listing (D1 kits table). A kit made from a posting carries its postingId.
 export const useKits = () =>
     useQuery({
         queryKey: ['kits'],
-        queryFn: async () => {
-            const dirs = (await getJson<{ name: string; type: string }[]>('applications').catch(() => [])).filter((x) => x.type === 'dir');
-            return Promise.all(dirs.map(async (d) => ({ name: d.name, meta: await getJson<KitMeta>(`applications/${d.name}/meta.json`).catch((): KitMeta => ({})) })));
-        },
+        queryFn: async () => (await getApi<KitRow[]>('/api/kits')).map(({ key, company, role, url, pieces, drafter, postingId, startedAt }) => ({ name: key, meta: { company, role, url, pieces, drafter, postingId, startedAt } as KitMeta })),
     });
 
 // The newest follow-up draft for one application (followups table, id = followUpName), or null.

@@ -14,7 +14,7 @@ import { worthAnotherLook } from '../../../lib/passedReview.js';
 import { IntakePanel } from './IntakePanel';
 
 export function PassedPage() {
-    const { jobs: modelJobs, filtered, reviewSuggested, dropped, dismissed, postings, isPending, isError } = usePassed();
+    const { jobs: modelJobs, filtered, reviewSuggested, dropped, dismissed, isPending, isError } = usePassed();
     const act = useAct();
     const floor = useFloor();
     const { label } = useModels();

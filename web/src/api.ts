@@ -31,6 +31,16 @@ export const getJson = async <T = any>(path: string): Promise<T> => (await data(
 export const getBlob = async (path: string) => (await data(path)).blob();
 export const getText = async (path: string) => (await data(path)).text();
 
+// Kit files come from D1, not GitHub: plain fetches that never touch the GitHub-trouble notice.
+export const kitFileUrl = (key: string, name: string) => `/api/kit-file?key=${encodeURIComponent(key)}&name=${encodeURIComponent(name)}`;
+async function plain(url: string) {
+    const res = await fetch(url);
+    if (!res.ok) throw Object.assign(new Error(`${url}: ${res.status}`), { status: res.status });
+    return res;
+}
+export const apiText = async (url: string) => (await plain(url)).text();
+export const apiBlob = async (url: string) => (await plain(url)).blob();
+
 // A guard wants a yes before it will go ahead: ask, then resend with confirmed: true.
 export class NeedsConfirm extends Error {}
 

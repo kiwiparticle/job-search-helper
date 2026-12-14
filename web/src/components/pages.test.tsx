@@ -25,6 +25,8 @@ let kitQuestions: { question: string }[] = [];
 let activity: unknown[] = [];
 let status: { workflow: string; title: string; status: string; startedAt: string; url: string }[] = [];
 beforeEach(() => {
+    acmeFiles = files('draft-1.md', 'resume.docx');
+    acmeRow.startedAt = undefined;
     posts.length = 0;
     companies = [];
     postings = [];
@@ -53,16 +55,19 @@ beforeEach(() => {
         if (path(url).endsWith('report.json')) return new Response(JSON.stringify(typeof report === 'function' ? report(path(url)) : report));
         if (url === '/api/followup?id=x-staff-engineer-a1') return new Response(JSON.stringify({ text: 'Subject: Checking in\n\nHi Dana, still keen.' }));
         if (url.startsWith('/api/followup')) return new Response('{"text":null}');
-        if (path(url) === 'applications') return new Response('[{"name":"acme-staff","type":"dir"},{"name":"gamma-principal","type":"dir"}]');
-        if (url.endsWith('&when=1')) return new Response(JSON.stringify({ at: path(url.replace('&when=1', '')) === 'applications/gamma-principal' ? '2026-11-25T12:00:00Z' : '2026-11-21T12:00:00Z' }));
-        if (path(url) === 'applications/gamma-principal/meta.json') return new Response('{"company":"Gamma","role":"Principal","startedAt":"2026-11-10T12:00:00Z"}');
-        if (path(url) === 'applications/acme-staff/meta.json') return new Response('{"company":"Acme","role":"Staff Engineer","url":"https://acme.example/j","postingId":"pa1","pieces":"resume","drafter":"claude"}');
-        if (path(url) === 'applications/acme-staff') return new Response('[{"name":"draft-1.md"},{"name":"resume.docx"}]');
-        if (path(url) === 'applications/acme-staff/kit.json') return new Response(JSON.stringify({ open: [{ issue: 'Title', drafter: 'a', reviewer: 'b' }], questions: kitQuestions }));
+        if (url === '/api/kits') return new Response(JSON.stringify([gammaRow, acmeRow]));
+        if (url === '/api/kit?key=acme-staff') return new Response(JSON.stringify({ kit: { ...acmeRow, state: { open: [{ issue: 'Title', drafter: 'a', reviewer: 'b' }], questions: kitQuestions } }, files: acmeFiles }));
+        if (url.startsWith('/api/kit?')) return new Response('{"error":"No such kit."}', { status: 404 });
         return new Response('[]');
     }));
 });
 afterEach(() => vi.unstubAllGlobals());
+
+const gammaRow = { key: 'gamma-principal', company: 'Gamma', role: 'Principal', startedAt: '2026-11-10T12:00:00Z', updatedAt: '2026-11-25T12:00:00Z' };
+const acmeRow = { key: 'acme-staff', company: 'Acme', role: 'Staff Engineer', url: 'https://acme.example/j', postingId: 'pa1', pieces: 'resume', drafter: 'claude', startedAt: undefined as string | undefined, updatedAt: '2026-11-21T12:00:00Z' };
+const at = '2026-11-21T12:00:00Z';
+const files = (...names: string[]) => names.map((name) => ({ name, at }));
+let acmeFiles = files('draft-1.md', 'resume.docx');
 
 let client: QueryClient;
 const wrap = (ui: React.ReactNode, at = '/') => render(
@@ -571,9 +576,7 @@ test('a started kit empties the form and shows a Starting row', async () => {
 });
 
 test('the kit list shows created and updated dates, newest update first; Created re-sorts', async () => {
-    const meta = '{"company":"Acme","role":"Staff Engineer","startedAt":"2026-11-20T12:00:00Z"}';
-    const base = vi.mocked(fetch).getMockImplementation()!;
-    vi.mocked(fetch).mockImplementation(async (url, init) => (path(String(url)) === 'applications/acme-staff/meta.json' ? new Response(meta) : base(url, init)));
+    acmeRow.startedAt = '2026-11-20T12:00:00Z';
     wrap(<Routes><Route path="/kits" element={<KitsPage />} /></Routes>, '/kits');
     const roles = async () => (await screen.findAllByRole('row')).slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent);
     await screen.findByText('Nov 25');
@@ -642,8 +645,7 @@ test('the kit page has a row per piece with its own buttons, and no Actions menu
 });
 
 test('a kit with a cover letter offers Rewrite on its row and posts the piece', async () => {
-    const base = vi.mocked(fetch).getMockImplementation()!;
-    vi.mocked(fetch).mockImplementation(async (url, init) => (path(String(url)) === 'applications/acme-staff' ? new Response('[{"name":"draft-1.md"},{"name":"cover-letter-2.md"},{"name":"cover-letter.docx"}]') : base(url, init)));
+    acmeFiles = files('draft-1.md', 'cover-letter-2.md', 'cover-letter.docx');
     const dialog = await openKit('Rewrite…', 'Cover letter');
     expect(within(dialog).getByText('Rewrite the cover letter from feedback')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
@@ -652,31 +654,23 @@ test('a kit with a cover letter offers Rewrite on its row and posts the piece', 
 });
 
 test('each piece row shows when its newest version was saved', async () => {
-    const base = vi.mocked(fetch).getMockImplementation()!;
-    vi.mocked(fetch).mockImplementation(async (url, init) => (path(String(url)) === 'applications/acme-staff' ? new Response('[{"name":"draft-1.md"},{"name":"cover-letter-2.md"},{"name":"answers-1.md"}]') : base(url, init)));
+    acmeFiles = files('draft-1.md', 'cover-letter-2.md', 'answers-1.md');
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     expect(await within(await screen.findByRole('group', { name: 'Cover letter' })).findByText(/^Version 2, saved /)).toBeInTheDocument();
     expect(within(screen.getByRole('group', { name: 'Form answers' })).getByText(/^Version 1, saved /)).toBeInTheDocument();
     expect(within(screen.getByRole('group', { name: 'Resume' })).getByText(/^Draft 1, saved /)).toBeInTheDocument();
 });
 
-test('kit activity lists versions and reviews newest first, loading times on open', async () => {
+test('kit activity lists versions and reviews newest first, with times from the kit response', async () => {
+    acmeFiles = [['draft-1.md', '2026-11-20'], ['draft-2.md', '2026-11-23'], ['cover-letter-1.md', '2026-11-21'], ['resume.docx', '2026-11-23']].map(([name, d]) => ({ name, at: `${d}T12:00:00Z` }));
     const base = vi.mocked(fetch).getMockImplementation()!;
-    vi.mocked(fetch).mockImplementation(async (url, init) => {
-        const u = String(url);
-        if (path(u) === 'applications/acme-staff') return new Response('[{"name":"draft-1.md"},{"name":"draft-2.md"},{"name":"cover-letter-1.md"},{"name":"resume.docx"}]');
-        if (path(u) === 'applications/acme-staff/kit.json') return new Response('{"reviews":[{"model":"codex","at":"2026-11-22T12:00:00Z"}]}');
-        if (u.endsWith('&when=1')) {
-            const at = { 'draft-1.md': '2026-11-20T12:00:00Z', 'cover-letter-1.md': '2026-11-21T12:00:00Z', 'draft-2.md': '2026-11-23T12:00:00Z' }[path(u.replace('&when=1', '')).split('/').pop()!];
-            if (at) return new Response(JSON.stringify({ at }));
-        }
-        return base(url, init);
-    });
+    vi.mocked(fetch).mockImplementation(async (url, init) => (String(url) === '/api/kit?key=acme-staff'
+        ? new Response(JSON.stringify({ kit: { ...acmeRow, state: { reviews: [{ model: 'codex', at: '2026-11-22T12:00:00Z' }] } }, files: acmeFiles }))
+        : base(url, init)));
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     const summary = await screen.findByText('Activity (4)');
     await userEvent.click(summary);
     const items = () => within(summary.closest('details')!).getAllByRole('listitem');
-    await waitFor(() => expect(items().map((li) => li.querySelector('.meta')!.textContent)).not.toContain('…'));
     expect(items().map((li) => li.textContent!.slice(li.querySelector('.meta')!.textContent!.length).trim())).toEqual([
         'Resume rewritten, version 2', 'Feedback from Codex', 'Cover letter written', 'Resume written',
     ]);
@@ -708,12 +702,12 @@ test('asking from the kit page sends the job and the kit', async () => {
 });
 
 test('the writer notes at the top of the newest draft show on the kit page, not older ones', async () => {
+    acmeFiles = files('draft-1.md', 'draft-2.md');
     const base = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (url, init) => {
-        const p = path(String(url));
-        if (p === 'applications/acme-staff') return new Response('[{"name":"draft-1.md"},{"name":"draft-2.md"}]');
-        if (p === 'applications/acme-staff/draft-1.md') return new Response('<!-- Notes: old -->\n# Name');
-        if (p === 'applications/acme-staff/draft-2.md') return new Response('<!-- Notes: Led with the editor.\nAsk them about FEM. -->\n<!-- Kept the summary. -->\n# Name');
+        const u = String(url);
+        if (u === '/api/kit-file?key=acme-staff&name=draft-1.md') return new Response('<!-- Notes: old -->\n# Name');
+        if (u === '/api/kit-file?key=acme-staff&name=draft-2.md') return new Response('<!-- Notes: Led with the editor.\nAsk them about FEM. -->\n<!-- Kept the summary. -->\n# Name');
         return base(url, init);
     });
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
@@ -1154,4 +1148,18 @@ test('Activity lists events newest first, mine by default; Runs and search filte
     await waitFor(() => expect(screen.queryByText('Skipped Staff Engineer')).toBeNull());
     // An older event with no posting id links to the job its text names.
     expect(screen.getByRole('link', { name: 'Saved Old Role' })).toHaveAttribute('href', '/jobs/p9');
+});
+
+test('a kit that D1 does not have says "No such kit."', async () => {
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/nope');
+    expect(await screen.findByText('No such kit.')).toBeInTheDocument();
+});
+
+test('the kit list and a kit page never ask GitHub (/api/data) for kit data', async () => {
+    const { unmount } = wrap(<Routes><Route path="/kits" element={<KitsPage />} /></Routes>, '/kits');
+    await screen.findByText('Nov 25');
+    unmount();
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    await screen.findByRole('group', { name: 'Resume' });
+    expect(vi.mocked(fetch).mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith('/api/data') && u.includes('applications'))).toEqual([]);
 });
