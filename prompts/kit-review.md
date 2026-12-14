@@ -31,7 +31,7 @@ Write two files in `{{OUT}}/`:
   }
   ```
   `questions`: ask every question worth asking now, all at once, so the owner answers in one trip (at most 10). Worth asking means the answer would change the application or the decision to apply: a requirement the master and owner facts are silent on (did they use it?), a claim too thin to count, something the cover letter needs (why this company, a personal link to the product), a side project or past work that might fit, or a preference that matters for this job (contract, travel, level). Don't ask for numbers, scope or examples on something the draft already covers well, or about minor nice-to-haves. Never ask what the master or owner facts already answer, or anything in the already-asked list above. If the already-asked list is not empty, the owner has been through this before: ask only about something still missing entirely. An empty list is a fine answer.
-  `ready`: `true` only when you'd send it as it is, the same call as "Ready to send" in Big picture. Questions may still be open when it's ready: they'd make it stronger, not sendable.
+  `ready`: `true` only when you'd send it as it is, the same call as "Ready to send" in Big picture. Questions may still be open when it's ready: they'd make it stronger, not sendable. An owner fact above that would strengthen this application but isn't in the draft means `false`: name it in Big picture.
   `state` is `used`, `missing` (the master supports it but the draft doesn't use it) or `not-in-master`.
 
 Write only those two files.
