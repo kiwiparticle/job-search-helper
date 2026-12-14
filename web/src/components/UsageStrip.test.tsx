@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { PlanUsage } from '../data';
 import { checkedText, resetText } from '../usage';
@@ -20,7 +21,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-const show = () => render(<QueryClientProvider client={new QueryClient()}><UsageStrip /></QueryClientProvider>);
+const show = () => render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><UsageStrip /></QueryClientProvider></MemoryRouter>);
 
 test('wide line: plans in fixed order, low windows say when they come back, a passed reset reads full', async () => {
     show();

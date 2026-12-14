@@ -361,6 +361,11 @@ export type PlanUsage = { plan: string; label: string; at: string; windows: Usag
 export const useUsage = () =>
     useQuery({ queryKey: ['usage'], queryFn: () => getApi<PlanUsage[]>('/api/usage'), refetchInterval: 300000, retry: false });
 
+// What each task used per plan over 30 days (/api/model-runs, lib/modelUsage.js byTask). Asked when the page opens.
+export type TaskUsage = { task: string; runs: number; avgTokens: number | null; avgMinutes: number; share: number | null };
+export type ModelRuns = { since: string; runs: number; plans: { runner: string; metric: 'cost' | 'tokens'; tasks: TaskUsage[] }[] };
+export const useModelRuns = () => useQuery({ queryKey: ['model-runs'], queryFn: () => getApi<ModelRuns>('/api/model-runs') });
+
 // The posting check runs for every company at once, so a "Check" button anywhere waits on it.
 export const useChecking = () => useActiveRuns().some((r) => r.workflow === 'check-postings');
 

@@ -3,6 +3,7 @@ import { ErrorScreen } from './components/ErrorScreen';
 import { AppShell } from './components/AppBar';
 import { StatusPage } from './components/StatusPage';
 import { SettingsPage } from './components/SettingsPage';
+import { UsagePage } from './components/UsagePage';
 import { MasterPage } from './components/MasterPage';
 import { ActivityPage } from './components/ActivityPage';
 import { SearchesPage } from './components/SearchesPage';
@@ -45,6 +46,7 @@ export const routes = [{
         { path: '/activity', element: <ActivityPage /> },
         { path: '/ask', element: <AskPage /> },
         { path: '/settings', element: <SettingsPage /> },
+        { path: '/usage', element: <UsagePage /> },
         { path: '/kits', element: <KitsPage /> },
         { path: '/kits/:name', element: <KitPage /> },
         { path: '/kits/:name/preview/:file', element: <DocPreview /> },

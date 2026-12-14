@@ -22,14 +22,14 @@ const stub = (dir, name, body) => {
     chmodSync(join(dir, name), 0o755);
 };
 
-function setup(t, { opencode = 'echo ok', swap = 'exit 0', agy = 'echo ok' } = {}) {
+function setup(t, { opencode = 'echo ok', swap = 'exit 0', agy = 'echo ok', claude = 'echo ok' } = {}) {
     const root = mkdtempSync(join(tmpdir(), 'runmodel-'));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     mkdirSync(join(root, 'bin'));
     mkdirSync(join(root, 'data'));
     mkdirSync(join(root, 'stubs'));
     cpSync(join(src, 'lib'), join(root, 'lib'), { recursive: true });
-    for (const f of ['run-model.sh', 'merge-candidates.js', 'model-info.js', 'opencode-config.js', 'agy-policy.js', 'agy-run.sh', 'fill-prompt.js']) cpSync(join(src, 'bin', f), join(root, 'bin', f));
+    for (const f of ['run-model.sh', 'merge-candidates.js', 'model-info.js', 'opencode-config.js', 'agy-policy.js', 'agy-run.sh', 'fill-prompt.js', 'log-usage.js']) cpSync(join(src, 'bin', f), join(root, 'bin', f));
     writeFileSync(join(root, 'data/models.json'), JSON.stringify(models));
     writeFileSync(join(root, 'data/profile.json'), JSON.stringify({ who: 'a tester' }));
     writeFileSync(join(root, 'prompt.md'), 'hello {{OUT}}');
@@ -38,14 +38,14 @@ function setup(t, { opencode = 'echo ok', swap = 'exit 0', agy = 'echo ok' } = {
     const st = join(root, 'stubs');
     stub(st, 'opencode', `echo "opencode $*" >>"${calls}"\necho "$OPENCODE_CONFIG_CONTENT" >"${join(root, 'config.json')}"\n${opencode}`);
     stub(st, 'agy', `echo "agy $*" >>"${calls}"; cat >"${join(root, 'agy-stdin.txt')}"; p=; for a; do [ "$p" = --settings ] && cp "$a" "${join(root, 'agy-settings-seen.json')}"; p=$a; done\n${agy}`);
-    stub(st, 'claude', `echo "claude $*" >>"${calls}"; echo ok`);
+    stub(st, 'claude', `echo "claude $*" >>"${calls}"; ${claude}`);
     stub(st, 'flock', `echo "flock $*" >>"${calls}"; shift 3; exec "$@"`);
     stub(st, 'swap', `echo "swap $*" >>"${calls}"\n${swap}`);
     const out = join(root, 'out');
     const go = (id, { outDir = out, env = {} } = {}) => {
         const r = spawnSync(join(root, 'bin/run-model.sh'), [id, join(root, 'prompt.md'), outDir], {
             cwd: root, encoding: 'utf8',
-            env: { PATH: `${st}:${process.env.PATH}`, SWAP_MODEL_BIN: join(st, 'swap'), AGY_POLL: '0.2', ...env },
+            env: { PATH: `${st}:${process.env.PATH}`, SWAP_MODEL_BIN: join(st, 'swap'), AGY_POLL: '0.2', JOB_SEARCH_USAGE_LOG: join(root, 'usage.jsonl'), ...env },
         });
         const status = existsSync(join(outDir, 'status.txt')) ? readFileSync(join(outDir, 'status.txt'), 'utf8').trim() : null;
         const log = existsSync(calls) ? readFileSync(calls, 'utf8') : '';
@@ -314,4 +314,14 @@ test('agy and opencode deny every runner folder\'s secrets, not just the one the
     const { read } = opencodeConfig({ repo, out: '/o', home, runners }).agent['job-search'].permission;
     for (const root of [...runners, `${home}/actions-runner-3`]) assert.ok(deny.includes(`read_file(${root}/.credentials)`), root);
     for (const root of runners) assert.equal(read[`${root}/.credentials`], 'deny', root);
+});
+
+test('each run appends one usage line: task from the prompt and WORKFLOW, tokens from the claude result', (t) => {
+    const result = JSON.stringify({ type: 'result', total_cost_usd: 0.5, num_turns: 3, modelUsage: { s: { inputTokens: 4, outputTokens: 6 } } });
+    const s = setup(t, { claude: `echo '${result}'` });
+    assert.match(s.go('claude', { env: { WORKFLOW: 'vertical' } }).log, /--output-format json/);
+    s.go('glm');
+    const [a, b] = readFileSync(join(s.root, 'usage.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.deepEqual([a.runner, a.model, a.task, a.status, a.tokens, a.costUSD], ['claude', 'claude', 'prompt/vertical', 'ok', 10, 0.5]);
+    assert.deepEqual([b.runner, b.task, b.tokens], ['opencode', 'prompt', null]);
 });

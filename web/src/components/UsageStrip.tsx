@@ -1,5 +1,6 @@
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Fragment } from 'react';
+import { Link } from 'react-router';
 import { useUsage } from '../data';
 import { checkedText, leftNow, level, lowest, resetText, sortPlans } from '../usage';
 
@@ -14,7 +15,7 @@ export function UsageStrip() {
     return (
         <div className="usage" role="region" aria-label="Plan usage">
             <div className="usage-wide">
-                <span className="usage-head">Usage left</span>
+                <span className="usage-head">Usage left <Link className="usage-link" to="/usage">By task</Link></span>
                 {plans.map((p) => (
                     <div key={p.plan} className={`usage-plan usage-${level(lowest(p, now))}`}>
                         <strong className="usage-name">{p.label}</strong>{' '}
@@ -43,7 +44,7 @@ export function UsageStrip() {
                             ))}
                         </div>
                     ))}
-                    <div className="usage-checked">{checked} · % left</div>
+                    <div className="usage-checked">{checked} · % left · <Link className="usage-link" to="/usage">By task</Link></div>
                 </Collapsible.Panel>
             </Collapsible.Root>
         </div>

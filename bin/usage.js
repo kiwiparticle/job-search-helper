@@ -2,13 +2,14 @@
 // No model runs: `claude -p "/usage"` and `agy usage` are local commands, Codex's numbers come from its newest
 // session log, GLM's from Z.ai's quota endpoint with the key opencode saved. A plan that can't be read keeps its last row.
 import { execFile } from 'node:child_process';
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { readFile, readdir, rename, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { fromEnv } from './d1rest.js';
 import { loadModels } from '../lib/models.js';
 import { plansOf, parseClaude, parseCodex, parseAgy, parseZai } from '../lib/usage.js';
+import { cleanRow, usageLog } from '../lib/modelUsage.js';
 
 const run = promisify(execFile);
 const repo = new URL('..', import.meta.url).pathname;
@@ -75,6 +76,25 @@ const rows = (await Promise.all(plans.map(async (p) => {
 }))).filter(Boolean);
 
 const db = fromEnv();
+
+// Model runs logged on this machine since the last tick (bin/log-usage.js) go to D1 `model_runs`. The log is renamed
+// first so runs finishing meanwhile start a new one; a failed write keeps the renamed file for the next tick.
+try {
+    const log = usageLog(process.env, homedir());
+    const sending = `${log}.sending`;
+    await stat(sending).catch(() => rename(log, sending)).catch(() => {}); // a waiting file goes first; the log waits for the tick after
+    const rows = (await readFile(sending, 'utf8').catch(() => '')).split('\n').slice(0, 5000).map(cleanRow).filter(Boolean);
+    const cutoff = new Date(now - 90 * 864e5).toISOString();
+    await db.batch([
+        ...rows.map((r) => db.prepare('INSERT OR IGNORE INTO model_runs (id, at, data) VALUES (?, ?, ?)').bind(r.id, r.at, JSON.stringify(r.data))),
+        db.prepare('DELETE FROM model_runs WHERE at < ?').bind(cutoff),
+    ]);
+    await rm(sending, { force: true });
+    console.log(`model runs: ${rows.length} saved`);
+} catch (e) {
+    failed++;
+    console.error(`model runs: could not save: ${String(e.message).slice(0, 300)}`);
+}
 const keep = plans.map((p) => p.plan);
 await db.batch([
     ...rows.map((r) => db.prepare('INSERT OR REPLACE INTO usage (plan, data) VALUES (?, ?)').bind(r.plan, JSON.stringify(r))),

@@ -38,6 +38,9 @@ if [ -n "$ctx" ]; then
   rm -f "$out/refused.txt"
 fi
 prompt=$(cat "$out/prompt.txt")
+# What the usage page groups by: the prompt's name, plus the search kind (search/vertical, review/tracked).
+task=$(basename "$prompt_file" .md)${WORKFLOW:+/$WORKFLOW}
+start=$(date +%s%3N)
 
 case $runner in
   claude)
@@ -53,7 +56,7 @@ case $runner in
     # Page fetches run in web-fetch subagents; on Haiku they cost a fraction (they were ~half a Sonnet search's usage).
     printf '%s' "$prompt" | (cd "$repo" && CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CODE_SUBAGENT_MODEL=${CLAUDE_SUBAGENT_MODEL:-haiku} \
       CLAUDE_CODE_AUTO_COMPACT_WINDOW=${CLAUDE_COMPACT_WINDOW:-140000} \
-      timeout 50m claude -p ${mname:+--model "$mname"} --effort medium --setting-sources project --strict-mcp-config \
+      timeout 50m claude -p ${mname:+--model "$mname"} --output-format json --effort medium --setting-sources project --strict-mcp-config \
       --allowedTools "${web}Read,Write,Edit,Bash(grep:*),Bash(ls:*),Bash(cat:*),Bash(sed:*),Bash(head:*),Bash(wc:*),Bash(mkdir:*),Bash(cd:*),Bash($repo/bin/page-count.sh:*)" \
       ${NO_WEB:+--disallowedTools "WebSearch,WebFetch"} \
       --add-dir "$out") >"$log" 2>&1
@@ -119,6 +122,8 @@ case $(cat "$status") in
 esac
 # opencode's words when a permission rule stops a write: the run "finishes" with nothing saved.
 grep -q "prevents you from using this specific tool call" "$log" 2>/dev/null && [ ! -f "$out/candidates.json" ] && echo "file writes were blocked by its permissions, so it saved nothing" >"$reason"
+# One line of what this run used for the usage page (lib/modelUsage.js); a failure here never fails the run.
+node "$repo/bin/log-usage.js" "$runner" "$model" "$task" "$log" "$(cat "$status")" "$start" 2>/dev/null || true
 echo "$model rc=$rc status=$(cat "$status")"
 exit 0
 }

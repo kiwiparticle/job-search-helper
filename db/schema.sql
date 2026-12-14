@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS gh_runs (id INTEGER PRIMARY KEY, updated TEXT NOT NUL
 CREATE INDEX IF NOT EXISTS gh_runs_active ON gh_runs (active, seen);
 -- What is left on each model plan (bin/usage.js, every 15 min): unversioned, one row per plan, replaced whole.
 CREATE TABLE IF NOT EXISTS usage (plan TEXT PRIMARY KEY, data TEXT NOT NULL);
+-- One row per model run (bin/run-model.sh logs it on the runner, bin/usage.js moves it here): unversioned, add-only,
+-- older than 90 days deleted. `data` = { runner, model, task, status, durationMs, tokens, costUSD? }. Read by /api/model-runs.
+CREATE TABLE IF NOT EXISTS model_runs (id TEXT PRIMARY KEY, at TEXT NOT NULL, data TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS model_runs_at ON model_runs (at);
 -- What the owner has seen, shared by every device (functions/lib/seen.js): `new` = posting ids opened on New,
 -- `run` = run folders whose failed searchers were marked seen on Status, `status` (id 'status') = when Status was last opened.
 CREATE TABLE IF NOT EXISTS seen (kind TEXT NOT NULL, id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (kind, id));
