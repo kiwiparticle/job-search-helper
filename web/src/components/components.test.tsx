@@ -85,6 +85,14 @@ describe('AskPanel', () => {
         expect(screen.getByRole('button', { name: 'Ask a question' })).toBeInTheDocument();
     });
 
+    test('newest question first, only it open', async () => {
+        thread = [{ by: 'owner', text: 'Older?' }, { by: 'claude', text: 'Old answer' }, { by: 'owner', text: 'Newer?' }, { by: 'claude', text: 'New answer' }];
+        const { container } = wrap(<AskPanel company="Ostrander" open />);
+        await screen.findByText('Newer?');
+        const cards = [...container.querySelectorAll('details.exchange')] as HTMLDetailsElement[];
+        expect(cards.map((d) => [d.querySelector('.exchange-q')?.textContent, d.open])).toEqual([['Newer?', true], ['Older?', false]]);
+    });
+
     test('the Ask page asks on the general thread', async () => {
         wrap(<AskPage />);
         await screen.findByText(/No questions about the search yet/);

@@ -8,8 +8,9 @@ import { RichText } from '../text';
 import { useToast } from '../toast';
 import { useModels } from '../models';
 import { GENERAL } from '../../../lib/ask.js';
+import { whenText } from '../format';
 
-type Message = { by: string; text: string; failed?: boolean; about?: string };
+type Message = { by: string; text: string; failed?: boolean; about?: string; at?: string };
 
 async function getThread(company: string): Promise<Message[]> {
     const res = await fetch(`/api/thread?company=${encodeURIComponent(company)}`);
@@ -63,28 +64,35 @@ export function AskPanel({ company, open, postingId, role, kit }: { company: str
         return () => { live = false; };
     }, [asking, company, toast, client]);
 
-    const msg = (m: Message, key: number, n?: number) => (
-        <div key={key} className={`msg msg-${m.by}${m.failed ? ' msg-failed' : ''}`}>
-            <p className={`msg-by${m.by === 'owner' ? '' : ` mark ${m.by}`}`}>{label(m.by)}{m.about ? <span className="folded-note"> · about {m.about}</span> : null}{n ? <span className="folded-note"> · {n} {n === 1 ? 'answer' : 'answers'} hidden</span> : null}</p>
-            <p className="msg-text"><RichText text={m.text} /></p>
+    // An answer: the model's name as a small header, the text under it.
+    const answer = (m: Message, key: number) => (
+        <div key={key} className={`answer${m.failed ? ' answer-failed' : ''}`}>
+            <p className={`answer-by mark ${m.by}`}>{label(m.by)}</p>
+            <div className="answer-text"><RichText text={m.text} /></div>
         </div>
     );
+    const ask = <OpenAction def={ASK} ctx={{ company, postingId, role, kit }} className="primary">{postingId || kit ? 'Ask about this job' : 'Ask a question'}</OpenAction>;
 
     const body = (
         <>
+            {ask}
             <div className="thread">
                 {error ? <p className="meta">{error}</p>
                     : !messages ? <p className="meta">Loading…</p>
-                        : !messages.length ? <p className="meta">{postingId || kit ? 'No questions yet. Ask whether it’s ready to send, or anything else.' : `No questions about ${name} yet. Ask one below.`}</p>
-                            : exchanges(messages).map((x) => x.q
-                                // Click the question to fold its answers away.
-                                ? <details key={x.i} className="exchange" open>
-                                    <summary title="Show or hide the answers">{msg(x.q, 0, x.answers.length)}</summary>
-                                    {x.answers.map((m, k) => msg(m, k))}
+                        : !messages.length ? <p className="meta">{postingId || kit ? 'No questions yet. Ask whether it’s ready to send, or anything else.' : `No questions about ${name} yet. Ask one above.`}</p>
+                            // Newest first; only the newest starts open. The question is the header, click it to fold.
+                            : exchanges(messages).reverse().map((x, n) => x.q
+                                ? <details key={x.i} className="exchange" open={n === 0}>
+                                    <summary>
+                                        <span className="exchange-q">{x.q.text}</span>
+                                        <span className="exchange-meta">
+                                            {[x.q.at && whenText(new Date(x.q.at)), x.q.about && `about ${x.q.about}`, x.answers.length ? `${x.answers.length} ${x.answers.length === 1 ? 'answer' : 'answers'}` : 'waiting for answers'].filter(Boolean).join(' · ')}
+                                        </span>
+                                    </summary>
+                                    <div className="exchange-body">{x.answers.map(answer)}</div>
                                 </details>
-                                : <div key={x.i} className="exchange">{x.answers.map((m, k) => msg(m, k))}</div>)}
+                                : <div key={x.i} className="exchange"><div className="exchange-body">{x.answers.map(answer)}</div></div>)}
             </div>
-            <OpenAction def={ASK} ctx={{ company, postingId, role, kit }} className="primary">{postingId || kit ? 'Ask about this job' : 'Ask a question'}</OpenAction>
         </>
     );
     if (open) return <section className="ask" aria-label={`Questions about ${name}`}>{body}</section>;
