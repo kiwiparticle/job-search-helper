@@ -114,13 +114,18 @@ export const KIT_REVIEW: ActionDef = {
 
 export const KIT_REVISE: ActionDef = {
     ...kitAction('kitRevise', 'Rewrite from feedback…'),
-    tip: 'One model rewrites the draft from the reviews and critique and your note, then rebuilds resume.docx.',
+    tip: 'One model rewrites the resume or cover letter from the reviews and critique and your note, then rebuilds its .docx.',
     params: [
+        {
+            kind: 'choice', name: 'piece', label: 'What to rewrite', default: 'resume',
+            options: [{ value: 'resume', label: 'Resume' }, { value: 'cover-letter', label: 'Cover letter' }],
+            show: (c) => (c.pieces ?? 'resume').split(',').includes('cover-letter'),
+        },
         { kind: 'choice', name: 'reviser', label: 'Who rewrites', options: KIT_MODELS, default: 'claude' },
         { kind: 'textarea', name: 'note', label: 'Note for the model', max: 2000 },
     ],
-    body: (c, v) => ({ type: 'kitRevise', company: c.company, role: c.role, reviser: v.reviser, note: v.note }),
-    done: () => 'Revising. A new draft and resume.docx land in a few minutes.',
+    body: (c, v) => ({ type: 'kitRevise', company: c.company, role: c.role, reviser: v.reviser, note: v.note, ...(v.piece === 'cover-letter' && { piece: v.piece }) }),
+    done: (_c, v) => (v.piece === 'cover-letter' ? 'Revising. A new cover letter and cover-letter.docx land in a few minutes.' : 'Revising. A new draft and resume.docx land in a few minutes.'),
 };
 
 export const KIT_ADD: ActionDef = {

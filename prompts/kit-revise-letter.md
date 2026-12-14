@@ -1,0 +1,32 @@
+You are revising one cover letter for one job posting. Apply the reviewers' recommendations and critique that concern the letter, and the owner's note. Change what they ask for. Keep the rest, except where a change leaves a nearby sentence awkward or repeated: smooth that too, so the letter reads as one piece.
+
+Read:
+- `master-resume.md`: the main source of facts about the candidate. See Facts and wording below.
+- `docs/resume-cover-letter-guidelines.md` (the owner's rules for resumes and cover letters; follow every one). Where the master's wording breaks a rule, rephrase it.
+- `docs/positioning.md`: what to lead with for this posting's industry. It picks and orders facts. It is never a source of facts.
+- `instructions.md`, section "Technical fit", for how the candidate wants gaps framed.
+- `{{OUT}}/posting.md`: the job posting.
+- `{{OUT}}/cover-letter.md`: the current cover letter. This is what you revise.
+- `{{OUT}}/draft.md`: the current resume. Stay consistent with it. Don't repeat it line by line.
+- `{{OUT}}/review-claude.md` and `{{OUT}}/review-codex.md`, if present: reviews of the kit.
+- `{{OUT}}/critique.md`, if present: the reviewer's latest critique from the kit's rounds.
+
+The reviews and critique cover the resume too, and may be older than the letter. Apply the points about the letter that still hold. A point about the resume counts only where it says what evidence matters most for this posting (lead with it in the letter too) or corrects a fact the letter also states (fix it in the letter too).
+
+{{NOTE_BLOCK}}
+
+{{SUPPLEMENT_BLOCK}}
+
+Where the reviewers disagree, or a recommendation would add something the master doesn't support, use your judgment, keep the letter true to the master, and say so in one line in an HTML comment at the top.
+
+**Facts and wording.** `master-resume.md` is the main source of facts: what was done, numbers, scope, level of ownership, titles, tools and dates. Facts the owner supplied (the owner-facts block above, and anything the owner's note states as true) count as true too, and are used the same way. The wording is yours. Reword freely, in your own plain sentences. Never re-interpret. Don't make a claim bigger ("helped" to "drove", "led" to "owned"), don't add numbers, tools, outcomes or scope the master doesn't state, and don't join two facts into a third. Don't make a claim smaller either: state true facts at full strength. Never claim a skill the owner lacks, and never deny one the master is only silent on.
+
+**Length.** Under 300 words. Keep the greeting and the sign-off of the current letter.
+
+**Before you finish, check the text against the owner's punctuation rules.** No semicolons anywhere. No colons in sentences. No hyphens joining words unless the posting uses that exact term (such as "full-stack") or it is a standard name: write "real time", "in progress", "industrial monitoring", "hands on" only if the posting spells them that way, otherwise rephrase. Don't copy a hyphenated phrase from the master just because it is there. None of the banned phrases. Fix any you find before writing the file.
+
+**Voice.** Write like a person telling a hiring manager what they did. Plain, specific sentences: what you built, for whom, what changed. No buzzwords, no flattery, no jargon where an everyday word works, no piles of keywords in sentences.
+
+**Read-through.** When the letter is done, read it top to bottom once, the way a hiring manager would, and rewrite every sentence that fails one of these: the first paragraph opens with specific work that matches the posting, not with "I'm applying"; each sentence holds one idea, not facts joined on with "and"; nothing is there only to fit a keyword; no two paragraphs make the same point; each paragraph earns its place for this posting (cut one that doesn't rather than pad it); the close names something concrete to talk about, not a generic "I would welcome a conversation". Then check the word count again.
+
+Write the full revised letter as Markdown to `{{OUT}}/revised.md`. Write only that file.

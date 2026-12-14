@@ -192,6 +192,9 @@ test('kitRevise dispatches kit-revise.yml and validates the reviser', async () =
     assert.equal((await handleAction({ type: 'kitRevise', company: 'Tarnwick Labs', role: 'Staff', reviser: 'both' }, deps(gh, db))).status, 400);
     assert.equal((await handleAction({ type: 'kitRevise', company: 'Tarnwick Labs', role: 'Staff', reviser: 'codex' }, deps(gh, db))).status, 202);
     assert.deepEqual(gh.calls.dispatches[0], { workflow: 'kit-revise.yml', inputs: { company: 'Tarnwick Labs', role: 'Staff', reviser: 'codex' } });
+    assert.equal((await handleAction({ type: 'kitRevise', company: 'Tarnwick Labs', role: 'Staff', reviser: 'codex', piece: 'answers' }, deps(gh, db))).status, 400);
+    assert.equal((await handleAction({ type: 'kitRevise', company: 'Tarnwick Labs', role: 'Staff', reviser: 'codex', piece: 'cover-letter' }, deps(gh, db))).status, 202);
+    assert.deepEqual(gh.calls.dispatches[1], { workflow: 'kit-revise.yml', inputs: { company: 'Tarnwick Labs', role: 'Staff', reviser: 'codex', piece: 'cover-letter' } });
 });
 
 test('reviewJob dispatches the job search and writes nothing', async () => {

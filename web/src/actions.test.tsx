@@ -38,6 +38,9 @@ const kctx = { company: 'Acme', role: 'Staff', pieces: 'resume,answers' };
 test('kit action bodies', () => {
     expect(KIT_REVIEW.body(kctx, { reviewers: 'both', note: '' }, {})).toEqual({ type: 'kitReview', company: 'Acme', role: 'Staff', reviewers: 'both', note: '' });
     expect(KIT_REVISE.body(kctx, { reviser: 'codex', note: 'n' }, {})).toEqual({ type: 'kitRevise', company: 'Acme', role: 'Staff', reviser: 'codex', note: 'n' });
+    expect(KIT_REVISE.body(kctx, { piece: 'cover-letter', reviser: 'claude', note: '' }, {})).toEqual({ type: 'kitRevise', company: 'Acme', role: 'Staff', reviser: 'claude', note: '', piece: 'cover-letter' });
+    expect(KIT_REVISE.params[0].show?.({ ...kctx, pieces: 'resume' })).toBe(false);
+    expect(KIT_REVISE.params[0].show?.({ ...kctx, pieces: 'resume,cover-letter' })).toBe(true);
     expect(KIT_ADD.body(kctx, { pieces: 'cover-letter,answers', drafter: 'claude', note: '' }, {})).toEqual({ type: 'kitAdd', company: 'Acme', role: 'Staff', pieces: 'cover-letter,answers', drafter: 'claude', note: '' });
 });
 
