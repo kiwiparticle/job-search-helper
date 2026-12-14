@@ -680,9 +680,8 @@ test.each([['2026-11-24T12:00:00Z', true], ['2026-11-22T12:00:00Z', false]])('ki
     const base = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (url, init) => {
         const u = String(url);
-        if (path(u) === 'applications/acme-staff') return new Response('[{"name":"draft-1.md"},{"name":"draft-2.md"}]');
-        if (path(u) === 'applications/acme-staff/kit.json') return new Response(JSON.stringify({ readyAt }));
-        if (u.endsWith('&when=1')) return new Response(JSON.stringify({ at: '2026-11-23T12:00:00Z' }));
+        const at = '2026-11-23T12:00:00Z';
+        if (u === '/api/kit?key=acme-staff') return new Response(JSON.stringify({ kit: { ...acmeRow, state: { readyAt } }, files: [{ name: 'draft-1.md', at }, { name: 'draft-2.md', at }] }));
         return base(url, init);
     });
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
