@@ -18,10 +18,13 @@ export function pageTitle(path: string, ctx: { newCount: number; companies: Comp
             case 'searches': return 'Searches';
             case 'companies': return id ? ctx.companies.find((c) => c.key === decodeURIComponent(id))?.name ?? 'Company' : 'Companies';
             case 'runs': return id ? `Run ${decodeURIComponent(id)}` : 'Runs';
-            case 'master': return 'Master';
+            case 'master': return 'Master resume';
+            case 'activity': return 'Activity';
+            case 'ask': return 'Ask';
+            case 'usage': return 'Usage by task';
             case 'settings': return 'Settings';
             case 'kits': return id ? null : 'Kits';
-            default: return 'Job search';
+            default: return null; // legacy paths redirect, and the redirect target sets the title
         }
     })();
     return name && `${name} · Job search`;

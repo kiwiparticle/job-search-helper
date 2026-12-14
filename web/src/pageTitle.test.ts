@@ -15,6 +15,10 @@ test('page titles name the page, and the thing on detail pages', () => {
     expect(pageTitle('/directed', ctx)).toBe('Directed · Job search');
     expect(pageTitle('/passed', ctx)).toBe('Passed · Job search');
     expect(pageTitle('/status', ctx)).toBe('Status · Job search');
+    expect(pageTitle('/ask', ctx)).toBe('Ask · Job search');
+    expect(pageTitle('/activity', ctx)).toBe('Activity · Job search');
+    expect(pageTitle('/usage', ctx)).toBe('Usage by task · Job search');
+    expect(pageTitle('/master', ctx)).toBe('Master resume · Job search');
 });
 
 test('a kit page keeps its own title', () => {
