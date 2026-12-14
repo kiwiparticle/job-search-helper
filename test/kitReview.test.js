@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readReview, mergeReviews, askedBlock } from '../lib/kitReview.js';
+import { readReview, mergeReviews, askedBlock, priorBlock, addOwnerNote } from '../lib/kitReview.js';
 
 test('readReview drops bad states and non-strings, and caps', () => {
     const r = readReview(JSON.stringify({ keywords: [{ term: 'A', state: 'used' }, { term: 'B', state: 'bogus' }, { state: 'used' }], truth: ['x', 5, ''] }));
@@ -47,4 +47,25 @@ test('changes: kept per piece with the model that suggested them, junk dropped, 
     const one = mergeReviews({}, [{ model: 'claude', ...r }, { model: 'codex', keywords: [], truth: [], questions: [], changes: [{ change: 'add .net core next to c#', piece: 'resume' }, { change: 'Name the company', piece: 'cover-letter' }] }], 'T1');
     assert.deepEqual(one.changes, [{ change: 'add .net core next to c#', piece: 'resume', model: 'codex' }, { change: 'Name the company', piece: 'cover-letter', model: 'codex' }]);
     assert.deepEqual(mergeReviews(one, [{ model: 'claude', keywords: [], truth: [], questions: [], changes: [] }], 'T2').changes, []);
+});
+
+test('a blocker change means not ready, even when the reviewer says ready', () => {
+    const r = readReview(JSON.stringify({ ready: true, changes: [{ change: 'Fix the date', piece: 'resume', blocker: true }, { change: 'Polish', piece: 'resume', blocker: 'yes' }] }));
+    assert.equal(r.ready, false);
+    assert.deepEqual(r.changes, [{ change: 'Fix the date', piece: 'resume', blocker: true }, { change: 'Polish', piece: 'resume' }]);
+    assert.equal(readReview(JSON.stringify({ ready: true, changes: [{ change: 'Polish', piece: 'resume' }] })).ready, true);
+});
+
+test('priorBlock: last review\'s changes plus only the owner notes after it; empty before any review', () => {
+    assert.equal(priorBlock({}), '');
+    let kit = { reviews: [{ model: 'codex', at: '2026-12-02T00:00:00Z' }], changes: [{ change: 'Add Go', piece: 'resume', blocker: true }, { change: 'Name the company', piece: 'cover-letter' }] };
+    kit = addOwnerNote(kit, 'resume', 'old note', '2026-12-01T00:00:00Z');
+    kit = addOwnerNote(kit, 'resume', 'The owner said no to these suggested changes...\n- Add Go', '2026-12-03T00:00:00Z');
+    const b = priorBlock(kit);
+    assert.match(b, /on 2026-12-02/);
+    assert.match(b, /- \[resume, blocker\] Add Go\n- \[cover-letter\] Name the company/);
+    assert.match(b, /\[resume\] The owner said no/);
+    assert.doesNotMatch(b, /old note/);
+    for (let i = 0; i < 12; i++) kit = addOwnerNote(kit, 'resume', `n${i}`, 'x');
+    assert.equal(kit.ownerNotes.length, 10);
 });

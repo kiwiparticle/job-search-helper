@@ -777,7 +777,7 @@ test('Rewrite on the resume row sends the reviser and the note', async () => {
 
 test("suggested changes: the owner's yes and no go with that piece's rewrite, after the typed note", async () => {
     localStorage.clear();
-    const changes = [{ change: 'Add .NET Core', piece: 'resume' }, { change: 'Cut the Vite bullet', piece: 'resume' }, { change: 'Name the company', piece: 'cover-letter' }];
+    const changes = [{ change: 'Add .NET Core', piece: 'resume' }, { change: 'Cut the Vite bullet', piece: 'resume', blocker: true }, { change: 'Name the company', piece: 'cover-letter' }];
     const base = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (url, init) => (String(url) === '/api/kit?key=acme-staff'
         ? new Response(JSON.stringify({ kit: { ...acmeRow, state: { changes, reviews: [{ model: 'codex', at: 'T1' }] } }, files: acmeFiles }))
@@ -788,6 +788,7 @@ test("suggested changes: the owner's yes and no go with that piece's rewrite, af
     await userEvent.click(within(card.getByRole('group', { name: 'Cut the Vite bullet' })).getByRole('button', { name: 'No' }));
     await userEvent.click(within(card.getByRole('group', { name: 'Name the company' })).getByRole('button', { name: 'Yes' }));
     expect(within(card.getByRole('group', { name: 'Add .NET Core' })).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true');
+    expect(card.getByRole('group', { name: 'Cut the Vite bullet' }).textContent).toContain('Must fix');
     await userEvent.click(within(screen.getByRole('group', { name: 'Resume' })).getByRole('button', { name: 'Rewrite…' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Note for the model'), 'plainer summary');

@@ -29,7 +29,7 @@ type KitResult = {
     readyAt?: string;
     changes?: Change[];
 };
-type Change = { change: string; piece: 'resume' | 'cover-letter'; model?: string };
+type Change = { change: string; piece: 'resume' | 'cover-letter'; model?: string; blocker?: boolean };
 type Decisions = Record<string, 'yes' | 'no'>;
 
 // Yes and no on the latest review's suggested changes. Kept in this browser until the next review replaces the changes.
@@ -62,15 +62,15 @@ function SuggestedChanges({ changes, decisions, decide }: { changes: Change[]; d
     return (
         <section className="card" aria-label="Suggested changes">
             <h3>Suggested changes</h3>
-            <p className="meta">Say yes or no, then Rewrite that piece. The writer decides any you leave alone.</p>
+            <p className="meta">Say yes or no, then Rewrite that piece. The writer decides any you leave alone. Only Must fix items stop it being ready to send.</p>
             {PIECE_LABEL.map(([piece, label]) => {
-                const mine = changes.filter((c) => c.piece === piece);
+                const mine = changes.filter((c) => c.piece === piece).sort((a, b) => Number(!!b.blocker) - Number(!!a.blocker));
                 return !!mine.length && (
                     <div key={piece} className="stack">
                         <h5>{label}</h5>
                         {mine.map((c) => (
                             <div key={c.change} className="row" role="group" aria-label={c.change}>
-                                <span>{c.change}</span>
+                                <span>{c.blocker && <b>Must fix: </b>}{c.change}</span>
                                 {(['yes', 'no'] as const).map((v) => (
                                     <button key={v} type="button" className="chip" aria-pressed={decisions[c.change] === v} onClick={() => decide(c.change, v)}>{v === 'yes' ? 'Yes' : 'No'}</button>
                                 ))}

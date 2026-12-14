@@ -144,6 +144,7 @@ jobs:
           COMPANY: ${{ inputs.company }}
           ROLE: ${{ inputs.role }}
           PIECE: ${{ inputs.piece }}
+          NOTE: ${{ inputs.note }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
@@ -160,6 +161,8 @@ jobs:
             [ "$last" -lt 9 ] || { echo "Limit reached ($f-9)."; exit 1; }
             head -c 60000 "$RUNNER_TEMP/fin/revised.md" > "$kit/$f-$((last + 1)).md"
             env -u CLOUDFLARE_API_TOKEN bin/render-kit.sh "$kit"
+            # The note (with the owner's yes and no on suggested changes) goes to the next review.
+            node bin/kit-note.js "$kit/kit.json" "${PIECE:-resume}" || exit 1
             # Actions runs bash -e: capture the code inside the if, or 75 ends the step.
             if node bin/kit-save.js "$key" "$kit"; then exit 0; else rc=$?; fi
             [ "$rc" = 75 ] || exit 1
