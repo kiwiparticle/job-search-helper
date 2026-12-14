@@ -46,7 +46,7 @@ test('kit titles name the piece', () => {
     expect(KIT_REVIEW.title?.(kctx)).toBe('Get feedback + questions');
     expect(kitRevise('cover-letter').title?.(kctx)).toBe('Rewrite the cover letter from feedback');
     expect(kitAdd('cover-letter', false).title?.(kctx)).toBe('Write the cover letter');
-    expect(kitAdd('answers', true).title?.(kctx)).toBe('Write a new version of the form answers');
+    expect(kitAdd('answers', true).title?.(kctx)).toBe('Rewrite the form answers');
 });
 
 test('runSearch body', () => {

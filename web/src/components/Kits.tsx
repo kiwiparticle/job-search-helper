@@ -330,8 +330,8 @@ export function KitPage() {
                     <span className="meta">{draftNo ? `Draft ${draftNo}${draftAt ? `, saved ${whenText(new Date(draftAt))}` : ''}` : 'None yet'}</span>
                     <div className="row">
                         {ctx && draftNo > 0 && <OpenAction def={kitRevise('resume')} ctx={ctx} onDone={started}>Rewrite…</OpenAction>}
-                        {preview('resume.docx', 'Preview')}
                         {download('resume.docx', 'Download')}
+                        {preview('resume.docx', 'Preview')}
                     </div>
                 </div>
                 <div className="kit-piece" role="group" aria-label="Cover letter">
@@ -339,15 +339,15 @@ export function KitPage() {
                     <span className="meta">{letterNo ? `Version ${letterNo}` : 'None yet'}</span>
                     <div className="row">
                         {ctx && (letterNo ? <OpenAction def={kitRevise('cover-letter')} ctx={ctx} onDone={started}>Rewrite…</OpenAction> : <OpenAction def={kitAdd('cover-letter', false)} ctx={ctx} onDone={started}>Write…</OpenAction>)}
-                        {letterNo > 0 && preview('cover-letter.docx', 'Preview')}
                         {letterNo > 0 && download('cover-letter.docx', 'Download')}
+                        {letterNo > 0 && preview('cover-letter.docx', 'Preview')}
                     </div>
                 </div>
                 <div className="kit-piece" role="group" aria-label="Form answers">
                     <h3>Form answers</h3>
                     <span className="meta">{answersNo ? `Version ${answersNo}` : 'None yet'}</span>
                     <div className="row">
-                        {ctx && <OpenAction def={kitAdd('answers', answersNo > 0)} ctx={ctx} onDone={started}>{answersNo ? 'Write new version…' : 'Write…'}</OpenAction>}
+                        {ctx && <OpenAction def={kitAdd('answers', answersNo > 0)} ctx={ctx} onDone={started}>{answersNo ? 'Rewrite…' : 'Write…'}</OpenAction>}
                         {answersNo > 0 && download('answers.md', 'Download')}
                     </div>
                 </div>

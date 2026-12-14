@@ -129,8 +129,8 @@ export const kitRevise = (piece: 'resume' | 'cover-letter'): ActionDef => ({
 });
 
 export const kitAdd = (piece: 'cover-letter' | 'answers', again: boolean): ActionDef => ({
-    ...kitAction('kitAdd', again ? 'Write new version…' : 'Write…'),
-    title: () => `Write ${again ? 'a new version of the' : 'the'} ${PIECE_NAME[piece]}`,
+    ...kitAction('kitAdd', again ? 'Rewrite…' : 'Write…'),
+    title: () => `${again ? 'Rewrite' : 'Write'} the ${PIECE_NAME[piece]}`,
     tip: again ? `Write the ${PIECE_NAME[piece]} again from scratch. The current one stays in the folder.` : `Write the ${PIECE_NAME[piece]} for this job.`,
     params: [
         { kind: 'choice', name: 'drafter', label: 'Who writes', options: KIT_MODELS, default: 'claude' },
