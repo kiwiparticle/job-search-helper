@@ -145,6 +145,9 @@ export type Schedule = Record<string, { days: number[] | null; hours: number[] }
 export const useSchedule = (): Schedule =>
     useQuery({ queryKey: ['schedule'], queryFn: () => getJson<Schedule>('data/schedule.json').then(cleanSchedule, () => ({})), staleTime: Infinity }).data ?? {};
 
+export const usePassReasons = () =>
+    useQuery({ queryKey: ['pass-reasons'], queryFn: () => getApi<Record<string, string>>('/api/pass-reasons'), staleTime: 60_000 });
+
 export const useThread = (company: string) =>
     useQuery({ queryKey: ['thread', company], queryFn: () => getApi<{ messages: unknown[] }>(`/api/thread?company=${encodeURIComponent(company)}`) });
 

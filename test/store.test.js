@@ -140,3 +140,13 @@ test('loadAll with a cache reads only rows changed since, and matches a full rea
     await assert.rejects(writeRows(cached, { companies: [{ id: 'a', version: 1, record: { n: 9 } }] }), stale);
     assert.equal(mem.size, 0, 'a stale write clears the cache');
 });
+
+test('writeRows writes pass_reasons in the batch', async () => {
+    const db = await fresh();
+    await writeRows(db, { passReasons: [{ postingId: 'p1', run: 'r1', reason: 'old', at: 'T1' }] });
+    await writeRows(db, { passReasons: [{ postingId: 'p1', run: 'r2', reason: 'new', at: 'T2' }, { postingId: 'p2', run: 'r2', reason: 'x', at: 'T2' }] });
+    const { results } = await db.prepare('SELECT posting_id, run, reason, at FROM pass_reasons ORDER BY posting_id').all();
+    assert.deepEqual(results.map((r) => ({ ...r })), [{ posting_id: 'p1', run: 'r2', reason: 'new', at: 'T2' }, { posting_id: 'p2', run: 'r2', reason: 'x', at: 'T2' }]);
+    await assert.rejects(writeRows(db, { companies: [{ id: 'k', version: 5, record: {} }], passReasons: [{ postingId: 'p3', run: 'r', reason: 'z', at: 'T' }] }), stale);
+    assert.equal((await db.prepare('SELECT 1 FROM pass_reasons WHERE posting_id = ?').bind('p3').first()), null);
+});

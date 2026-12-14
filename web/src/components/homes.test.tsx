@@ -19,15 +19,21 @@ let companies: Company[] = [];
 let postings: Posting[] = [];
 const posts: Record<string, unknown>[] = [];
 const reads: string[][] = []; // markRead calls, kept out of `posts`
+let passReasons: Record<string, string> = {};
+let requested: string[] = [];
 let seenNew: string[] = []; // the `seen` table's New marks, shared by every page load as on the server
 beforeEach(() => {
     posts.length = 0;
     reads.length = 0;
+    passReasons = {};
+    requested = [];
     seenNew = ['older']; // not a first visit: no seeding marks in `posts`
     registry = {};
     tune = [];
     activeRuns = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+        requested.push(url);
+        if (url === '/api/pass-reasons') return new Response(JSON.stringify(passReasons));
         if (init?.method === 'POST') {
             const body = JSON.parse(String(init.body));
             if (body.type === 'markRead') { seenNew = [...seenNew, ...body.ids]; reads.push(body.ids); return new Response('{"ok":true}'); }
@@ -630,6 +636,19 @@ test('Passed jobs: role link, Posting, the company under it, amber pay under the
     expect(within(cell.querySelector('.co') as HTMLElement).getByRole('link', { name: 'Pass Co' })).toHaveAttribute('href', '/companies/pass');
     expect(cell.querySelector('.kind')).toBeNull();
     expect(screen.getByText('$140K - $165K')).toHaveClass('low');
+});
+
+test('Passed shows the reason from /api/pass-reasons and fetches no report', async () => {
+    companies = [company({ name: 'Pass Co', key: 'pass', stance: '' })];
+    postings = [
+        posting({ id: 'pp', companyKey: 'pass', role: 'Passed Role', modelSays: 'pass', wasLead: false, lastRun: '2026-11-10-daily', runs: ['2026-11-10-daily'] }),
+        posting({ id: 'pq', companyKey: 'pass', leadKey: 'other', role: 'Other Role', modelSays: 'pass', wasLead: false }),
+    ];
+    passReasons = { pp: 'Pay is far under the floor.' };
+    wrap(<PassedPage />, '/passed');
+    expect(await screen.findByText('Pay is far under the floor.')).toBeInTheDocument();
+    expect(screen.getAllByText('—')).toHaveLength(1);
+    expect(requested.filter((u) => u.includes('runs/'))).toEqual([]);
 });
 
 test('New lists Flagged first with the latest note', async () => {

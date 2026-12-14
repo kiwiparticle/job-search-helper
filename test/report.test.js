@@ -491,6 +491,20 @@ test('25 unknown companies between patches and finds: exactly 20 created, the re
     assert.deepEqual(JSON.parse(readFileSync(join(runDir, 'report.json'), 'utf8')).notes, report.notes);
 });
 
+test('finishRun stores a pass reason', async () => {
+    const r = await repo();
+    const runDir = join(r, 'runs', '2026-11-13-daily');
+    await prepareRun(db, r, runDir, 'daily', '2026-11-13');
+    const c = { company: 'Ostrander', role: 'Staff Engineer', url: 'https://jobs.lever.co/ostrander/2b1f1e2a-1111-4222-8333-444455556666', verdict: 'Skip', summary: 'Pay is far under the floor.' };
+    model(runDir, 'claude', { 'status.txt': 'ok', 'candidates.json': JSON.stringify([c]), 'ledger-patch.json': '[]' });
+    model(runDir, 'codex', { 'status.txt': 'failed' });
+    await finishRun(db, r, runDir, '2026-11-13T06:12:00Z');
+    const [p] = await readPostings();
+    assert.equal(p.modelSays, 'pass');
+    const { results } = await db.prepare('SELECT * FROM pass_reasons').all();
+    assert.deepEqual(results.map((r) => ({ ...r })), [{ posting_id: p.id, run: '2026-11-13-daily', reason: 'Pay is far under the floor.', at: '2026-11-13T06:12:00Z' }]);
+});
+
 test('recoverDropped adds what the limit dropped, once, and leaves companies a later run made alone', async () => {
     const r = await repo();
     const runDir = join(r, 'runs', '2026-11-13-culture');

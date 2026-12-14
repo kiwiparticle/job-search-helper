@@ -1,11 +1,9 @@
-import { useQueries } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 
-import { getJson } from '../api';
-import { opinionsOf, useModels } from '../models';
-import { isSweepRun, useAct, useFloor, usePassed } from '../data';
+import { useModels } from '../models';
+import { useAct, useFloor, usePassed, usePassReasons } from '../data';
 import { belowFloor, companyLine, dayText } from '../format';
-import type { Company, Posting, Report } from '../model';
+import type { Company, Posting } from '../model';
 import { PostingLink, RichText, Pay } from '../text';
 import { CompanyLink } from './CompanyLink';
 import { Decide } from './Decide';
@@ -26,20 +24,8 @@ export function PassedPage() {
     // The Filtered chip lists roles the sweep filter (data/sweep-filter.json) passed on, with its reason.
     const jobs = show === 'filtered' ? filtered : show === 'review' ? reviewSuggested : [...modelJobs].sort((a, b) => Number(worthAnotherLook(b.p)) - Number(worthAnotherLook(a.p)));
 
-    // The reason lives only in the run reports (postings are slim), so read the runs that judged the shown jobs.
-    // `runs` lists the search runs that judged it; a sweep rewrites lastRun daily and has no report, so sweep names are left out.
-    const judgedIn = (p: Posting) => [...new Set([...(p.runs ?? []).slice(-2).reverse(), p.lastRun, p.firstRun])].filter((r) => r && !isSweepRun(r));
-    const runs = [...new Set(postings.filter((p) => p.modelSays === 'pass').flatMap(judgedIn))];
-    const reports = useQueries({ queries: tab === 'jobs' ? runs.map((run) => ({ queryKey: ['report', run], queryFn: () => getJson<Report>(`runs/${run}/report.json`), staleTime: Infinity, retry: false })) : [] });
-    const byRun = new Map(runs.map((run, i) => [run, reports[i]?.data]));
-    const reasonOf = (p: Posting) => {
-        for (const run of judgedIn(p)) {
-            const lead = [...(byRun.get(run)?.nearMisses ?? []), ...(byRun.get(run)?.leads ?? [])].find((l) => l.key === p.leadKey);
-            const note = lead && opinionsOf(lead).find(([, v]) => v.note)?.[1].note;
-            if (note) return String(note);
-        }
-        return reports.some((r) => r.isPending) ? 'Loading…' : '—';
-    };
+    const reasons = usePassReasons().data ?? {};
+    const reasonOf = (p: Posting) => reasons[p.id] ?? '—';
 
     if (isPending) return <p className="empty">Loading…</p>;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;

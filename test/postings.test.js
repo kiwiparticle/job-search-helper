@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attachRun, findKind } from '../lib/postings.js';
+import { attachRun, findKind, passReasonRows } from '../lib/postings.js';
 import { blankCompany } from '../lib/companies.js';
 
 const gh = (n) => `https://boards.greenhouse.io/acme/jobs/${n}`;
@@ -210,4 +210,22 @@ test('a search that changes a saved job records the update; rewording and unsave
     let u = go(empty, '2026-12-01-daily', [lead({ pay: '', fit: 3 })]);
     u = go(u, '2026-12-02-daily', [lead({ pay: '$200k', fit: 5 })]);
     assert.equal(u.postings[0].update, undefined);
+});
+
+test('passReasonRows picks first note, skips leads and noteless', () => {
+    const post = (id, leadKey, over = {}) => ({ id, leadKey, lastRun: 'r1', modelSays: 'pass', ...over });
+    const posts = [
+        post('a', 'ka'), post('b', 'kb'), post('c', 'kc'), post('d', 'kd', { modelSays: 'lead' }), post('e', 'ke', { lastRun: 'r0' }), post('f', 'kf'),
+    ];
+    const leads = [
+        { key: 'ka', opinions: { claude: { verdict: 'Skip', note: '' }, codex: { verdict: 'Skip', note: 'Codex says no pay' } } },
+        { key: 'kb', claude: { verdict: 'Skip', note: 'Old-shape claude' }, codex: { note: 'later' } },
+        { key: 'kc', opinions: { claude: { verdict: 'Skip' } } },
+        { key: 'kd', claude: { note: 'lead, not pass' } },
+        { key: 'ke', claude: { note: 'other run' } },
+    ];
+    assert.deepEqual(passReasonRows(posts, leads, 'r1', 'T'), [
+        { postingId: 'a', run: 'r1', reason: 'Codex says no pay', at: 'T' },
+        { postingId: 'b', run: 'r1', reason: 'Old-shape claude', at: 'T' },
+    ]);
 });
