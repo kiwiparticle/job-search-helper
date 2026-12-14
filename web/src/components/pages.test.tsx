@@ -652,6 +652,28 @@ test('a kit with a cover letter offers Rewrite on its row and posts the piece', 
     expect(posts).toEqual([{ type: 'kitRevise', company: 'Acme', role: 'Staff Engineer', reviser: 'claude', note: '', piece: 'cover-letter' }]);
 });
 
+test('kit activity lists versions and reviews newest first, loading times on open', async () => {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+        const u = String(url);
+        if (path(u) === 'applications/acme-staff') return new Response('[{"name":"draft-1.md"},{"name":"draft-2.md"},{"name":"cover-letter-1.md"},{"name":"resume.docx"}]');
+        if (path(u) === 'applications/acme-staff/kit.json') return new Response('{"reviews":[{"model":"codex","at":"2026-11-22T12:00:00Z"}]}');
+        if (u.endsWith('&when=1')) {
+            const at = { 'draft-1.md': '2026-11-20T12:00:00Z', 'cover-letter-1.md': '2026-11-21T12:00:00Z', 'draft-2.md': '2026-11-23T12:00:00Z' }[path(u.replace('&when=1', '')).split('/').pop()!];
+            if (at) return new Response(JSON.stringify({ at }));
+        }
+        return base(url, init);
+    });
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    const summary = await screen.findByText('Activity (4)');
+    await userEvent.click(summary);
+    const items = () => within(summary.closest('details')!).getAllByRole('listitem');
+    await waitFor(() => expect(items().map((li) => li.querySelector('.meta')!.textContent)).not.toContain('…'));
+    expect(items().map((li) => li.textContent!.slice(li.querySelector('.meta')!.textContent!.length).trim())).toEqual([
+        'Resume rewritten, version 2', 'Feedback from Codex', 'Cover letter written', 'Resume written',
+    ]);
+});
+
 test('asking from the kit page sends the job and the kit', async () => {
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     await userEvent.click(await within(await screen.findByRole('region', { name: 'Ask about this job' })).findByRole('button', { name: 'Ask about this job' }));

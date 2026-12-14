@@ -246,6 +246,35 @@ export const topNotes = (md: string): string => {
 };
 const newestOf = (names: string[], piece: string) => Math.max(0, ...names.map((f) => Number(new RegExp(`^${piece}-(\\d)\\.md$`).exec(f)?.[1] ?? 0)));
 
+const PIECE_NAMES: [string, string][] = [['draft', 'Resume'], ['cover-letter', 'Cover letter'], ['answers', 'Form answers']];
+const stamp = (at: string) => new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+
+// Each saved version and each review, newest first. Closed by default: a version's time is a GitHub call, so they load on open.
+function KitLog({ dir, files, reviews }: { dir: string; files: string[]; reviews: { model: string; at: string }[] }) {
+    const versions = PIECE_NAMES.flatMap(([base, label]) => files.flatMap((f) => {
+        const n = Number(new RegExp(`^${base}-(\\d+)\\.md$`).exec(f)?.[1] ?? 0);
+        return n ? [{ file: f, n, text: n === 1 ? `${label} written` : `${label} rewritten, version ${n}` }] : [];
+    }));
+    const [times, setTimes] = useState<Record<string, string> | null>(null);
+    if (!versions.length && !reviews.length) return null;
+    const open = () => {
+        if (times) return;
+        setTimes({});
+        Promise.all(versions.map(async (v) => [v.file, await fetch(`${dataUrl(`${dir}/${v.file}`)}&when=1`).then((r) => r.json()).then((j) => j.at as string).catch(() => '')] as const))
+            .then((pairs) => setTimes(Object.fromEntries(pairs)));
+    };
+    const rows = [
+        ...versions.map((v) => ({ key: v.file, at: times?.[v.file] ?? '', text: v.text })),
+        ...reviews.map((r, i) => ({ key: `review-${i}`, at: r.at, text: `Feedback from ${who(r.model)}` })),
+    ].sort((a, b) => b.at.localeCompare(a.at));
+    return (
+        <details className="kit-log" onToggle={(e) => (e.currentTarget.open ? open() : undefined)}>
+            <summary>Activity ({rows.length})</summary>
+            <ul>{rows.map((r) => <li key={r.key}><span className="meta">{r.at ? stamp(r.at) : times && !Object.keys(times).length ? '…' : ''}</span> {r.text}</li>)}</ul>
+        </details>
+    );
+}
+
 export function KitPage() {
     const { name = '' } = useParams();
     const dir = `applications/${name}`;
@@ -308,8 +337,7 @@ export function KitPage() {
                         <PostingLink url={meta.url} text="Open posting" />
                         {company && <CompanyLink company={company}>Open company</CompanyLink>}
                     </p>
-                    <p className="sub">{kit.reviewer ? `${who(kit.drafter)} drafted, ${who(kit.reviewer)} reviewed. ${kit.rounds ?? '?'} rounds.` : `${who(meta.drafter)} drafted, no critique.`}</p>
-                    {!!kit.reviews?.length && <p className="sub">{kit.reviews.map((r) => `${who(r.model)} reviewed it ${new Date(r.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`).join(' ')}</p>}
+                    <KitLog dir={dir} files={files} reviews={kit.reviews ?? []} />
                 </div>
                 <div className="row">
                     {/* Only what this kit asked for: meta.pieces lists it. */}

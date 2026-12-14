@@ -446,6 +446,10 @@ table.list tr.link-row:hover { background: var(--hover); }
 /* Run form: vertical picker */
 
 
+.kit-log { margin-top: var(--s2); font-size: 14px; color: var(--muted); }
+.kit-log > summary { cursor: pointer; width: fit-content; }
+.kit-log ul { list-style: none; margin: var(--s1) 0 0; padding: 0; max-height: 9rem; overflow-y: auto; }
+.kit-log li .meta { display: inline-block; min-width: 11rem; }
 .kit-pieces { display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
 .kit-piece { display: grid; grid-template-columns: 9rem minmax(0, 14rem) 1fr; gap: var(--s3); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
 .kit-piece h3 { margin: 0; }
