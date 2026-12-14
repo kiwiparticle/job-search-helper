@@ -147,6 +147,19 @@ test('nav shows counts', async () => {
     expect(screen.getByRole('link', { name: /Jobs\s*1/ })).toBeInTheDocument();
 });
 
+test('Master resume counts the open answers waiting to be added, not merged, merging or skipped ones', async () => {
+    const fact = (id: string, status: string) => ({ id, text: 'x', at: '2026-12-01T00:00:00Z', status });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        if (url.startsWith('/api/supplement')) return new Response(lines([fact('a', 'open'), fact('b', 'open'), fact('c', 'merged'), fact('d', 'merging'), fact('e', 'dismissed')]));
+        if (url === '/api/activity') return new Response(JSON.stringify({ runs: [] }));
+        if (url === '/api/companies') return new Response(lines(data));
+        if (url === '/api/postings') return new Response(lines(postings));
+        return new Response('[]');
+    }));
+    open('/new');
+    expect(await screen.findByRole('link', { name: /^Master resume\s*2$/ })).toBeInTheDocument();
+});
+
 test('a route whose component throws shows the error screen, not a blank page', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     const Boom = () => { throw new Error('boom'); };

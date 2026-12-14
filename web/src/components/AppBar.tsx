@@ -3,7 +3,7 @@ import { ModelsDialog } from './ModelsDialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
-import { useActiveRuns, useActivity, useSeen, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns } from '../data';
+import { useActiveRuns, useActivity, useSeen, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns, useSupplement } from '../data';
 import { pageTitle } from '../pageTitle';
 import { searchAll } from '../search';
 import { githubTrouble } from '../api';
@@ -127,10 +127,13 @@ export function AppShell() {
     const { rows: jobRows } = useJobs();
     const passed = usePassed();
     const { data: kits = [] } = useKits();
+    const { data: facts = [] } = useSupplement();
     const counts = {
         jobs: jobRows.length,
         applications: companies.filter((c) => c.applications.length).length,
         companies: companies.filter((c) => c.stance).length,
+        // Answers waiting on the Master page to be added; none shows no count.
+        master: facts.filter((f) => f.status === 'open').length || undefined,
     };
     const [modelsOpen, setModelsOpen] = useState(false);
     const client = useQueryClient();
@@ -174,7 +177,7 @@ export function AppShell() {
                         {item('/runs', 'Runs')}
                         <StatusLink />
                         {item('/activity', 'Activity')}
-                        {item('/master', 'Master resume')}
+                        {item('/master', 'Master resume', counts.master, true)}
                         {item('/settings', 'Settings')}
                         <button type="button" className="nav-button" onClick={() => setModelsOpen(true)}>Models…</button>
                     </div>
