@@ -30,6 +30,11 @@ Pieces to write: {{PIECES}}.
 
 **Read-through.** When the resume is done, read it top to bottom once, the way a hiring manager would, and rewrite every bullet that fails one of these: it starts with what the owner did, not with what a product was; each sentence holds one idea, not facts joined on with "and"; nothing is there only to fit a keyword (keywords that don't fit a plain sentence belong in Skills); no two bullets say the same thing; the summary doesn't repeat a bullet word for word. Then run the page count again.
 
-**Notes for the owner.** Put a short HTML comment at the very top of the resume and of the cover letter, `<!-- Notes: ... -->`, written to the owner in plain words: the framing choices you made and why, anything you'd change if the rules or the master allowed it, a fact you wished you had (a question for them), and anything about the job itself worth knowing (a red flag, a reason it fits unusually well). Up to 5 short lines. The kit page shows it; the .docx doesn't. Skip what's obvious.
+**Notes for the owner.** Put a short HTML comment at the very top of the resume and of the cover letter, `<!-- Notes: ... -->`, for the owner to skim. One line per point, at most 5 lines, each under 15 words, plain words. Start each line with its label:
+- `Changed:` a change they'd want to know about
+- `Skipped:` a requested change you didn't make, and why in a few words
+- `Job:` a red flag, or a reason it fits unusually well
+- `Question:` a fact you wished you had, asked as one direct question
+Leave out a label with nothing to say. Skip what's obvious. The kit page shows it; the .docx doesn't.
 
 Write only those files.
