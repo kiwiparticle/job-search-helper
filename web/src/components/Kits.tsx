@@ -447,7 +447,7 @@ export function KitPage() {
             {meta.company && (
                 <section className="section" aria-label="Ask about this job">
                     <h3>Ask about this job</h3>
-                    <AskPanel company={meta.company} postingId={meta.postingId} role={meta.role} kit={name} open />
+                    <AskPanel company={meta.company} postingId={meta.postingId} role={meta.role} kit={name} open folded />
                 </section>
             )}
             {meta.company && <Working company={meta.company} role={meta.role} />}

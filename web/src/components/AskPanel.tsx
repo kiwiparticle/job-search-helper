@@ -31,7 +31,8 @@ function exchanges(messages: Message[]) {
 
 // The per-company conversation: thread, proposals, and the Ask button. `open` drops the fold (the job pane's Ask tab holds nothing else).
 // With a job (postingId, role) or a kit, new questions are about that job: the model also gets its posting, write-up and kit.
-export function AskPanel({ company, open, postingId, role, kit }: { company: string; open?: boolean; postingId?: string; role?: string; kit?: string }) {
+// `folded` starts every exchange closed (the kit page, where the pieces matter more than the thread).
+export function AskPanel({ company, open, folded, postingId, role, kit }: { company: string; open?: boolean; folded?: boolean; postingId?: string; role?: string; kit?: string }) {
     const toast = useToast();
     const client = useQueryClient();
     const [messages, setMessages] = useState<Message[] | null>(null);
@@ -80,9 +81,9 @@ export function AskPanel({ company, open, postingId, role, kit }: { company: str
                 {error ? <p className="meta">{error}</p>
                     : !messages ? <p className="meta">Loading…</p>
                         : !messages.length ? <p className="meta">{postingId || kit ? 'No questions yet. Ask whether it’s ready to send, or anything else.' : `No questions about ${name} yet. Ask one above.`}</p>
-                            // Newest first; only the newest starts open. The question is the header, click it to fold.
+                            // Newest first; only the newest starts open, unless folded. The question is the header, click it to fold.
                             : exchanges(messages).reverse().map((x, n) => x.q
-                                ? <details key={x.i} className="exchange" open={n === 0}>
+                                ? <details key={x.i} className="exchange" open={!folded && n === 0}>
                                     <summary>
                                         <span className="exchange-q">{x.q.text}</span>
                                         <span className="exchange-meta">

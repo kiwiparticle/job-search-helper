@@ -93,6 +93,14 @@ describe('AskPanel', () => {
         expect(cards.map((d) => [d.querySelector('.exchange-q')?.textContent, d.open])).toEqual([['Newer?', true], ['Older?', false]]);
     });
 
+    test('folded starts every question closed', async () => {
+        thread = [{ by: 'owner', text: 'Older?' }, { by: 'claude', text: 'Old answer' }, { by: 'owner', text: 'Newer?' }, { by: 'claude', text: 'New answer' }];
+        const { container } = wrap(<AskPanel company="Ostrander" open folded />);
+        await screen.findByText('Newer?');
+        const cards = [...container.querySelectorAll('details.exchange')] as HTMLDetailsElement[];
+        expect(cards.map((d) => d.open)).toEqual([false, false]);
+    });
+
     test('answers render Markdown: lists, and bare URLs as host links', async () => {
         thread = [{ by: 'owner', text: 'Q?' }, { by: 'claude', text: '- see https://www.builtin.com/jobs.\n- `code` and [docs](https://example.com)' }];
         wrap(<AskPanel company="Ostrander" open />);
