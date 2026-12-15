@@ -11,7 +11,7 @@ test('defaults and assignment budgets are bounded, including tiny query budgets'
     assert.equal(SEARCH_DEFAULTS.maxCandidates, 20);
     assert.equal(normalizeSearchSettings({ maxCandidates: 999 }).maxCandidates, 20);
     const d = prepareDiscovery({ workflow: 'daily', settings: { maxQueries: 3, maxCandidates: 5 } });
-    assert.equal(d.assignments[0].name, 'EdSurge');
+    assert.equal(d.assignments[0].name, 'Ed-tech boards');
     assert.equal(d.assignments.reduce((n, a) => n + a.maxQueries, 0), 3);
     assert.equal(d.budget.maxCandidates, 5);
     assert.ok(d.assignments.every(a => a.maxQueries > 0));
