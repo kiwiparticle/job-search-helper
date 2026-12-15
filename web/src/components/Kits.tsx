@@ -490,6 +490,10 @@ export function DocPreview() {
     const { name = '', file = '' } = useParams();
     const box = useRef<HTMLDivElement>(null);
     const [error, setError] = useState('');
+    const [fitZoom, setFitZoom] = useState(1);
+    const [picked, setZoom] = useState<number | null>(null); // null: fit the window
+    const zoom = picked ?? fitZoom;
+    const step = (d: number) => setZoom(Math.min(3, Math.max(0.3, Math.round((zoom + d) * 10) / 10)));
     useEffect(() => {
         if (!NAME_RE.test(name) || !/^(resume|cover-letter)\.docx$/.test(file)) { setError('No such file.'); return; }
         document.title = `${file.replace('.docx', '')} preview · Job search`;
@@ -498,7 +502,7 @@ export function DocPreview() {
             const b = box.current;
             const page = b?.querySelector<HTMLElement>('section.docx');
             if (!b?.parentElement || !page) return;
-            b.style.zoom = String(Math.min(1, (b.parentElement.clientWidth - 16) / page.offsetWidth));
+            setFitZoom(Math.min(1, (b.parentElement.clientWidth - 16) / page.offsetWidth));
         };
         let alive = true;
         (async () => {
@@ -509,5 +513,17 @@ export function DocPreview() {
         addEventListener('resize', fit);
         return () => { alive = false; removeEventListener('resize', fit); };
     }, [name, file]);
-    return <div className="docx-host">{error ? <p className="empty">{error}</p> : <div ref={box} />}</div>;
+    return (
+        <div className="docx-host">
+            {error ? <p className="empty">{error}</p> : <>
+                <div className="docx-zoom" role="toolbar" aria-label="Zoom">
+                    <button type="button" aria-label="Zoom out" onClick={() => step(-0.1)}>−</button>
+                    <span aria-live="polite">{Math.round(zoom * 100)}%</span>
+                    <button type="button" aria-label="Zoom in" onClick={() => step(0.1)}>+</button>
+                    <button type="button" onClick={() => setZoom(null)} disabled={picked === null}>Fit</button>
+                </div>
+                <div ref={box} style={{ zoom }} />
+            </>}
+        </div>
+    );
 }
