@@ -152,6 +152,8 @@ table.checks tr.differs th, table.checks tr.differs td { background: var(--amber
 .exchange-q { font-family: var(--font-head); font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .exchange:not([open]) .exchange-q { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .exchange-meta { font-size: var(--fs-small); color: var(--muted); }
+.exchange-head { display: grid; padding: var(--s3) var(--s4); }
+.exchange-pending { border-style: dashed; }
 .exchange-body { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--rule); }
 .answer-by { margin: 0 0 var(--s1); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
 .md-text { overflow-wrap: anywhere; line-height: 1.55; }
@@ -464,6 +466,8 @@ table.list tr.link-row:hover { background: var(--hover); }
 /* The .docx preview window: Word-style pages on gray. Page text stays black whatever the site theme is. */
 .docx-host { min-height: 100vh; background: #e5e5e5; }
 .docx-host .docx-wrapper { background: #e5e5e5; padding: var(--s5) 0; }
+.docx-zoom { position: sticky; top: 0; z-index: 1; display: flex; justify-content: center; align-items: center; gap: var(--s2); padding: var(--s2); background: var(--surface); border-bottom: 1px solid var(--rule); }
+.docx-zoom span { min-width: 5ch; text-align: center; font-variant-numeric: tabular-nums; }
 .docx-host .docx-wrapper > section.docx { color: #000; background: #fff; box-shadow: 0 0 6px rgba(0, 0, 0, .25); }
 
 /* Expandable sections that must look clickable: a button-like row with a chevron. */

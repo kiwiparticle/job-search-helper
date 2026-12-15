@@ -117,6 +117,16 @@ describe('AskPanel', () => {
         expect(posts).toEqual([{ type: 'ask', company: '*', model: 'both', question: 'Where should I focus?' }]);
     });
 
+    test('the question just sent shows as a placeholder until its answers arrive', async () => {
+        wrap(<AskPage />);
+        await screen.findByText(/No questions about the search yet/);
+        await typeQuestion(await openAsk(), 'Where should I focus?');
+        const card = await screen.findByRole('status');
+        expect(card).toHaveTextContent('Where should I focus?');
+        expect(card).toHaveTextContent(/answers take a few minutes/);
+        expect(screen.queryByText(/No questions about the search yet/)).toBeNull();
+    });
+
     test('has no inline textarea; the dialog asks with Both by default', async () => {
         wrap(<AskPanel company="Ostrander" />);
         await userEvent.click(await screen.findByRole('button', { name: /Conversation/ }));

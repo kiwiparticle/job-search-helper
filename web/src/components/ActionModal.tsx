@@ -23,7 +23,7 @@ export function useDirectPost(ctx: Ctx) {
 }
 
 // One dialog for every registry action: its text params, then the model fields when it asks for them.
-export function ActionModal({ def, ctx, onClose, onDone, finalFocus }: { def: ActionDef; ctx: Ctx; onClose: () => void; onDone?: () => void; finalFocus?: RefObject<HTMLElement | null> }) {
+export function ActionModal({ def, ctx, onClose, onDone, finalFocus }: { def: ActionDef; ctx: Ctx; onClose: () => void; onDone?: (values: Record<string, string>) => void; finalFocus?: RefObject<HTMLElement | null> }) {
     const id = useId();
     const act = useAct();
     const { fields, pick } = useSearchModels(ctx.workflow ?? def.workflow);
@@ -65,7 +65,7 @@ export function ActionModal({ def, ctx, onClose, onDone, finalFocus }: { def: Ac
         if (sending) return;
         setSending(true);
         try {
-            if (await act(def.body(ctx, clean, pick), def.done(ctx, clean, label))) { onDone?.(); onClose(); }
+            if (await act(def.body(ctx, clean, pick), def.done(ctx, clean, label))) { onDone?.(clean); onClose(); }
         } finally { setSending(false); }
     };
     const onSubmit = (e: React.FormEvent) => { e.preventDefault(); submit(); };

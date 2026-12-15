@@ -6,7 +6,7 @@ import { Button } from './ui';
 
 // A button that opens one registry action's modal. Disabled per def.disabled while a run for this role is active.
 export function OpenAction({ def, ctx, children, className, onDone, busyText }: {
-    def: ActionDef; ctx: Ctx; children: ReactNode; className?: string; onDone?: () => void; busyText?: string;
+    def: ActionDef; ctx: Ctx; children: ReactNode; className?: string; onDone?: (values: Record<string, string>) => void; busyText?: string;
 }) {
     const [open, setOpen] = useState(false);
     const working = useWorking(ctx.company, ctx.role, true);

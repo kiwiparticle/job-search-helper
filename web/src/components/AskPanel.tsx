@@ -37,6 +37,8 @@ export function AskPanel({ company, open, folded, postingId, role, kit }: { comp
     const client = useQueryClient();
     const [messages, setMessages] = useState<Message[] | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // The question just sent: the run saves it with its answers, so until then the thread doesn't have it.
+    const [pending, setPending] = useState<Message | null>(null);
     const name = company === GENERAL ? 'the search' : company;
     const asking = useWorking(company).some((l) => l.startsWith('Answering a question'));
     const { label } = useModels();
@@ -47,7 +49,7 @@ export function AskPanel({ company, open, folded, postingId, role, kit }: { comp
         try { setMessages(await getThread(company)); setError(null); } catch (e) { setError((e as Error).message); }
     }, [company]);
     const was = useRef(false);
-    useEffect(() => { was.current = false; setMessages(null); setError(null); refresh(); }, [refresh]);
+    useEffect(() => { was.current = false; setMessages(null); setError(null); setPending(null); refresh(); }, [refresh]);
 
     // The ask run ends: re-fetch, and say so only when an answer actually arrived.
     useEffect(() => {
@@ -56,10 +58,11 @@ export function AskPanel({ company, open, folded, postingId, role, kit }: { comp
             const before = count.current;
             getThread(company).then((t) => {
                 if (!live) return;
+                setPending(null);
                 setMessages(t);
                 setError(null);
                 if (before !== null && t.length > before) { toast(`Answer in for ${name}.`); client.invalidateQueries({ queryKey: ['companies'] }); }
-            }).catch(() => {});
+            }).catch(() => live && setPending(null));
         }
         was.current = asking;
         return () => { live = false; };
@@ -72,15 +75,23 @@ export function AskPanel({ company, open, folded, postingId, role, kit }: { comp
             <MarkdownText text={m.text} />
         </div>
     );
-    const ask = <OpenAction def={ASK} ctx={{ company, postingId, role, kit }} className="primary">{postingId || kit ? 'Ask about this job' : 'Ask a question'}</OpenAction>;
+    const ask = <OpenAction def={ASK} ctx={{ company, postingId, role, kit }} className="primary" onDone={(v) => setPending({ by: 'owner', text: v.question, at: new Date().toISOString() })}>{postingId || kit ? 'Ask about this job' : 'Ask a question'}</OpenAction>;
 
     const body = (
         <>
             {ask}
             <div className="thread">
+                {pending && (
+                    <div className="exchange exchange-pending" role="status">
+                        <div className="exchange-head">
+                            <span className="exchange-q">{pending.text}</span>
+                            <span className="exchange-meta"><span className="pulse" aria-hidden="true" />{asking ? 'Answering' : 'Starting'}… answers take a few minutes</span>
+                        </div>
+                    </div>
+                )}
                 {error ? <p className="meta">{error}</p>
                     : !messages ? <p className="meta">Loading…</p>
-                        : !messages.length ? <p className="meta">{postingId || kit ? 'No questions yet. Ask whether it’s ready to send, or anything else.' : `No questions about ${name} yet. Ask one above.`}</p>
+                        : !messages.length ? !pending && <p className="meta">{postingId || kit ? 'No questions yet. Ask whether it’s ready to send, or anything else.' : `No questions about ${name} yet. Ask one above.`}</p>
                             // Newest first; only the newest starts open, unless folded. The question is the header, click it to fold.
                             : exchanges(messages).reverse().map((x, n) => x.q
                                 ? <details key={x.i} className="exchange" open={!folded && n === 0}>
