@@ -21,7 +21,7 @@ const brindle = { company: 'Brindle Health', role: 'Senior Software Engineer, Fu
 const cartwheel = { company: 'Cartwheel Engine', role: 'Staff Software Engineer', url: 'https://jobs.ashbyhq.com/cartwheel/x', verdict: 'Human review needed', note: 'Slack responsiveness flag.', questions: ['On-call cadence?'] };
 
 test('Lanternby and Lanternby, Inc. are one company', () => assert.ok(sameCompany('Lanternby', 'Lanternby, Inc.')));
-test('descriptive words keep companies apart', () => assert.ok(!sameCompany('CAI Software', 'CAI Technologies')));
+test('descriptive words keep companies apart', () => assert.ok(!sameCompany('Acme Software', 'Acme Technologies')));
 test('alias form matches either side', () => assert.ok(sameCompany('Initech / Globex', 'Globex')));
 test('different companies do not match', () => assert.ok(!sameCompany('Ferncrest Healthcare', 'Lanternby Software')));
 test('companyKey ignores case and punctuation', () => assert.equal(companyKey('Classgrove.world'), companyKey('CLASSGROVE WORLD')));
