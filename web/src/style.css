@@ -410,7 +410,7 @@ table.list tr.link-row:hover { background: var(--hover); }
 
 /* Job panel: header facts line, verdicts, actions menu, grouped checks */
 .facts-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s4); }
-.facts-line button.link { padding: 0; font: inherit; }
+.facts-line button.link { padding: 0; font: inherit; color: var(--action); font-weight: 600; } /* violet like the page's other links, so it reads as clickable */
 .facts-line b { color: var(--ink-2); font-weight: 600; }
 .verdict-box { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--rule-strong); border-radius: var(--r-panel); overflow: hidden; }
 .verdict-box .v { padding: var(--s3) var(--s4); display: grid; gap: var(--s1); align-content: start; min-width: 0; }
