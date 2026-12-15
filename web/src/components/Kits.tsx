@@ -260,6 +260,9 @@ export function KitsPage() {
 }
 
 // Questions the reviewers want answered. An answer becomes a fact every later kit, review and revision may use.
+// Questions from before kinds existed: one that opens like "Did you…" and offers no alternatives reads as yes-no. Other… still opens the text box.
+const YES_NO = /^(did|do|does|have|has|had|are|is|was|were|can|could|would|will)\b(?!.*\bor\b)/i;
+const kindOf = (q: Question) => q.kind ?? (YES_NO.test(q.question) ? 'yes-no' : undefined);
 const HINT: Record<string, string> = { short: 'A sentence or two', example: 'One short example: what you did, where, the result' };
 function Questions({ kitName, questions }: { kitName: string; questions: Question[] }) {
     const act = useAct();
@@ -270,7 +273,7 @@ function Questions({ kitName, questions }: { kitName: string; questions: Questio
     const open = questions.filter((q) => !facts.some((f) => f.kit === kitName && f.question === q.question.trim().slice(0, 400)));
     if (!open.length) return null;
     const save = (q: Question, text: string) => act({ type: 'addSupplement', text, question: q.question, kit: kitName }, 'Saved. Your next review or revision will use it.');
-    const choices = (q: Question) => q.kind === 'yes-no' ? ['Yes', 'No']
+    const choices = (q: Question) => kindOf(q) === 'yes-no' ? ['Yes', 'No']
         : q.kind === 'pick' && Array.isArray(q.options) ? q.options.filter((o): o is string => typeof o === 'string' && !!o.trim()).slice(0, 6) : [];
     return (
         <section className="card" aria-label="Questions for you">
@@ -310,7 +313,7 @@ function Questions({ kitName, questions }: { kitName: string; questions: Questio
     );
 }
 
-type KitData = { meta: Meta; kit: KitResult; files: { name: string; at: string }[]; savedAt: Record<string, string>; notes: { piece: string; text: string; questions: string[] }[] };
+type KitData = { meta: Meta; kit: KitResult; files: { name: string; at: string }[]; savedAt: Record<string, string>; notes: { piece: string; text: string; questions: Question[] }[] };
 
 // The writer's notes: the HTML comments at the top of a draft. The .docx leaves them out.
 export const topNotes = (md: string): string => {
@@ -323,12 +326,17 @@ export const topNotes = (md: string): string => {
     return out.filter(Boolean).join('\n');
 };
 // A `Question:` line in the notes goes to the questions card, where it can be answered.
-const QUESTION_LINE = /^\s*(?:-\s*)?`?Question(?: for you)?:`?\s*/i;
+// `Question (pick: A / B / C):` gives it a kind, as a reviewer's question has.
+const QUESTION_LINE = /^\s*(?:-\s*)?`?Question(?: for you)?(?:\s*\(\s*([\w-]+)\s*:?\s*([^)]*)\))?:`?\s*/i;
+const noteQuestion = (line: string): Question => {
+    const m = QUESTION_LINE.exec(line)!;
+    return { question: line.slice(m[0].length).trim(), ...(m[1] && { kind: m[1].toLowerCase() }), ...(m[2] && { options: m[2].split('/').map((o) => o.trim()) }) };
+};
 export const splitNotes = (text: string) => {
     const lines = text.split('\n');
     return {
         text: lines.filter((l) => !QUESTION_LINE.test(l)).join('\n').trim(),
-        questions: lines.filter((l) => QUESTION_LINE.test(l)).map((l) => l.replace(QUESTION_LINE, '').trim()).filter(Boolean),
+        questions: lines.filter((l) => QUESTION_LINE.test(l)).map(noteQuestion).filter((q) => q.question),
     };
 };
 const newestOf = (names: string[], piece: string) => Math.max(0, ...names.map((f) => Number(new RegExp(`^${piece}-(\\d+)\\.md$`).exec(f)?.[1] ?? 0)));
@@ -486,7 +494,7 @@ export function KitPage() {
                     )}
                     {/* A piece rewritten since the last review has had its changes applied: hide them until the next review. */}
                     <SuggestedChanges changes={(kit.changes ?? []).filter((c) => !(Date.parse(savedAt[c.piece === 'resume' ? 'draft' : 'cover-letter']) > Date.parse(lastReview)))} decisions={decisions} decide={decide} />
-                    <Questions kitName={name} questions={[...(kit.questions ?? []), ...notes.flatMap((x) => x.questions.map((question) => ({ question, why: `The writer asked, for the ${x.piece.toLowerCase()}.` })))]} />
+                    <Questions kitName={name} questions={[...(kit.questions ?? []), ...notes.flatMap((x) => x.questions.map((q) => ({ ...q, why: `The writer asked, for the ${x.piece.toLowerCase()}.` })))]} />
                     {!!kit.truth?.length && (
                         <section className="card disputed"><h3>Claims not in your master resume</h3><ul className="plain">{kit.truth.map((t) => <li key={t}>{t}</li>)}</ul></section>
                     )}

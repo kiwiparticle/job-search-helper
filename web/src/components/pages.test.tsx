@@ -757,6 +757,22 @@ test("the writer's questions move from the notes to the questions card", async (
     expect(notes.textContent).not.toContain('Figma');
 });
 
+test("a writer's question can say how to answer it; an old one that reads yes-no gets Yes and No", async () => {
+    acmeFiles = files('draft-1.md');
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+        if (String(url) === '/api/kit-file?key=acme-staff&name=draft-1.md') return new Response('<!-- Notes: Question (pick: Daily / Weekly): how often did you deploy?\nQuestion (example): a Figma file you made?\nQuestion: Did you lead the move? -->\n# Name');
+        return base(url, init);
+    });
+    kitQuestions = [{ question: 'Is Go or Rust better for you?' }];
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    const pick = await screen.findByRole('group', { name: 'Answers to: how often did you deploy?' });
+    expect(within(pick).getAllByRole('button').map((b) => b.textContent)).toEqual(['Daily', 'Weekly', 'Other…', 'Skip']);
+    expect(screen.getByLabelText('Your answer to: a Figma file you made?')).toHaveAttribute('placeholder', 'One short example: what you did, where, the result');
+    expect(screen.getByRole('group', { name: 'Answers to: Did you lead the move?' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Your answer to: Is Go or Rust better for you?')).toBeInTheDocument();
+});
+
 test('Mark applied is a button that posts the old body', async () => {
     companies = [company({ name: 'Acme' })];
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');

@@ -38,7 +38,7 @@ Pieces to write: {{PIECES}}.
 - `Changed:` a change they'd want to know about
 - `Skipped:` a requested change you didn't make, and why in a few words
 - `Job:` a red flag, or a reason it fits unusually well
-- `Question:` a fact you wished you had, asked as one direct question
+- `Question:` a fact you wished you had, asked as one direct question. Say how the owner answers in brackets when it fits: `Question (yes-no):`, `Question (pick: A / B / C):` with 2 to 6 short choices, `Question (short):` for a sentence or two, `Question (example):` for one short example. Prefer yes-no or pick.
 Leave out a label with nothing to say. Skip what's obvious. The kit page shows it; the .docx doesn't.
 
 Write only those files.
