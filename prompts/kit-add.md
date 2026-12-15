@@ -18,7 +18,11 @@ Read:
 
 **Voice.** Write like a person telling a hiring manager what they did. Plain, specific sentences: what you built, for whom, what changed. No buzzwords, no jargon where an everyday word works, no piles of keywords in sentences.
 
-- **cover-letter** → `{{OUT}}/cover-letter.md`. Under 300 words, plain and specific, no flattery.
+**Letter read-through.** Read the cover letter top to bottom against the guidelines' Cover letter section and rewrite what fails it: the first sentence is the work, not "I'm applying"; at most two achievements; the sentences vary in length and don't pile up commas; the why-hire-me paragraph names one need from the posting; the close is a specific offer, not "I'd like to talk about".
+
+**Whole-file pass.** Last, read the letter once more as one piece. It should sound like one person talking, not like assembled parts. Make sure each paragraph leads into the next, that no fact appears twice, and that it backs up the resume without repeating it. Fix what doesn't hang together.
+
+- **cover-letter** → `{{OUT}}/cover-letter.md`. Follow the guidelines' Cover letter section. It's the owner talking, more casual than the resume. No flattery. If a before fact or a personal reason would help and you don't have one, ask for it in a `Question:` note.
 - **answers** → `{{OUT}}/answers.md`. Answer each application question found in the posting, each under 150 words.
 
 **Notes for the owner.** Put a short HTML comment at the very top of the cover letter (not the answers, which are pasted as they are), `<!-- Notes: ... -->`, for the owner to skim. One line per point, at most 5 lines, each under 15 words, plain words. Start each line with its label:
