@@ -17,7 +17,7 @@ import { JobPanel } from './JobPage';
 import { Decide } from './Decide';
 import { TuneBox } from './TuneBox';
 import { RecoveryProgress } from './RecoveryProgress';
-import { Button } from './ui';
+import { Button, Check } from './ui';
 import { Popover } from '@base-ui/react/popover';
 import { Tabs } from '@base-ui/react/tabs';
 import { Collapsible } from '@base-ui/react/collapsible';
@@ -45,6 +45,9 @@ type Found ={ item: NewItem; id: string; company: Company; posting?: Posting };
 const CLOSED_KEY = 'new-closed-fit';
 const readClosed = () => { try { return new Set<string>(JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '[]')); } catch { return new Set<string>(); } };
 const fitRank = (found: Found) => fitIndex(found.posting?.fit);
+// Unread only: remembered on this device. Only these tabs have unread rows; the rest ignore it.
+const UNREAD_KEY = 'new-unread-only';
+const UNREAD_KINDS: string[] = ['lead', 'recovered', 'updated', 'unjudged', 'gone'];
 
 const goneEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, goneAt: posting!.goneAt });
 const updateEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, update: posting!.update!.run });
@@ -159,6 +162,17 @@ export function NewPage() {
     const seenData = useSeen().data;
     const seen = useMemo(() => (seenData?.new.length ? new Set(seenData.new) : null), [seenData]);
     const markReadAll = useMarkRead();
+    // Flagged and Applying rows carry no unread dot, so they don't count either.
+    const isUnread = ({ item, posting }: Found) => Boolean(posting && seen && !seen.has(posting.id) && item.kind !== 'applying' && !(item.kind === 'flagged' && !item.watched));
+    const [unreadOnly, setUnreadOnlyState] = useState(() => { try { return localStorage.getItem(UNREAD_KEY) === '1'; } catch { return false; } });
+    // Rows opened while Unread only is on stay listed until the owner leaves the page, so the list doesn't jump.
+    const [kept, setKept] = useState<Set<string>>(() => new Set());
+    const setUnreadOnly = (on: boolean) => {
+        setUnreadOnlyState(on);
+        setKept(new Set());
+        try { localStorage.setItem(UNREAD_KEY, on ? '1' : '0'); } catch { /* private window */ }
+    };
+    const shows = (r: Found) => !unreadOnly || !UNREAD_KINDS.includes(r.item.kind) || isUnread(r) || kept.has(r.id);
     const seeded = useRef(false);
     const item = params.get('item');
     const open = params.get('open') === '1';
@@ -192,7 +206,7 @@ export function NewPage() {
     });
     // Rows in a folded fit bucket are off screen: not picked, not stepped through.
     const bucketed = (t: string) => ['lead', 'recovered'].includes(t) && rows.some((r) => r.item.kind === t && r.posting?.fit != null);
-    const tabIds = (t: string) => (t === 'saved' ? savedIds : rows.filter((r) => r.item.kind === t && !(bucketed(t) && closedFit.has(FIT_LABEL[fitRank(r)]))).map((r) => r.id));
+    const tabIds = (t: string) => (t === 'saved' ? savedIds : rows.filter((r) => r.item.kind === t && shows(r) && !(bucketed(t) && closedFit.has(FIT_LABEL[fitRank(r)]))).map((r) => r.id));
     const tabOf = (id: string | null) => (id ? tabs.find((t) => tabIds(t).includes(id)) : undefined);
     const lastTab = useRef('');
     const tab = tabOf(item) ?? (params.get('tab') && tabs.includes(params.get('tab')!) ? params.get('tab')! : tabs.includes(lastTab.current) ? lastTab.current : tabs[0] ?? '');
@@ -223,8 +237,6 @@ export function NewPage() {
         seeded.current = true;
         markReadAll('new', all.slice(0, 3000));
     });
-    // Flagged and Applying rows carry no unread dot, so they don't count either.
-    const isUnread = ({ item, posting }: Found) => Boolean(posting && seen && !seen.has(posting.id) && item.kind !== 'applying' && !(item.kind === 'flagged' && !item.watched));
     const markRead = (id?: string) => {
         if (!id || !seen || seen.has(id)) return;
         markReadAll('new', [id]);
@@ -234,6 +246,7 @@ export function NewPage() {
 
     const select = (id: string, postingId?: string) => {
         markRead(postingId);
+        if (unreadOnly) setKept((prev) => new Set(prev).add(id));
         // Narrow: the item opens as its own screen, a new history entry, so Back returns to the list.
         if (isNarrow()) { pushed.current = true; setParams({ item: id, open: '1' }); }
         else setParams({ item: id }, { replace: true });
@@ -332,20 +345,23 @@ export function NewPage() {
                                 {tabs.map((t) => {
                                     const label = t === 'saved' ? 'Saved' : GROUPS.find(([k]) => k === t)![1];
                                     const n = t === 'saved' ? shown.reduce((n, { group }) => n + group.roles.length, 0) : tabIds(t).length;
-                                    const unread = rows.filter((r) => r.item.kind === t && isUnread(r)).length;
+                                    // With Unread only on, the count already is the unread count.
+                                    const unread = unreadOnly && UNREAD_KINDS.includes(t) ? 0 : rows.filter((r) => r.item.kind === t && isUnread(r)).length;
                                     return <Tabs.Tab key={t} value={t} className="seg-tab">{label}<span className="n">{n}{unread > 0 && <span className="bucket-unread" title={`${unread} unread`}> ({unread})</span>}</span></Tabs.Tab>;
                                 })}
                             </Tabs.List>
                             {tabs.map((t) => {
                                 const [kind, , why] = GROUPS.find(([k]) => k === t) ?? ['saved', 'Saved', 'Companies by their best saved role.'];
-                                const group = rows.filter((r) => r.item.kind === kind);
+                                const group = rows.filter((r) => r.item.kind === kind && shows(r));
+                                const unreadToggle = UNREAD_KINDS.includes(kind) && <Check checked={unreadOnly} onChange={setUnreadOnly}>Unread only</Check>;
                                 const aside = kind === 'unjudged' ? (judging ? <Button disabled>{judgingText(judging)}</Button> : <OpenAction def={JUDGE_ROLES} ctx={{ company: '', workflow: 'tracked' }}>Judge roles…</OpenAction>)
                                     : kind === 'lead' || kind === 'saved' ? <RecheckButton count={recheckCount} wideCount={recheckAll} running={rechecking} />
                                     : kind === 'gone' ? <ActionButton title="Acknowledge every taken-down posting in this list." action={() => markSeen(group)}>Mark all seen</ActionButton>
                                     : kind === 'updated' ? <ActionButton title="Clear every update in this list. The jobs stay saved." action={() => markUpdatesSeen(group)}>Mark all seen</ActionButton> : null;
                                 return (
                                     <Tabs.Panel key={t} value={t} className="seg-panel">
-                                        {(why || aside) && <div className="group-top">{why && <p className="small muted group-why">{why}</p>}{aside}</div>}
+                                        {(why || aside || unreadToggle) && <div className="group-top">{why && <p className="small muted group-why">{why}</p>}{(aside || unreadToggle) && <div className="row">{unreadToggle}{aside}</div>}</div>}
+                                        {unreadOnly && UNREAD_KINDS.includes(kind) && !group.length && <p className="empty small">Nothing unread here.</p>}
                                         {kind === 'saved' ? shown.map(({ group: g, company }) => <SavedBlock key={g.key} group={g} company={company} byId={byId} selId={selId} select={select} />)
                                             : kind === 'lead' || kind === 'recovered' ? <LeadBuckets group={group} row={queueRow} closed={closedFit} setOpen={setFitOpen} isUnread={isUnread} />
                                             : <ul className="queue">{group.map(queueRow)}</ul>}

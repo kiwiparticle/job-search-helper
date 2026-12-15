@@ -481,6 +481,30 @@ test('Unread: first visit marks existing jobs read, a job added later is unread 
     await waitFor(() => expect(document.querySelectorAll('.queue li.unread')).toHaveLength(0));
 });
 
+test('Unread only hides read leads; a lead opened under it stays until the page is left', async () => {
+    seenNew = [];
+    companies = [company()];
+    postings = [lead({ role: 'Old Role', firstRun: '2026-11-18-tracked-142633' })];
+    const first = wrap(<NewPage />);
+    await row(/Old Role/);
+    first.unmount();
+    postings = [...postings, lead({ id: 'p2', leadKey: 'k2', role: 'Fresh Role' }), lead({ id: 'p3', leadKey: 'k3', role: 'Other Fresh' })];
+    const view = wrap(<NewPage />);
+    await row(/Fresh Role/);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Unread only' }));
+    const list = () => screen.getByRole('region', { name: 'Waiting for you' });
+    expect(within(list()).queryByText('Old Role')).toBeNull();
+    expect(screen.getByRole('tab', { name: /Leads/ })).toHaveTextContent(/Leads2$/);
+    await userEvent.click(within(await row(/Fresh Role/)).getByRole('button', { name: /Fresh Role/ }));
+    await waitFor(() => expect(reads.at(-1)).toEqual(['p2']));
+    expect(within(list()).getByText('Fresh Role')).toBeInTheDocument(); // still listed while here
+    view.unmount();
+    wrap(<NewPage />);
+    await row(/Other Fresh/);
+    expect(list().querySelectorAll('.queue li')).toHaveLength(1); // remembered on; Fresh Role is read now
+    localStorage.removeItem('new-unread-only');
+});
+
 test('while a tracked run is active the Judge roles button gives way to a status line', async () => {
     fixture();
     activeRuns = [{ id: 1, workflow: 'search.yml', title: 'search tracked (judge all board roles, 4 more batches after this)', status: 'in_progress' }];

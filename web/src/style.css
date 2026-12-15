@@ -588,10 +588,11 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 .clamp1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* New: the queue's groups as a segmented control, then the open group's list. */
-.seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--r-panel); background: var(--surface); border: 1px solid var(--rule); }
-.seg-tab { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 32px; padding: 0 var(--s3); border: 0; border-radius: var(--r); background: transparent; color: var(--muted); font-weight: 600; }
+/* Tabs: natural width, left-aligned, wrapping like chips. Each looks like a button; the open one is outlined in purple. */
+.seg { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.seg-tab { flex: none; display: inline-flex; align-items: center; gap: var(--s2); min-height: 32px; padding: 0 var(--s3); border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); color: var(--ink-2); font-weight: 600; white-space: nowrap; }
 button.seg-tab:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
-.seg-tab[data-active] { background: var(--control); color: var(--ink); }
+.seg-tab[data-active] { background: var(--control); color: var(--ink); border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
 .seg-tab .n { font-weight: 500; color: var(--muted); }
 .seg-panel { display: flex; flex-direction: column; gap: var(--s3); padding-top: var(--s3); }
 .group-top { display: flex; align-items: flex-start; gap: var(--s3); }
