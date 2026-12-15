@@ -92,7 +92,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/trusted"; mkdir -p "$RUNNER_TEMP/trusted"; git archive HEAD | tar -x -C "$RUNNER_TEMP/trusted"
           TR="$RUNNER_TEMP/trusted"
           kit=$(node bin/kit-dir.js "$COMPANY" "$ROLE")
-          d=$(ls "$kit"/draft-[0-9].md 2>/dev/null | sort | tail -1 || true); test -n "$d" || { echo "No resume draft in $kit"; exit 1; }
+          d=$(ls "$kit"/draft-[0-9]*.md 2>/dev/null | sort -V | tail -1 || true); test -n "$d" || { echo "No resume draft in $kit"; exit 1; }
           work="$RUNNER_TEMP/add"; rm -rf "$work"; mkdir -p "$work"
           cp "$kit/posting.md" "$work/posting.md"; cp "$d" "$work/draft.md"
           export PIECES
@@ -153,8 +153,7 @@ jobs:
             rm -rf "$kit"; node bin/kit-export.js "$key" "$kit" || exit 1
             for p in ${PIECES//,/ }; do
               [ -s "$RUNNER_TEMP/fin/$p.md" ] || continue
-              last=$(ls "$kit/$p"-[0-9].md 2>/dev/null | sort | tail -1 | sed -E 's/.*-([0-9])\.md/\1/'); last=${last:-0}
-              [ "$last" -lt 9 ] || { echo "Limit reached ($p-9)."; exit 1; }
+              last=$(ls "$kit/$p"-[0-9]*.md 2>/dev/null | sort -V | tail -1 | sed -E 's/.*-([0-9]+)\.md/\1/'); last=${last:-0}
               head -c 60000 "$RUNNER_TEMP/fin/$p.md" > "$kit/$p-$((last + 1)).md"
             done
             # meta.json lists the pieces the kit has; add the new ones.

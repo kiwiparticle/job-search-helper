@@ -306,7 +306,7 @@ export const splitNotes = (text: string) => {
         questions: lines.filter((l) => QUESTION_LINE.test(l)).map((l) => l.replace(QUESTION_LINE, '').trim()).filter(Boolean),
     };
 };
-const newestOf = (names: string[], piece: string) => Math.max(0, ...names.map((f) => Number(new RegExp(`^${piece}-(\\d)\\.md$`).exec(f)?.[1] ?? 0)));
+const newestOf = (names: string[], piece: string) => Math.max(0, ...names.map((f) => Number(new RegExp(`^${piece}-(\\d+)\\.md$`).exec(f)?.[1] ?? 0)));
 
 const PIECE_NAMES: [string, string][] = [['draft', 'Resume'], ['cover-letter', 'Cover letter'], ['answers', 'Form answers']];
 const stamp = (at: string) => new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
