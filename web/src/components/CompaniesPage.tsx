@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useAct, useCompanies, useJobs, usePostings } from '../data';
-import { LinkRow } from './Tags';
+import { CompanyTags, LinkRow } from './Tags';
 import { Button, Choice } from './ui';
 import { Fingerprint, Score } from './JobsPage';
 import { RichText } from '../text';
@@ -39,15 +39,15 @@ export function CompaniesPage() {
     const [showAll, setShowAll] = useState(false);
     const filters = useCompanyFilters();
     // Per-company numbers, worked out once per data change, not on every keystroke or filter pick.
-    const { stats, postingCounts, monitoring } = useMemo(() => {
+    const { stats, postingsOf, monitoring } = useMemo(() => {
         const stats = new Map<string, { fit: number; jobs: number }>();
         for (const { company, posting } of jobs) {
             const s = stats.get(company.key) ?? { fit: -1, jobs: 0 };
             stats.set(company.key, { fit: Math.max(s.fit, posting.fit ?? -1), jobs: s.jobs + 1 });
         }
-        const postingCounts = new Map<string, number>();
-        for (const p of postings) postingCounts.set(p.companyKey, (postingCounts.get(p.companyKey) ?? 0) + 1);
-        return { stats, postingCounts, monitoring: monitoringStatuses(data ?? [], postings, new Date().toISOString()) };
+        const postingsOf = new Map<string, Posting[]>();
+        for (const p of postings) { const l = postingsOf.get(p.companyKey); if (l) l.push(p); else postingsOf.set(p.companyKey, [p]); }
+        return { stats, postingsOf, monitoring: monitoringStatuses(data ?? [], postings, new Date().toISOString()) };
     }, [data, postings, jobs]);
     if (isPending) return <p className="empty">Loading…</p>;
     if (isError) return <p className="empty" role="alert">Couldn't load. Reload to try again.</p>;
@@ -59,7 +59,7 @@ export function CompaniesPage() {
     // Best fit and count across the company's open jobs (the Jobs page's list).
     const fitOf = (c: Company) => stats.get(c.key)?.fit ?? -1;
     const fpOf = (c: Company) => fingerprintScore(c.fingerprint) ?? -1;
-    const postingCount = (c: Company) => postingCounts.get(c.key) ?? 0;
+    const postingCount = (c: Company) => postingsOf.get(c.key)?.length ?? 0;
     const key = (c: Company) => sort === 'fit' ? fitOf(c) : sort === 'fingerprint' ? fpOf(c) : sort === 'jobs' ? stats.get(c.key)?.jobs ?? 0 : postingCount(c);
 
     const all = (data ?? []).filter((c) => filters.test(c, fitOf(c) < 0 ? null : fitOf(c)));
@@ -92,7 +92,7 @@ export function CompaniesPage() {
                         <tbody>
                             {(showAll ? rows : rows.slice(0, FIRST)).map((c) => (
                                 <LinkRow key={c.key} to={`/companies/${c.key}`}>
-                                    <td><CompanyLink company={c}><strong>{c.name}</strong></CompanyLink></td>
+                                    <td><CompanyLink company={c}><strong>{c.name}</strong></CompanyLink> <CompanyTags company={c} postings={postingsOf.get(c.key) ?? NONE} /></td>
                                     <td className="small nowrap">{c.stance || 'Not placed'}</td>
                                     <td className="small clamp1 clamp1-cell"><RichText text={c.domain} /></td>
                                     <td className="small"><Score score={fitOf(c) < 0 ? null : fitOf(c)} /></td>
