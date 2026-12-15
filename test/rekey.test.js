@@ -30,8 +30,8 @@ test('moves a company, its job states and its postings to the new key', () => {
 });
 
 test('a taken key is a clash, not a write', () => {
-    const [g] = rekeyPlan([co('cai', 'CAI Technologies'), co('caitechnologies', 'CAI Technologies')], []);
-    assert.match(g.clash, /caitechnologies is taken/);
+    const [g] = rekeyPlan([co('acme', 'Acme Technologies'), co('acmetechnologies', 'Acme Technologies')], []);
+    assert.match(g.clash, /acmetechnologies is taken/);
 });
 
 test('rekeyStatements moves kits, their files, follow-ups and the thread; refuses a taken key', async () => {
