@@ -605,6 +605,7 @@ button.seg-tab:hover:not(:disabled) { background: var(--hover); color: var(--ink
 .bucket-toggle:not([data-panel-open])::before { content: "\25B8"; }
 .bucket-head .pips i { height: 11px; }
 .bucket-n { margin-left: auto; font-size: var(--fs-small); font-weight: 500; color: var(--muted); }
+.bucket-unread { color: var(--action); font-weight: 700; }
 .bucket-0 .bucket-head { color: #8FE6A0; border-color: #1F5A33; }
 .bucket-1 .bucket-head { color: #D0EAD4; border-color: #2E4A3A; }
 .bucket-3 .bucket-head, .bucket-4 .bucket-head { color: var(--ink-2); }

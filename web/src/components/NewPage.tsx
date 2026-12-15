@@ -49,16 +49,17 @@ const fitRank = (found: Found) => fitIndex(found.posting?.fit);
 const goneEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, goneAt: posting!.goneAt });
 const updateEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, update: posting!.update!.run });
 
-function LeadBuckets({ group, row, closed, setOpen }: { group: Found[]; row: (found: Found) => React.ReactNode; closed: Set<string>; setOpen: (name: string, open: boolean) => void }) {
+function LeadBuckets({ group, row, closed, setOpen, isUnread }: { group: Found[]; row: (found: Found) => React.ReactNode; closed: Set<string>; setOpen: (name: string, open: boolean) => void; isUnread: (found: Found) => boolean }) {
     if (group.every((f) => f.posting?.fit == null)) return <ul className="queue">{group.map(row)}</ul>;
     return FIT_LABEL.map((name, i) => {
         const rows = group.filter((f) => fitRank(f) === i);
         if (!rows.length) return null;
+        const unread = rows.filter(isUnread).length;
         return (
             <section key={name} className={`bucket bucket-${i}`} aria-label={name}>
                 <Collapsible.Root open={!closed.has(name)} onOpenChange={(o) => setOpen(name, o)}>
                     <h3 className="bucket-head">
-                        <Collapsible.Trigger className="bucket-toggle">{name}{i < 4 && <span className="pips" aria-hidden="true">{[0, 1, 2, 3, 4].map((p) => <i key={p} className={p < 5 - i ? "on" : undefined} />)}</span>}<span className="bucket-n">{rows.length}</span></Collapsible.Trigger>
+                        <Collapsible.Trigger className="bucket-toggle">{name}{i < 4 && <span className="pips" aria-hidden="true">{[0, 1, 2, 3, 4].map((p) => <i key={p} className={p < 5 - i ? "on" : undefined} />)}</span>}<span className="bucket-n">{rows.length}{unread > 0 && <span className="bucket-unread" title={`${unread} unread`}> ({unread})</span>}</span></Collapsible.Trigger>
                     </h3>
                     <Collapsible.Panel><ul className="queue">{rows.map(row)}</ul></Collapsible.Panel>
                 </Collapsible.Root>
@@ -222,6 +223,8 @@ export function NewPage() {
         seeded.current = true;
         markReadAll('new', all.slice(0, 3000));
     });
+    // Flagged and Applying rows carry no unread dot, so they don't count either.
+    const isUnread = ({ item, posting }: Found) => Boolean(posting && seen && !seen.has(posting.id) && item.kind !== 'applying' && !(item.kind === 'flagged' && !item.watched));
     const markRead = (id?: string) => {
         if (!id || !seen || seen.has(id)) return;
         markReadAll('new', [id]);
@@ -264,7 +267,7 @@ export function NewPage() {
                 </li>
             );
         }
-        const unread = Boolean(posting && seen && !seen.has(posting.id));
+        const unread = isUnread(found);
         // Leads can be saved from the list; the row is a button, so Save sits beside it, not inside.
         const canSave = Boolean(posting) && (found.item.kind === 'lead' || found.item.kind === 'recovered');
         return (
@@ -329,7 +332,8 @@ export function NewPage() {
                                 {tabs.map((t) => {
                                     const label = t === 'saved' ? 'Saved' : GROUPS.find(([k]) => k === t)![1];
                                     const n = t === 'saved' ? shown.reduce((n, { group }) => n + group.roles.length, 0) : tabIds(t).length;
-                                    return <Tabs.Tab key={t} value={t} className="seg-tab">{label}<span className="n">{n}</span></Tabs.Tab>;
+                                    const unread = rows.filter((r) => r.item.kind === t && isUnread(r)).length;
+                                    return <Tabs.Tab key={t} value={t} className="seg-tab">{label}<span className="n">{n}{unread > 0 && <span className="bucket-unread" title={`${unread} unread`}> ({unread})</span>}</span></Tabs.Tab>;
                                 })}
                             </Tabs.List>
                             {tabs.map((t) => {
@@ -343,7 +347,7 @@ export function NewPage() {
                                     <Tabs.Panel key={t} value={t} className="seg-panel">
                                         {(why || aside) && <div className="group-top">{why && <p className="small muted group-why">{why}</p>}{aside}</div>}
                                         {kind === 'saved' ? shown.map(({ group: g, company }) => <SavedBlock key={g.key} group={g} company={company} byId={byId} selId={selId} select={select} />)
-                                            : kind === 'lead' || kind === 'recovered' ? <LeadBuckets group={group} row={queueRow} closed={closedFit} setOpen={setFitOpen} />
+                                            : kind === 'lead' || kind === 'recovered' ? <LeadBuckets group={group} row={queueRow} closed={closedFit} setOpen={setFitOpen} isUnread={isUnread} />
                                             : <ul className="queue">{group.map(queueRow)}</ul>}
                                     </Tabs.Panel>
                                 );

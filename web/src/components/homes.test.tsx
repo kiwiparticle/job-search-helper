@@ -88,10 +88,10 @@ const addFilter = async (word: string) => { await userEvent.click(screen.getByRo
 const queueTabs = async () => within(await screen.findByRole('tablist', { name: 'Queue' })).getAllByRole('tab').map((t) => t.textContent);
 const openTab = async (name: RegExp) => userEvent.click(within(await screen.findByRole('tablist', { name: 'Queue' })).getByRole('tab', { name }));
 
-test('New shows its groups as tabs in order, each with a count', async () => {
+test('New shows its groups as tabs in order, each with a count and its unread', async () => {
     fixture();
     wrap(<NewPage />);
-    expect(await queueTabs()).toEqual(['Leads2', 'Not reviewed1', 'Taken down2', 'Proposals1', 'Saved2']);
+    expect(await queueTabs()).toEqual(['Leads2 (2)', 'Not reviewed1 (1)', 'Taken down2 (2)', 'Proposals1', 'Saved2']);
 });
 
 const savedFixture = () => {
@@ -112,7 +112,7 @@ const savedFixture = () => {
 test('New shows Saved grouped by company after the other groups, not counted in the nav', async () => {
     savedFixture();
     wrap(<NewPage />);
-    expect(await queueTabs()).toEqual(['Leads1', 'Saved2']);
+    expect(await queueTabs()).toEqual(['Leads1 (1)', 'Saved2']);
     await openTab(/^Saved/);
     const block = (await screen.findByRole('button', { name: /Sav Co/ })).closest('.saved-co') as HTMLElement;
     expect(block).toHaveTextContent('fp 4/5');
@@ -463,12 +463,18 @@ test('Unread: first visit marks existing jobs read, a job added later is unread 
     expect(await screen.findByText('Nov 18')).toBeInTheDocument();
     expect(document.querySelector('.queue li.unread')).toBeNull();
     view.unmount();
-    postings = [...postings, lead({ id: 'p2', leadKey: 'k2', role: 'Fresh Role', firstRun: '2026-11-19-tracked-100000' })];
+    postings = [...postings.map((p) => ({ ...p, fit: 4 })), lead({ id: 'p2', leadKey: 'k2', role: 'Fresh Role', firstRun: '2026-11-19-tracked-100000', fit: 4 })];
     wrap(<NewPage />);
     const fresh = await row(/Fresh Role/);
     expect(fresh).toHaveClass('unread');
+    // The fit bucket's head counts its unread rows beside the total.
+    const head = () => within(screen.getByRole('region', { name: 'Good fit' })).getByRole('button', { name: /^Good fit/ });
+    expect(head()).toHaveTextContent('2 (1)');
+    expect(screen.getByRole('tab', { name: /Leads/ })).toHaveTextContent('Leads2 (1)');
     await userEvent.click(within(fresh).getByRole('button', { name: /Fresh Role/ }));
     await waitFor(() => expect(fresh).not.toHaveClass('unread'));
+    expect(head()).toHaveTextContent(/2$/);
+    expect(screen.getByRole('tab', { name: /Leads/ })).toHaveTextContent(/Leads2$/);
     expect(reads).toEqual([['p1'], ['p2']]);
     // Another device (a fresh page load) reads the same marks.
     wrap(<NewPage />);
