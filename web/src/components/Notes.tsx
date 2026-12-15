@@ -22,15 +22,15 @@ export function Notes({ company, postingId }: { company: Company; postingId?: st
         act({ type: 'setNote', company: company.name, ...(postingId && { postingId }), ...(index !== undefined && { index, was }), note }, done);
     return (
         <div className="notes">
-            <Button type="button" title={`Your own notes on this ${what}. Models never change them.`} className="link small note-btn" onClick={() => setOpen('new')}>+ note</Button>
+            <Button type="button" title={`Your own notes on this ${what}. Models never change them.`} className="link link-action small note-btn" onClick={() => setOpen('new')}>+ note</Button>
             {notes.length > 0 && (
                 <ul className="notes-list">
                     {notes.map((n, i) => ({ n, i })).reverse().map(({ n, i }) => (
                         <li key={i} className="job-note">
                             <span className="muted small">{when(n)}</span>{' '}
                             <span className="pre">{n.text}</span>{' '}
-                            <Button type="button" className="link small" aria-label={`Edit note from ${when(n)}`} onClick={() => setOpen({ index: i, was: n.text })}>Edit</Button>{' '}
-                            <Button type="button" className="link small" aria-label={`Delete note from ${when(n)}`} onClick={() => { setOpen(null); setDropping({ index: i, was: n.text }); }}>Delete</Button>
+                            <Button type="button" className="link link-action small" aria-label={`Edit note from ${when(n)}`} onClick={() => setOpen({ index: i, was: n.text })}>Edit</Button>{' '}
+                            <Button type="button" className="link link-action small" aria-label={`Delete note from ${when(n)}`} onClick={() => { setOpen(null); setDropping({ index: i, was: n.text }); }}>Delete</Button>
                         </li>
                     ))}
                 </ul>

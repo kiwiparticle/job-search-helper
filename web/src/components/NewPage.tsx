@@ -371,7 +371,7 @@ export function NewPage() {
                         </Tabs.Root>
                     </div>
                     <div className="split-detail" key={selId}>
-                        <button type="button" className="link back-to-list" onClick={backToList}>← Back to the list</button>
+                        <button type="button" className="link link-action back-to-list" onClick={backToList}>← Back to the list</button>
                         {panel()}
                     </div>
                 </div>

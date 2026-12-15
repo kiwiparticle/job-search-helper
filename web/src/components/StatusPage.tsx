@@ -86,7 +86,7 @@ function FailedSearchers({ seen }: { seen: string | null }) {
                     <li key={r.run} className="run-failed-row">
                         <Link to={`/runs/${r.run}`}>{r.run}</Link>{' '}
                         <span className="muted small">{ago(r.finishedAt!)}</span>{' '}
-                        <button type="button" className="link status-seen" onClick={() => dismiss(r.run)}>Seen</button>
+                        <button type="button" className="link link-action status-seen" onClick={() => dismiss(r.run)}>Seen</button>
                         <ul className="run-why small">
                             {failedSearchers(r.models).map(([id, m]) => <li key={id}><strong>{label(id)}</strong> {m.status}{m.reason && <>: {m.reason}</>}</li>)}
                         </ul>

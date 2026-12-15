@@ -251,7 +251,7 @@ export function KitsPage() {
                         </div>
                     )
                     : <p className="empty">No kits yet. Start one with New kit or from a job.</p>}
-            {dropped > 0 && <Button className="link" onClick={() => setShowDropped((x) => !x)}>{showDropped ? 'Hide' : 'Show'} {dropped} not pursuing</Button>}
+            {dropped > 0 && <Button className="link link-action" onClick={() => setShowDropped((x) => !x)}>{showDropped ? 'Hide' : 'Show'} {dropped} not pursuing</Button>}
             {formOpen && <NewKitForm onStarted={(kit) => { setPending((x) => [kit, ...x]); setFormOpen(false); started(); }} />}
         </main>
     );

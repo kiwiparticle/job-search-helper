@@ -306,7 +306,7 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
                     {facts.map((f, i) => <Fact key={i} text={f} />)}
                     <FingerprintFact company={company} />
                     {company.lastChecked && <span>checked {dateOf(company.lastChecked) || company.lastChecked}</span>}
-                    {(!company.size || !company.founded) && fill('Fill in company facts', 'link')}
+                    {(!company.size || !company.founded) && fill('Fill in company facts', 'link link-action')}
                 </p>
                 {company.domain && <p className="meta"><RichText text={company.domain} /></p>}
             </header>
