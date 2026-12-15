@@ -18,13 +18,16 @@ const facts = [
     { id: 'tidy:T:3', tidy: 'drop', from: ['eeeee'], text: '', why: 'Says nothing.', at: 'T', status: 'proposed' },
 ];
 let posted: Record<string, unknown>[] = [];
+let runs: unknown[] = [];
 
 beforeEach(() => {
     posted = [];
+    runs = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === 'POST') { posted.push(JSON.parse(String(init.body))); return new Response(JSON.stringify({ ok: true })); }
         if (url.startsWith('/api/supplement')) return new Response(lines(facts));
         if (url.includes('master-sections.json')) return new Response(JSON.stringify(['Initech', 'Projects']));
+        if (url === '/api/status') return new Response(JSON.stringify({ runs }));
         if (url === '/api/activity') return new Response(JSON.stringify({ runs: [] }));
         if (url.startsWith('/api/companies') || url.startsWith('/api/postings')) return new Response('');
         return new Response('[]');
@@ -61,4 +64,11 @@ test('Keep as one fact sends acceptTidy with the edited text; Tidy answers start
     await waitFor(() => expect(posted).toContainEqual({ type: 'acceptTidy', id: 'tidy:T:1', mode: 'fact', text: 'Checked accessibility with keyboard testing.' }));
     fireEvent.click(screen.getByRole('button', { name: 'Tidy answers' }));
     await waitFor(() => expect(posted).toContainEqual({ type: 'run', workflow: 'tidy' }));
+});
+
+test('a tidy run in progress disables the button and says Tidying', async () => {
+    runs = [{ workflow: 'tidy-facts', title: 'tidy answers', status: 'in_progress' }];
+    open();
+    expect(await screen.findByRole('button', { name: 'Tidying…' })).toBeDisabled();
+    expect(screen.getByText(/Tidying your answers/)).toBeInTheDocument();
 });

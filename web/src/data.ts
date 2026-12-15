@@ -302,7 +302,7 @@ export function useActiveRuns(): ActiveRun[] {
     const was = useRef('');
     useEffect(() => {
         const now = new Set(ids.split('\n'));
-        if (was.current && was.current.split('\n').some((id) => !now.has(id))) for (const queryKey of [['companies'], ['postings'], ['kits'], ['recovery']]) client.invalidateQueries({ queryKey });
+        if (was.current && was.current.split('\n').some((id) => !now.has(id))) for (const queryKey of [['companies'], ['postings'], ['kits'], ['recovery'], ['supplement']]) client.invalidateQueries({ queryKey });
         was.current = ids;
     }, [ids, client]);
     return data;
@@ -370,6 +370,7 @@ export const useModelRuns = () => useQuery({ queryKey: ['model-runs'], queryFn: 
 
 // The posting check runs for every company at once, so a "Check" button anywhere waits on it.
 export const useChecking = () => useActiveRuns().some((r) => r.workflow === 'check-postings');
+export const useTidying = () => useActiveRuns().some((r) => r.workflow === 'tidy-facts');
 
 // What the owner has seen, shared by every device (table `seen`): posting ids opened on New, run folders whose failed
 // searchers were marked seen on Status, and when Status was last opened.

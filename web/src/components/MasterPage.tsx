@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Markdown from 'react-markdown';
 import { getJson, getText } from '../api';
 import { useQuery } from '@tanstack/react-query';
-import { useAct, useSupplement } from '../data';
+import { useAct, useSupplement, useTidying } from '../data';
 import type { SupplementEntry } from '../model';
 import { ActionButton, useConfirm } from '../toast';
 import { Choice, Fold } from './ui';
@@ -111,6 +111,7 @@ export function MasterPage() {
     const { data: facts = [], isPending } = useSupplement();
     const { data: sections = [] } = useSections();
     const act = useAct();
+    const tidying = useTidying();
     const [added, setAdded] = useState('');
     if (isPending) return <p className="empty">Loading…</p>;
     const { proposals, answers } = waiting(facts) as { proposals: SupplementEntry[]; answers: SupplementEntry[] };
@@ -124,7 +125,8 @@ export function MasterPage() {
             <div className="head">
                 <h1>Master</h1>
                 <p className="muted">Facts you supplied outside master-resume.md. Kits use them as true until you add one to the master or dismiss it.</p>
-                <ActionButton title="A model folds repeated answers into one fact each and sorts out the rest. You decide each below. No web search." action={() => act({ type: 'run', workflow: 'tidy' }, 'Tidying. Proposals show here in a few minutes.')}>Tidy answers</ActionButton>
+                <ActionButton title="A model folds repeated answers into one fact each and sorts out the rest. You decide each below. No web search." action={() => act({ type: 'run', workflow: 'tidy' }, 'Tidying. Proposals show here in a few minutes.')} disabled={tidying}>{tidying ? 'Tidying…' : 'Tidy answers'}</ActionButton>
+                {tidying && <p className="meta" role="status"><span className="pulse" aria-hidden="true" />Tidying your answers. Proposals show here in a few minutes.</p>}
             </div>
             <section className="card stack" aria-label="Add a fact">
                 <h3>Add a fact</h3>
