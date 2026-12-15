@@ -24,11 +24,13 @@ type KitResult = {
     drafter?: string; reviewer?: string; rounds?: number;
     reviews?: { model: string; at: string }[];
     truth?: string[];
-    questions?: { question: string; why?: string }[];
+    questions?: Question[];
     keywords?: { term: string; state: string }[];
     readyAt?: string;
     changes?: Change[];
 };
+// kind: how the owner answers (lib/kitReview.js readQuestion). A critique's kit.json isn't checked, so the page checks again.
+type Question = { question: string; why?: string; kind?: string; options?: unknown };
 type Change = { change: string; piece: 'resume' | 'cover-letter'; model?: string; blocker?: boolean };
 type Decisions = Record<string, 'yes' | 'no'>;
 
@@ -258,29 +260,52 @@ export function KitsPage() {
 }
 
 // Questions the reviewers want answered. An answer becomes a fact every later kit, review and revision may use.
-function Questions({ kitName, questions }: { kitName: string; questions: { question: string; why?: string }[] }) {
+const HINT: Record<string, string> = { short: 'A sentence or two', example: 'One short example: what you did, where, the result' };
+function Questions({ kitName, questions }: { kitName: string; questions: Question[] }) {
     const act = useAct();
     const { data: facts = [] } = useSupplement();
     const [drafts, setDrafts] = useState<Record<string, string>>({});
+    // Pick and yes-no questions whose text box the owner opened with Other….
+    const [typing, setTyping] = useState<Record<string, boolean>>({});
     const open = questions.filter((q) => !facts.some((f) => f.kit === kitName && f.question === q.question.trim().slice(0, 400)));
     if (!open.length) return null;
+    const save = (q: Question, text: string) => act({ type: 'addSupplement', text, question: q.question, kit: kitName }, 'Saved. Your next review or revision will use it.');
+    const choices = (q: Question) => q.kind === 'yes-no' ? ['Yes', 'No']
+        : q.kind === 'pick' && Array.isArray(q.options) ? q.options.filter((o): o is string => typeof o === 'string' && !!o.trim()).slice(0, 6) : [];
     return (
         <section className="card" aria-label="Questions for you">
             <h3>Questions for you</h3>
             <p className="meta">Your answer counts as true for every later kit, review and revision. It applies the next time you run one. Answer only what's true.</p>
-            {open.map((q) => (
-                <div key={q.question} className="stack">
-                    <p className="prose"><b>{q.question}</b></p>
-                    {q.why && <p className="meta">{q.why}</p>}
-                    <textarea rows={2} aria-label={`Your answer to: ${q.question}`} value={drafts[q.question] ?? ''} onChange={(e) => setDrafts({ ...drafts, [q.question]: e.target.value })}
-                        // Ctrl/⌘-Enter presses this question's Save answer (a no-op while it is disabled or busy).
-                        onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('.row button')?.click(); } }} />
-                    <div className="row">
-                        <ActionButton disabled={!(drafts[q.question] ?? '').trim()} title="Saved as a fact you supplied. You can merge it into your master resume from the Master page." action={() => act({ type: 'addSupplement', text: drafts[q.question].trim(), question: q.question, kit: kitName }, 'Saved. Your next review or revision will use it.')}>Save answer</ActionButton>
-                        <ActionButton title="Hides this question. Later reviews won't ask it again." action={() => act({ type: 'addSupplement', text: 'Skipped.', question: q.question, kit: kitName, skip: true }, 'Skipped.')}>Skip</ActionButton>
+            {open.map((q) => {
+                const opts = choices(q);
+                const buttons = opts.length >= 2;
+                const box = !buttons || typing[q.question];
+                const skip = <ActionButton title="Hides this question. Later reviews won't ask it again." action={() => act({ type: 'addSupplement', text: 'Skipped.', question: q.question, kit: kitName, skip: true }, 'Skipped.')}>Skip</ActionButton>;
+                return (
+                    <div key={q.question} className="stack">
+                        <p className="prose"><b>{q.question}</b></p>
+                        {q.why && <p className="meta">{q.why}</p>}
+                        {buttons && (
+                            <div className="row" role="group" aria-label={`Answers to: ${q.question}`}>
+                                {opts.map((o) => <ActionButton key={o} className="chip" title="Saves this as your answer." action={() => save(q, o)}>{o}</ActionButton>)}
+                                <button type="button" className="chip" aria-pressed={!!typing[q.question]} onClick={() => setTyping({ ...typing, [q.question]: !typing[q.question] })}>Other…</button>
+                                {!box && skip}
+                            </div>
+                        )}
+                        {box && (
+                            <div className="stack">
+                                <textarea rows={2} aria-label={`Your answer to: ${q.question}`} placeholder={HINT[q.kind ?? '']} value={drafts[q.question] ?? ''} onChange={(e) => setDrafts({ ...drafts, [q.question]: e.target.value })}
+                                    // Ctrl/⌘-Enter presses this question's Save answer (a no-op while it is disabled or busy).
+                                    onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('.row button')?.click(); } }} />
+                                <div className="row">
+                                    <ActionButton disabled={!(drafts[q.question] ?? '').trim()} title="Saved as a fact you supplied. You can merge it into your master resume from the Master page." action={() => save(q, drafts[q.question].trim())}>Save answer</ActionButton>
+                                    {skip}
+                                </div>
+                            </div>
+                        )}
                     </div>
-                </div>
-            ))}
+                );
+            })}
         </section>
     );
 }

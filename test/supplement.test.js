@@ -37,9 +37,9 @@ test('factsBlock uses every open and merging fact, oldest first, with no cap', (
     assert.equal(factsBlock(many).split('\n').length, 300, 'the 20,000-char dispatch cap once dropped the oldest answers');
 });
 
-test('readReview keeps up to five clean questions; mergeReviews dedupes them', () => {
+test('readReview keeps up to 10 clean questions; mergeReviews dedupes them', () => {
     const r = readReview(JSON.stringify({ keywords: [], truth: [], questions: [{ question: ' Redis? ', why: 'w' }, { question: '' }, 7, ...Array.from({ length: 9 }, (_, i) => ({ question: `q${i}` }))] }));
-    assert.equal(r.questions.length, 5);
+    assert.equal(r.questions.length, 10);
     assert.equal(r.questions[0].question, 'Redis?');
     const merged = mergeReviews({}, [{ model: 'claude', ...r }, { model: 'codex', keywords: [], truth: [], questions: [{ question: 'redis?' }] }], 'T');
     assert.equal(merged.questions.filter((q) => q.question.toLowerCase() === 'redis?').length, 1);

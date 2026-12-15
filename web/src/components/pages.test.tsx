@@ -21,7 +21,7 @@ let guardPosts = false;
 const posts: Record<string, unknown>[] = [];
 const path = (url: string) => decodeURIComponent(url.split('path=')[1] ?? '');
 let registry: unknown = null;
-let kitQuestions: { question: string }[] = [];
+let kitQuestions: { question: string; kind?: string; options?: unknown }[] = [];
 let activity: unknown[] = [];
 let status: { workflow: string; title: string; status: string; startedAt: string; url: string }[] = [];
 beforeEach(() => {
@@ -605,6 +605,31 @@ test('Ctrl-Enter in a question answer saves it', async () => {
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     await userEvent.type(await screen.findByLabelText('Your answer to: Led a migration?'), 'Yes, 2024{Control>}{Enter}{/Control}');
     await waitFor(() => expect(posts[0]).toMatchObject({ type: 'addSupplement', text: 'Yes, 2024', question: 'Led a migration?', kit: 'acme-staff' }));
+});
+
+test('a yes-no question saves with one click', async () => {
+    kitQuestions = [{ question: 'Used Kafka?', kind: 'yes-no' }];
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    expect(screen.queryByLabelText('Your answer to: Used Kafka?')).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'No' }));
+    await waitFor(() => expect(posts[0]).toMatchObject({ type: 'addSupplement', text: 'No', question: 'Used Kafka?', kit: 'acme-staff' }));
+});
+
+test('a pick question offers its options, and Other… opens the text box', async () => {
+    kitQuestions = [{ question: 'How often on call?', kind: 'pick', options: ['Weekly', 'Monthly', 7] }];
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    const group = await screen.findByRole('group', { name: 'Answers to: How often on call?' });
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Weekly', 'Monthly', 'Other…', 'Skip']);
+    await userEvent.click(within(group).getByRole('button', { name: 'Other…' }));
+    await userEvent.type(screen.getByLabelText('Your answer to: How often on call?'), 'Never{Control>}{Enter}{/Control}');
+    await waitFor(() => expect(posts[0]).toMatchObject({ type: 'addSupplement', text: 'Never', question: 'How often on call?' }));
+});
+
+test('a text question hints how much to write; a pick with one option falls back to text', async () => {
+    kitQuestions = [{ question: 'A Go project?', kind: 'example' }, { question: 'Remote?', kind: 'pick', options: ['Yes'] }];
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    expect(await screen.findByLabelText('Your answer to: A Go project?')).toHaveAttribute('placeholder', 'One short example: what you did, where, the result');
+    expect(screen.getByLabelText('Your answer to: Remote?')).toBeInTheDocument();
 });
 
 test('Skip on a question saves it as skipped', async () => {

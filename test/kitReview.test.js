@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readReview, mergeReviews, askedBlock, priorBlock, addOwnerNote } from '../lib/kitReview.js';
+import { readReview, readQuestion, mergeReviews, askedBlock, priorBlock, addOwnerNote } from '../lib/kitReview.js';
 
 test('readReview drops bad states and non-strings, and caps', () => {
     const r = readReview(JSON.stringify({ keywords: [{ term: 'A', state: 'used' }, { term: 'B', state: 'bogus' }, { state: 'used' }], truth: ['x', 5, ''] }));
@@ -68,4 +68,18 @@ test('priorBlock: last review\'s changes plus only the owner notes after it; emp
     assert.doesNotMatch(b, /old note/);
     for (let i = 0; i < 12; i++) kit = addOwnerNote(kit, 'resume', `n${i}`, 'x');
     assert.equal(kit.ownerNotes.length, 10);
+});
+
+test('readQuestion keeps a known kind, options only on a pick, and makes a thin pick plain text', () => {
+    assert.deepEqual(readQuestion({ question: ' Kafka? ', kind: 'yes-no', options: ['x', 'y'] }), { question: 'Kafka?', why: '', kind: 'yes-no' });
+    assert.deepEqual(readQuestion({ question: 'On call?', kind: 'pick', options: ['Weekly', 5, ' ', 'Never'] }), { question: 'On call?', why: '', kind: 'pick', options: ['Weekly', 'Never'] });
+    assert.equal(readQuestion({ question: 'Remote?', kind: 'pick', options: ['Yes'] }).kind, 'short');
+    assert.equal(readQuestion({ question: 'x', kind: 'essay' }).kind, undefined);
+});
+
+test('readReview keeps up to 10 questions, and a merge of two reviews keeps all 20', () => {
+    const qs = (p) => Array.from({ length: 12 }, (_, i) => ({ question: `${p}${i}?` }));
+    const a = readReview(JSON.stringify({ questions: qs('a') })), b = readReview(JSON.stringify({ questions: qs('b') }));
+    assert.equal(a.questions.length, 10);
+    assert.equal(mergeReviews({}, [{ model: 'claude', ...a }, { model: 'codex', ...b }], 'T').questions.length, 20);
 });
