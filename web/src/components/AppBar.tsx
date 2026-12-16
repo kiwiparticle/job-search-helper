@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { waiting } from '../../../lib/supplement.js';
 import type { SupplementEntry } from '../model';
-import { useActiveRuns, useActivity, useSeen, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns, useSupplement } from '../data';
+import { useActiveRuns, useActivity, useSeen, useSeenNew, isUnreadItem, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns, useSupplement } from '../data';
 import { pageTitle } from '../pageTitle';
 import { searchAll } from '../search';
 import { githubTrouble } from '../api';
@@ -133,6 +133,8 @@ export function AppShell() {
     const { items: queue } = useNewQueue();
     const { rows: jobRows } = useJobs();
     const passed = usePassed();
+    const seen = useSeenNew();
+    const newUnread = queue.filter((i) => isUnreadItem(i, seen)).length;
     const { data: kits = [] } = useKits();
     const { data: facts = [] } = useSupplement();
     const counts = {
@@ -153,8 +155,8 @@ export function AppShell() {
     const { data: allPostings = [] } = usePostings();
     const title = pageTitle(pathname, { newCount: queue.length, companies, postings: allPostings });
     useEffect(() => { if (title) document.title = title; }, [title]);
-    const item = (to: string, label: string, n?: number, hot = false) => (
-        <NavLink to={to}>{label}{n != null && <span className={hot && n > 0 ? 'n hot' : 'n'}>{n}</span>}</NavLink>
+    const item = (to: string, label: string, n?: number, hot = false, unread = 0) => (
+        <NavLink to={to}>{label}{n != null && <span className={hot && n > 0 ? 'n hot' : 'n'} title={unread ? `${unread} unread` : undefined}>{n}{unread > 0 && ` (${unread})`}</span>}</NavLink>
     );
     return (
         <div className="app">
@@ -166,7 +168,7 @@ export function AppShell() {
                 <nav className="nav" aria-label="Main">
                     <div className="nav-group" role="group" aria-labelledby="nav-triage">
                         <span className="nav-label" id="nav-triage">Triage</span>
-                        {item('/new', 'New', queue.length, true)}
+                        {item('/new', 'New', queue.length, true, newUnread)}
                         {item('/jobs', 'Jobs', counts.jobs)}
                         {item('/applications', 'Applications', counts.applications)}
                         {item('/kits', 'Kits', kits.length)}

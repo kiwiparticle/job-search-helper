@@ -7,7 +7,7 @@ import { belowFloor, companyLine, dayText, FIT_LABEL, fitIndex, fingerprintScore
 import { rescoreCount } from '../../../lib/newQueue.js';
 import { JUDGE_ROLES } from '../actions';
 import { OpenAction } from './OpenAction';
-import { useAct, useActiveRuns, useCompanies, useFloor, useMarkRead, useNewQueue, usePostings, useSchedule, useSavedGroups, useSeen } from '../data';
+import { useAct, useActiveRuns, useCompanies, useFloor, useMarkRead, useNewQueue, usePostings, useSchedule, useSavedGroups, useSeen, useSeenNew, isUnreadItem } from '../data';
 import type { Company, NewItem, Posting, SavedGroup } from '../model';
 import { ActionButton } from '../toast';
 import { CompanyPanel } from './CompanyPage';
@@ -164,10 +164,9 @@ export function NewPage() {
     // Which postings the owner has opened, shared by every device (useSeen). With none on file (first use, or
     // everything pruned) the postings already here are marked seen, so only jobs added later show as unread.
     const seenData = useSeen().data;
-    const seen = useMemo(() => (seenData?.new.length ? new Set(seenData.new) : null), [seenData]);
+    const seen = useSeenNew();
     const markReadAll = useMarkRead();
-    // Flagged and Applying rows carry no unread dot, so they don't count either.
-    const isUnread = ({ item, posting }: Found) => Boolean(posting && seen && !seen.has(posting.id) && item.kind !== 'applying' && !(item.kind === 'flagged' && !item.watched));
+    const isUnread = ({ item, posting }: Found) => Boolean(posting) && isUnreadItem(item, seen);
     const [unreadOnly, setUnreadOnlyState] = useState(() => { try { return localStorage.getItem(UNREAD_KEY) === '1'; } catch { return false; } });
     // Rows opened while Unread only is on stay listed until the owner leaves the page, so the list doesn't jump.
     const [kept, setKept] = useState<Set<string>>(() => new Set());

@@ -380,6 +380,16 @@ export const useSeen = () => useQuery({ queryKey: ['seen'], queryFn: async (): P
     return { new: d.new ?? [], runs: d.runs ?? [], statusAt: d.statusAt ?? null };
 } });
 
+// New's seen postings as a set. With none on file it's null: nothing counts as unread until the page seeds it.
+export function useSeenNew() {
+    const data = useSeen().data;
+    return useMemo(() => (data?.new.length ? new Set(data.new) : null), [data]);
+}
+
+// The one unread test for New, shared by its rows and the nav count. Flagged and Applying rows carry no unread dot.
+export const isUnreadItem = (item: NewItem, seen: Set<string> | null) =>
+    Boolean(item.postingId && seen && !seen.has(item.postingId) && item.kind !== 'applying' && !(item.kind === 'flagged' && !item.watched));
+
 // Marks something seen: the cache first, so the page changes at once, then D1. A failed save only brings the mark back.
 export function useMarkRead() {
     const client = useQueryClient();

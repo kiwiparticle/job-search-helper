@@ -200,6 +200,23 @@ test('the nav New count is the queue length; saved jobs are not counted', async 
     await waitFor(() => expect(link).toHaveTextContent(/^New1$/));
 });
 
+test('the nav New count shows unread beside the total', async () => {
+    const lead = company({ key: 'lead', name: 'Lead Co' });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        if (url === '/api/activity') return new Response(JSON.stringify({ runs: [] }));
+        if (url === '/api/seen') return new Response(JSON.stringify({ new: ['l1'] }));
+        if (url === '/api/companies') return new Response(lines([lead]));
+        if (url === '/api/postings') return new Response(lines([
+            posting({ id: 'l1', companyKey: 'lead', leadKey: 'k1', role: 'Seen Role' }),
+            posting({ id: 'l2', companyKey: 'lead', leadKey: 'k2', role: 'Fresh Role' }),
+        ]));
+        return new Response('[]');
+    }));
+    open('/jobs');
+    const link = await screen.findByRole('link', { name: /^New\d/ });
+    await waitFor(() => expect(link).toHaveTextContent(/^New2 \(1\)$/));
+});
+
 test('Back to top appears once scrolled past a screen and scrolls up', async () => {
     open('/jobs');
     await screen.findByRole('button', { name: /^Search\b/ });
