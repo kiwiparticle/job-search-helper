@@ -1,6 +1,6 @@
 name: search
 
-run-name: ${{ inputs.workflow == 'job' && format('job {0} | {1}', inputs.job_company, inputs.job_role) || inputs.workflow == 'directed' && format('directed {0}', inputs.topic) || inputs.workflow == 'vertical' && inputs.topic == '@Preferred' && 'search vertical (preferred)' || inputs.workflow == 'vertical' && inputs.topic != '' && !contains(inputs.topic, ';') && format('search vertical ({0})', inputs.topic) || format('search {0}{1}', inputs.workflow, inputs.chain != '' && format(' (judge all board roles{1}, {0} more batches after this)', inputs.chain, inputs.shard != '' && format(', part {0}', inputs.shard) || '') || inputs.sweep_roles != '' && format(' (judge up to {0} board roles)', inputs.sweep_roles) || '') }}
+run-name: ${{ inputs.workflow == 'job' && format('job {0} | {1}', inputs.job_company, inputs.job_role) || inputs.workflow == 'directed' && format('directed {0}', inputs.topic) || inputs.workflow == 'vertical' && inputs.topic == '@Preferred' && 'search vertical (preferred)' || inputs.workflow == 'vertical' && inputs.topic != '' && !contains(inputs.topic, ';') && format('search vertical ({0})', inputs.topic) || format('search {0}{1}', inputs.workflow, inputs.chain != '' && format(' (judge all board roles{0}{1})', inputs.shard != '' && format(', part {0}', inputs.shard) || '', inputs.more != '' && format(', {0} more batches after this', inputs.more) || '') || inputs.sweep_roles != '' && format(' (judge up to {0} board roles)', inputs.sweep_roles) || '') }}
 
 on:
   workflow_dispatch:
@@ -24,6 +24,9 @@ on:
         required: false
       chain:
         description: Tracked run only, how many more batches to start after this one while unjudged roles remain
+        required: false
+      more:
+        description: Tracked judge-all only, the batches still needed after this one for the roles left, for the run title (set by the chain)
         required: false
       shard:
         description: Tracked judge-all only, the part of the companies this chain judges, like 2/3 (set by the fan-out; repo variable JUDGE_PARALLEL)

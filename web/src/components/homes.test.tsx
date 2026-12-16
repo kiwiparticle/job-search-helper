@@ -513,6 +513,19 @@ test('while a tracked run is active the Judge roles button gives way to a status
     expect(screen.queryByRole('button', { name: 'Judge roles…' })).toBeNull();
 });
 
+test('the first judge-all batch, and a part, read their status from the title', async () => {
+    fixture();
+    activeRuns = [{ id: 1, workflow: 'search.yml', title: 'search tracked (judge all board roles)', status: 'in_progress' }];
+    const view = wrap(<NewPage />);
+    await openTab(/^Not reviewed/);
+    expect(await screen.findByRole('button', { name: 'Judging all in batches…' })).toBeDisabled();
+    view.unmount();
+    activeRuns = [{ id: 1, workflow: 'search.yml', title: 'search tracked (judge all board roles, part 2/3, 1 more batches after this)', status: 'in_progress' }];
+    wrap(<NewPage />);
+    await openTab(/^Not reviewed/);
+    expect(await screen.findByRole('button', { name: 'Judging all in batches… (1 more after this)' })).toBeDisabled();
+});
+
 test('Judge roles: a count posts sweepRoles, All also asks for the chain', async () => {
     fixture();
     wrap(<NewPage />);
