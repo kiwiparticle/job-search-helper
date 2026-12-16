@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FEEDS, feedRows, fetchFeeds, hnRole, where } from '../lib/feeds.js';
+import { FEEDS, feedRows, fetchFeeds, hnRole, loadFeedConfig, where } from '../lib/feeds.js';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { blankCompany } from '../lib/companies.js';
 import { roleTest } from '../lib/sweepFilter.js';
 
@@ -88,4 +91,43 @@ test('feed audit counts invalid listings while retaining their valid neighbors',
     assert.equal(got.intake.sources[0].status, 'partial');
     assert.equal(got.intake.sources[0].received, 2);
     assert.equal(got.intake.sources[0].invalid, 1);
+});
+
+const configDir = (text) => {
+    const dir = mkdtempSync(join(tmpdir(), 'feeds-'));
+    if (text !== undefined) { mkdirSync(join(dir, 'data')); writeFileSync(join(dir, 'data/feeds.json'), text); }
+    return dir;
+};
+
+test('loadFeedConfig: a missing or broken file reads as engine defaults', () => {
+    for (const text of [undefined, '{', '[]', '"x"']) {
+        const c = loadFeedConfig(configDir(text));
+        assert.deepEqual([[...c.on], [...c.off], c.words, c.aiBoards], [[], [], null, null], String(text));
+    }
+});
+
+test('loadFeedConfig keeps only non-empty strings and caps words at 10', () => {
+    const c = loadFeedConfig(configDir(JSON.stringify({ on: ['X', 3], off: ['Y', ''], words: ['vue', 3, '', ' cad ', ...Array.from({ length: 12 }, (_, i) => `w${i}`)] })));
+    assert.deepEqual([...c.on], ['X']);
+    assert.deepEqual([...c.off], ['Y']);
+    assert.deepEqual(c.words, ['vue', 'cad', 'w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7']);
+});
+
+test('fetchFeeds: a feed turned off reads off and is never called', async () => {
+    let called = 0;
+    const deps = { fetchImpl: async () => json({}), lookup: async () => [{ address: '8.8.8.8' }], isRole };
+    const config = { on: new Set(), off: new Set(['B']), words: null, aiBoards: null };
+    const got = await fetchFeeds(deps, { A: async () => [], B: async () => { called++; return []; } }, config);
+    assert.deepEqual(got.intake.sources.map((s) => [s.name, s.status]), [['A', 'completed'], ['B', 'off']]);
+    assert.equal(called, 0);
+});
+
+test('Himalayas searches the configured words, or its own five without any', async () => {
+    const asked = [];
+    const deps = { fetchImpl: async (u) => { asked.push(new URL(u).searchParams.get('q')); return json({ jobs: [] }); }, lookup: async () => [{ address: '8.8.8.8' }], isRole };
+    await fetchFeeds(deps, { Himalayas: FEEDS.Himalayas }, { on: new Set(), off: new Set(), words: ['cad'], aiBoards: null });
+    assert.deepEqual(asked, ['cad']);
+    asked.length = 0;
+    await fetchFeeds(deps, { Himalayas: FEEDS.Himalayas });
+    assert.deepEqual(asked, ['frontend', 'full stack', 'typescript', 'vue', 'javascript']);
 });

@@ -8,11 +8,11 @@ import { loadAll, writeRows } from '../lib/store.js';
 import { sweepBoards } from '../lib/boardSweep.js';
 import { sweepPostings } from '../lib/sweepPostings.js';
 import { loadFilter, dropWords, roleTest } from '../lib/sweepFilter.js';
-import { fetchFeeds, feedRows, FEEDS, intakeAudit } from '../lib/feeds.js';
+import { fetchFeeds, feedRows, FEEDS, intakeAudit, loadFeedConfig } from '../lib/feeds.js';
 
-export async function run(db, { now, fetchImpl = fetch, lookup: dns = lookup, repoDir = fileURLToPath(new URL('..', import.meta.url)), filter = loadFilter(repoDir), drop = dropWords(repoDir), ghRun = process.env.GITHUB_RUN_ID, feeds = FEEDS }) {
+export async function run(db, { now, fetchImpl = fetch, lookup: dns = lookup, repoDir = fileURLToPath(new URL('..', import.meta.url)), filter = loadFilter(repoDir), drop = dropWords(repoDir), ghRun = process.env.GITHUB_RUN_ID, feeds = FEEDS, feedConfig = loadFeedConfig(repoDir) }) {
     const run = `${now.slice(0, 10)}-sweep-${now.slice(11, 16).replace(':', '')}`;
-    const feedRoles = await fetchFeeds({ fetchImpl, lookup: dns, isRole: roleTest(filter) }, feeds);
+    const feedRoles = await fetchFeeds({ fetchImpl, lookup: dns, isRole: roleTest(filter) }, feeds, feedConfig);
     for (let attempt = 1; ; attempt++) {
         const companies = (await loadAll(db, 'companies')).map((r) => r.record);
         const rows = await loadAll(db, 'postings');

@@ -101,3 +101,13 @@ test('finished sweep preserves intake audit and honest source failure counts', a
     assert.match(result.summary, /1 rejected/);
     assert.equal((await loadAll(db, 'companies')).length, 1);
 });
+
+test('the sweep honours the owner feed switches and records the switched-off feed', async () => {
+    const db = await seeded();
+    let called = 0;
+    const feedConfig = { on: new Set(), off: new Set(['Quiet']), words: null, aiBoards: null };
+    await sweepRun(db, { now: '2026-11-18T04:00:00Z', ...deps([]), filter: null, feedConfig, feeds: { Quiet: async () => { called++; return []; } } });
+    const result = JSON.parse((await db.prepare('SELECT result FROM finished_runs').first()).result);
+    assert.equal(called, 0);
+    assert.deepEqual(result.intake.sources.filter((s) => s.kind === 'feed').map((s) => [s.name, s.status]), [['Quiet', 'off']]);
+});

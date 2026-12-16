@@ -1,0 +1,10 @@
+{
+    "on": [],
+    "off": [],
+    "words": ["frontend", "full stack", "typescript", "vue", "javascript"],
+    "aiBoards": [
+        { "name": "EdSurge Jobs", "url": "https://jobsboard.edsurge.com" },
+        { "name": "edtech.com jobs", "url": "https://www.edtech.com/jobs" },
+        { "name": "edtechjobs.io", "url": "https://edtechjobs.io" }
+    ]
+}
