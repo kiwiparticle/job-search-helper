@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { formatDuration } from '../format';
 import { ExtLink, Pay, RichText } from '../text';
-import { ToastProvider } from '../toast';
+import { ToastProvider, useToast } from '../toast';
 import { AskPage, AskPanel } from './AskPanel';
 import { company, posting } from '../test-fixtures';
 import { CompanyTags, JobTags, PostedNote } from './Tags';
@@ -281,6 +281,25 @@ describe('AskPanel false toasts', () => {
         expect(screen.getByText('B thread')).toBeInTheDocument();
         expect(screen.queryByText('A answer')).toBeNull();
         expect(screen.queryByText(/Answer in for/)).toBeNull();
+    });
+
+    test('a toast while the arrival refetch is in flight does not drop the answer', async () => {
+        statusRuns = [run];
+        thread = [{ by: 'owner', text: 'Q?' }];
+        let open: () => void = () => {};
+        secondGate = new Promise<void>((r) => { open = r; });
+        const Toaster = () => { const toast = useToast(); return <button onClick={() => toast('Other news.')}>Toast</button>; };
+        const client = new QueryClient();
+        wrap(<><Toaster /><AskPanel company="Ostrander" open /></>, client);
+        await screen.findByText('Q?');
+        await waitFor(() => expect(client.getQueryData(['status'])).toHaveLength(1));
+        thread = [{ by: 'owner', text: 'Q?' }, { by: 'claude', text: 'The answer.' }];
+        statusRuns = [];
+        await client.invalidateQueries({ queryKey: ['status'] });
+        await waitFor(() => expect(threadFetches).toBe(2));
+        await userEvent.click(screen.getByRole('button', { name: 'Toast' }));
+        open();
+        expect(await screen.findByText('The answer.')).toBeInTheDocument();
     });
 
     test('a first-load error clears when the arrival refetch succeeds', async () => {

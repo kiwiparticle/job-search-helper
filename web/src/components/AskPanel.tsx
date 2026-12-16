@@ -52,20 +52,22 @@ export function AskPanel({ company, open, folded, postingId, role, kit }: { comp
     useEffect(() => { was.current = false; setMessages(null); setError(null); setPending(null); refresh(); }, [refresh]);
 
     // The ask run ends: re-fetch, and say so only when an answer actually arrived.
+    // Drop the result only if the company changed: toast's identity changes on unrelated renders, and a cleanup flag tied to it dropped every answer.
+    const shown = useRef(company);
+    shown.current = company;
     useEffect(() => {
-        let live = true; // company changed (or unmounted) while the fetch was in flight: drop its result
+        const live = () => shown.current === company;
         if (was.current && !asking) {
             const before = count.current;
             getThread(company).then((t) => {
-                if (!live) return;
+                if (!live()) return;
                 setPending(null);
                 setMessages(t);
                 setError(null);
                 if (before !== null && t.length > before) { toast(`Answer in for ${name}.`); client.invalidateQueries({ queryKey: ['companies'] }); }
-            }).catch(() => live && setPending(null));
+            }).catch(() => live() && setPending(null));
         }
         was.current = asking;
-        return () => { live = false; };
     }, [asking, company, toast, client]);
 
     // An answer: the model's name as a small header, the text under it.
