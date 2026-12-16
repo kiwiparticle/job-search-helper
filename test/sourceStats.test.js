@@ -51,6 +51,7 @@ test('sourceStats: lastSweep from the newest intake, feeds by status, boards by 
         { name: 'B', kind: 'board', board: 'greenhouse', status: 'failed' },
         ...['C', 'D', 'E'].map((name) => ({ name, kind: 'board', board: 'greenhouse', status: 'completed' })),
         { name: 'F', kind: 'board', board: 'ashby', status: 'completed' },
+        { name: 'G', kind: 'board', board: 'icims', status: 'failed' },
     ];
     const rows = sourceStats({ companies: [acme()], postings, intake: { sources }, now });
     const by = Object.fromEntries(rows.map((r) => [r.source, r]));
@@ -58,6 +59,8 @@ test('sourceStats: lastSweep from the newest intake, feeds by status, boards by 
     assert.equal(by.Himalayas.kind, 'feed');
     assert.equal(by.greenhouse.lastSweep, '2 failed of 5');
     assert.equal(by.ashby.lastSweep, 'completed');
+    // A board kind with no postings yet still shows its failures.
+    assert.deepEqual([by.icims?.kind, by.icims?.lastSweep, by.icims?.found], ['board', '1 failed of 1', 0]);
     assert.equal(by.daily.lastSweep, null);
     assert.equal(by.daily.kind, 'run');
     // A feed that found nothing still shows, with its status.

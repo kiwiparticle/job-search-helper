@@ -356,7 +356,7 @@ test('sweepBoards: adp and ukg', async () => {
         co('u', `https://recruiting.ultipro.com/ACM1000ACME/JobBoard/${UKG_BOARD}/`),
     ], postings: [] }, { fetchImpl, lookup });
     assert.deepEqual(out.map((s) => [s.company, s.status, s.roles.map((r) => [r.id, r.title, r.location])]), [
-        ['a', 'ok', [['adp:9001_1', 'Senior Software Engineer', 'Columbus, OH, US'], ['adp:9002_1', 'Staff Developer', undefined]]],
+        ['a', 'ok', [['adp:11111111-2222-3333-4444-555555555555:9001_1', 'Senior Software Engineer', 'Columbus, OH, US'], ['adp:11111111-2222-3333-4444-555555555555:9002_1', 'Staff Developer', undefined]]],
         ['u', 'ok', [['ukg:u-1', 'Senior Frontend Engineer', 'OH, USA, Remote']]],
     ]);
     assert.equal(out[0].roles[0].url, `https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=${ADP_CID}&ccId=19000101_000001&jobId=9001_1&lang=en_US`);
@@ -407,9 +407,9 @@ test('sweepBoards: icims pages through the iframe listing', async () => {
     const out = await sweepBoards({ companies: [{ key: 'i', name: 'i', stance: 'Watching', jobsUrl: 'https://careers-acme.icims.com/jobs/intro', jobs: {} }], postings: [] },
         { fetchImpl, lookup: async () => [{ address: '8.8.8.8' }] });
     assert.deepEqual(out[0].roles.map((r) => [r.id, r.title, r.url, r.location]), [
-        ['icims:101', 'Senior Software Engineer', 'https://careers-acme.icims.com/jobs/101/some-slug/job', 'US-OH-Columbus'],
-        ['icims:102', 'Staff Engineer & Lead', 'https://careers-acme.icims.com/jobs/102/some-slug/job', 'US-Remote'],
-        ['icims:103', 'Software Developer – Web', 'https://careers-acme.icims.com/jobs/103/x/job', 'US-GA-Atlanta'],
+        ['icims:careers-acme.icims.com:101', 'Senior Software Engineer', 'https://careers-acme.icims.com/jobs/101/some-slug/job', 'US-OH-Columbus'],
+        ['icims:careers-acme.icims.com:102', 'Staff Engineer & Lead', 'https://careers-acme.icims.com/jobs/102/some-slug/job', 'US-Remote'],
+        ['icims:careers-acme.icims.com:103', 'Software Developer – Web', 'https://careers-acme.icims.com/jobs/103/x/job', 'US-GA-Atlanta'],
     ]);
     assert.equal(out[0].intake.sources[0].status, 'completed');
 });
@@ -419,4 +419,18 @@ test('sweepBoards: an icims page with no job cards reads failed, not an empty bo
     const out = await sweepBoards({ companies: [{ key: 'i', name: 'i', stance: 'Watching', jobsUrl: 'https://acme.icims.com/jobs', jobs: {} }], postings: [] },
         { fetchImpl, lookup: async () => [{ address: '8.8.8.8' }] });
     assert.deepEqual([out[0].status, out[0].intake.sources[0].status], ['error', 'failed']);
+});
+
+test('sweepBoards: icims cards that stop parsing read partial, and an unknown page reads failed', async () => {
+    const html = (body) => async () => ({ status: 200, headers: new Headers({ 'content-type': 'text/html' }), text: async () => body });
+    const sweep = async (body) => (await sweepBoards({ companies: [{ key: 'i', name: 'i', stance: 'Watching', jobsUrl: 'https://acme.icims.com/jobs', jobs: {} }], postings: [] },
+        { fetchImpl: html(body), lookup: async () => [{ address: '8.8.8.8' }] }))[0];
+    // Cards present, but the title moved out of <h3>.
+    const moved = await sweep('<ul><li class="iCIMS_JobCardItem row"><a href="https://acme.icims.com/jobs/1/x/job"><h2>Engineer</h2></a></li></ul>');
+    assert.equal(moved.intake.sources[0].status, 'partial');
+    // iCIMS chrome but no cards and no empty-results text: not an empty board.
+    const odd = await sweep('<div class="iCIMS_Header">Careers</div>');
+    assert.equal(odd.intake.sources[0].status, 'failed');
+    const empty = await sweep('<div class="iCIMS_Header"></div><div class="iCIMS_Message">Sorry, no jobs were found that match your search.</div>');
+    assert.equal(empty.intake.sources[0].status, 'completed');
 });

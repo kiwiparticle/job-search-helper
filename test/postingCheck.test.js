@@ -178,3 +178,30 @@ test('readPosting: Greenhouse double-encoded dash keeps the pay range whole', as
     const r = await readPosting({ id: 'greenhouse:1', role: 'Engineer', url: 'https://job-boards.greenhouse.io/acme/jobs/1' }, { fetchImpl: async () => page, lookup: async () => [{ address: '8.8.8.8' }] });
     assert.equal(findPay(r.text), '$180,000 — $220,000');
 });
+
+test('readPosting: ADP, UKG and iCIMS read the job itself, and a missing job is gone', async () => {
+    const { readPosting } = await import('../lib/postingCheck.js');
+    const page = (status, body) => ({ status, headers: new Headers(), text: async () => (typeof body === 'string' ? body : JSON.stringify(body)), json: async () => body });
+    const ADP_API = 'https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions';
+    const UKG = 'https://recruiting2.ultipro.com/ACM1000ACME/JobBoard/11111111-2222-3333-4444-555555555555';
+    const ukgPage = (job) => `<script>$(function () { var opportunity = new US.Opportunity.CandidateOpportunityDetail(${JSON.stringify(job)}); });</script>`;
+    const pages = {
+        [`${ADP_API}/9001_1?cid=c1&ccId=19000101_000001&lang=en_US`]: page(200, { requisitionTitle: 'Staff Engineer', requisitionDescription: '<p>Vue &amp; TS</p>' }),
+        // ADP answers 200 with empty lists for a job it no longer has.
+        [`${ADP_API}/9002_1?cid=c1&ccId=19000101_000001&lang=en_US`]: page(200, { links: [], requisitionLocations: [] }),
+        [`${UKG}/OpportunityDetail?opportunityId=aaa`]: page(200, ukgPage({ Id: 'aaa', Title: 'Staff Engineer', Description: '<p>Build the editor</p>' })),
+        [`${UKG}/OpportunityDetail?opportunityId=bbb`]: page(200, '<html>Search jobs</html>'),
+        'https://careers-acme.icims.com/jobs/101/staff-engineer/job?in_iframe=1': page(200, '<h2 class="iCIMS_InfoMsg iCIMS_InfoField_Job">Overview</h2><div class="iCIMS_InfoMsg iCIMS_InfoMsg_Job"><div class="iCIMS_Expandable_Text"><p>Remote &amp; US</p></div></div>'),
+        'https://careers-acme.icims.com/jobs/102/old/job?in_iframe=1': page(410, 'Error: The requested job could not be found.'),
+    };
+    const deps = { fetchImpl: async (u) => pages[u] ?? page(500, {}), lookup: async () => [{ address: '8.8.8.8' }] };
+    const r = (id, url) => readPosting({ id, role: 'Staff Engineer', url }, deps);
+    const adp = (job) => `https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=c1&ccId=19000101_000001&jobId=${job}&lang=en_US`;
+    assert.deepEqual(await r('adp:c1:9001_1', adp('9001_1')), { state: 'ok', text: 'Vue & TS' });
+    assert.equal((await r('adp:c1:9002_1', adp('9002_1'))).state, 'gone');
+    assert.deepEqual(await r('ukg:aaa', `${UKG}/OpportunityDetail?opportunityId=aaa`), { state: 'ok', text: 'Build the editor' });
+    // UKG's page for a missing job has nothing that tells it apart from a page we can't read.
+    assert.equal((await r('ukg:bbb', `${UKG}/OpportunityDetail?opportunityId=bbb`)).state, 'unread');
+    assert.deepEqual(await r('icims:careers-acme.icims.com:101', 'https://careers-acme.icims.com/jobs/101/staff-engineer/job'), { state: 'ok', text: 'Remote & US' });
+    assert.equal((await r('icims:careers-acme.icims.com:102', 'https://careers-acme.icims.com/jobs/102/old/job')).state, 'gone');
+});
