@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prepareDiscovery, collectDiscovery, discoveryHistory } from '../lib/discovery.js';
+import { prepareDiscovery, collectDiscovery, discoveryHistory, cleanAiBoards } from '../lib/discovery.js';
+import { loadFeedConfig } from '../lib/feeds.js';
 import { SEARCH_DEFAULTS, normalizeSearchSettings } from '../lib/searchSettings.js';
 import { checkedSources } from '../lib/sources.js';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -11,7 +12,7 @@ test('defaults and assignment budgets are bounded, including tiny query budgets'
     assert.equal(SEARCH_DEFAULTS.maxCandidates, 20);
     assert.equal(normalizeSearchSettings({ maxCandidates: 999 }).maxCandidates, 20);
     const d = prepareDiscovery({ workflow: 'daily', settings: { maxQueries: 3, maxCandidates: 5 } });
-    assert.equal(d.assignments[0].name, 'Ed-tech boards');
+    assert.equal(d.assignments[0].name, 'Niche boards');
     assert.equal(d.assignments.reduce((n, a) => n + a.maxQueries, 0), 3);
     assert.equal(d.budget.maxCandidates, 5);
     assert.ok(d.assignments.every(a => a.maxQueries > 0));
@@ -43,4 +44,30 @@ test('newest interrupted context remains unfinished, old reports remain compatib
     writeFileSync(join(root, 'runs/2026-12-09-daily-010000/report.json'), JSON.stringify({ discovery: collectDiscovery(plan, { m: { status: 'ok', coverage: plan.assignments.map(a => ({ assignment: a.id, status: 'completed' })) } }) }));
     assert.equal(discoveryHistory(root, 'daily')[0].status, 'unfinished');
     assert.deepEqual(discoveryHistory(root, 'culture'), []);
+});
+
+test('daily niche boards come from the owner list, first in the run', () => {
+    const d = prepareDiscovery({ workflow: 'daily', aiBoards: [{ name: 'Acme Jobs', url: 'https://jobs.acme.test' }] });
+    assert.equal(d.assignments[0].name, 'Niche boards');
+    assert.match(d.assignments[0].how, /Acme Jobs \(https:\/\/jobs\.acme\.test\)/);
+    assert.doesNotMatch(d.assignments[0].how, /EdSurge/);
+});
+
+test('daily niche boards fall back to the ed-tech boards with no list', () => {
+    for (const aiBoards of [null, []]) assert.match(prepareDiscovery({ workflow: 'daily', aiBoards }).assignments[0].how, /EdSurge Jobs/);
+});
+
+test('cleanAiBoards drops non-web links and empty names, and keeps 20', () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({ name: `B${i}`, url: `https://b${i}.test` }));
+    assert.equal(cleanAiBoards(many).length, 20);
+    assert.deepEqual(cleanAiBoards([{ name: 'Bad', url: 'javascript:x' }, { name: '', url: 'https://x.test' }, { name: 'Ok', url: 'https://ok.test' }, 'junk', null]),
+        [{ name: 'Ok', url: 'https://ok.test' }]);
+    assert.equal(cleanAiBoards('nope'), null);
+});
+
+test('loadFeedConfig cleans aiBoards the same way', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'feeds-'));
+    mkdirSync(join(dir, 'data'));
+    writeFileSync(join(dir, 'data/feeds.json'), JSON.stringify({ aiBoards: [{ name: 'Bad', url: 'ftp://x' }, { name: 'Ok', url: 'https://ok.test' }] }));
+    assert.deepEqual(loadFeedConfig(dir).aiBoards, [{ name: 'Ok', url: 'https://ok.test' }]);
 });

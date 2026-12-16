@@ -39,7 +39,7 @@ Code never edits these unless the entry names its exception. Model runs only ret
 - `CLAUDE.local.md`: the owner's own notes, loaded beside this file; exists only in the owner's repo.
 - `data/schedule.json`: which runs start on their own and when (UTC), read by `schedule.yml` and the page.
 - `data/reasons.json`: the one-tap reasons Skip, Save and Rule out offer (`{ skip: [], save: [], ruleOut: [] }`).
-- `data/feeds.json` (`lib/feeds.js` `loadFeedConfig`): `on` (feeds the engine keeps off, `DEFAULT_OFF`, turned on), `off`, `words` (search words for Himalayas and the other searching feeds, 10 at most) and `aiBoards` (the daily Niche boards task). Missing or broken means engine defaults. A switched-off feed shows `off` in the intake audit.
+- `data/feeds.json` (`lib/feeds.js` `loadFeedConfig`): `on` (feeds the engine keeps off, `DEFAULT_OFF`, turned on), `off`, `words` (search words for Himalayas and the other searching feeds, 10 at most) and `aiBoards` (the daily Niche boards task, `cleanAiBoards` in `lib/discovery.js`: http(s) links with a name, 20 at most; none means the three ed-tech boards). Missing or broken means engine defaults. A switched-off feed shows `off` in the intake audit.
 - `data/sources.json` (culture run sources), `data/verticals.json` (vertical sweep list), `data/master-sections.json`.
 - `docs/resume-cover-letter-guidelines.md`, `docs/positioning.md`: read by kit prompts.
 - `history.md`: dated archive. Grep by company name, never read whole.
