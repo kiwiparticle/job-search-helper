@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useAct, useCompanies, useJobs, usePostings } from '../data';
@@ -12,10 +12,7 @@ import type { Company, Posting } from '../model';
 import { fingerprintScore, isOutstanding } from '../format';
 import { InlineForm } from './CompanyPage';
 import { useCompanyFilters } from './CompanyFilters';
-
-// Company sorts A→Z; the number columns sort highest first, a blank last.
-const SORTS = [['name', 'Company'], ['fit', 'Best fit'], ['fingerprint', 'Fingerprint'], ['jobs', 'Open jobs'], ['postings', 'Postings']] as const;
-type SortId = typeof SORTS[number][0];
+import { useTable, type Column } from './Columns';
 
 const STATUSES = ['Watching', 'To review', 'Dormant', 'Ruled out', 'Active application', 'Not placed', 'Outstanding', 'Needs board check'];
 
@@ -49,28 +46,30 @@ export function CompaniesPage() {
         for (const p of postings) { const l = postingsOf.get(p.companyKey); if (l) l.push(p); else postingsOf.set(p.companyKey, [p]); }
         return { stats, postingsOf, monitoring: monitoringStatuses(data ?? [], postings, new Date().toISOString()) };
     }, [data, postings, jobs]);
+    // Best fit and count across the company's open jobs (the Jobs page's list).
+    const fitOf = (c: Company) => stats.get(c.key)?.fit ?? -1;
+    const postingCount = (c: Company) => postingsOf.get(c.key)?.length ?? 0;
+    // Text sorts A→Z, numbers highest first, a blank last either way.
+    const columns: Column<Company>[] = [
+        { id: 'name', label: 'Company', fixed: true, asc: true, sort: (c) => c.name, cell: (c) => <td><CompanyLink company={c}><strong>{c.name}</strong></CompanyLink> <CompanyTags company={c} postings={postingsOf.get(c.key) ?? NONE} /></td> },
+        { id: 'stance', label: 'Stance', asc: true, sort: (c) => c.stance || 'Not placed', cell: (c) => <td className="small nowrap">{c.stance || 'Not placed'}</td> },
+        { id: 'domain', label: 'What they do', asc: true, sort: (c) => c.domain || null, cell: (c) => <td className="small clamp1 clamp1-cell"><RichText text={c.domain} /></td> },
+        { id: 'fit', label: 'Best fit', sort: (c) => fitOf(c) < 0 ? null : fitOf(c), cell: (c) => <td className="small"><Score score={fitOf(c) < 0 ? null : fitOf(c)} /></td> },
+        { id: 'fingerprint', label: 'Fingerprint', sort: (c) => fingerprintScore(c.fingerprint) ?? null, cell: (c) => <td className="small"><Fingerprint text={c.fingerprint} /></td> },
+        { id: 'jobs', label: 'Open jobs', sort: (c) => stats.get(c.key)?.jobs || null, cell: (c) => <td className="num">{stats.get(c.key)?.jobs || ''}</td> },
+        { id: 'postings', label: 'Postings', sort: (c) => postingCount(c) || null, cell: (c) => <td className="num">{postingCount(c) || ''}</td> },
+        { id: 'monitoring', label: 'Board monitoring', asc: true, sort: (c) => monitoring.get(c.key)?.text || null, cell: (c) => <td className="small">{monitoring.get(c.key)?.text}</td> },
+    ];
+    const table = useTable('companies', columns, 'name');
     if (isPending) return <p className="empty">Loading…</p>;
     if (isError) return <p className="empty" role="alert">Couldn't load. Reload to try again.</p>;
 
     const set = (name: string, value: string | null) => setParams((p) => { if (value) p.set(name, value); else p.delete(name); return p; }, { replace: true });
     const filter = params.get('status') ?? 'All';
-    const sort: SortId = SORTS.find(([id]) => id === params.get('sort'))?.[0] ?? 'name';
-
-    // Best fit and count across the company's open jobs (the Jobs page's list).
-    const fitOf = (c: Company) => stats.get(c.key)?.fit ?? -1;
-    const fpOf = (c: Company) => fingerprintScore(c.fingerprint) ?? -1;
-    const postingCount = (c: Company) => postingsOf.get(c.key)?.length ?? 0;
-    const key = (c: Company) => sort === 'fit' ? fitOf(c) : sort === 'fingerprint' ? fpOf(c) : sort === 'jobs' ? stats.get(c.key)?.jobs ?? 0 : postingCount(c);
 
     const all = (data ?? []).filter((c) => filters.test(c, fitOf(c) < 0 ? null : fitOf(c)));
     const match = (c: Company, f: string) => f === 'Needs board check' ? monitoring.get(c.key)?.needsAttention : matches(c, f);
-    const rows = all.filter((c) => match(c, filter))
-        .sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : key(b) - key(a) || a.name.localeCompare(b.name));
-    const head = (id: SortId, label: string, className?: string) => (
-        <th key={id} scope="col" className={className} aria-sort={sort === id ? (id === 'name' ? 'ascending' : 'descending') : undefined}>
-            <button type="button" className="th-sort" onClick={() => set('sort', id === 'name' ? null : id)}>{label}{sort === id ? (id === 'name' ? ' ↑' : ' ↓') : ''}</button>
-        </th>
-    );
+    const rows = table.sort(all.filter((c) => match(c, filter)));
 
     return (
         <>
@@ -79,6 +78,7 @@ export function CompaniesPage() {
                 <span className="small muted">Show</span><Choice label="Show" value={filter} onChange={(v) => set('status', v === 'All' ? null : v)}
                     options={['All', ...STATUSES].map((s) => ({ value: s, label: `${s} (${all.filter((c) => match(c, s)).length})` }))} />
                 <span className="chips-gap" />
+                {table.picker}
                 <Button type="button" aria-expanded={adding} onClick={() => setAdding((x) => !x)} title="Track a company by name. It starts at Watching and a model fills in its facts.">Add company</Button>
             </div>
             {adding && (
@@ -88,19 +88,10 @@ export function CompaniesPage() {
             {rows.length === 0 ? <p className="empty">No companies match these filters.</p> : (
                 <div className="table-box">
                     <table className="list">
-                        <thead><tr>{head('name', 'Company')}<th scope="col">Stance</th><th scope="col">What they do</th>{SORTS.slice(1).map(([id, label]) => head(id, label))}<th scope="col">Board monitoring</th></tr></thead>
+                        <thead>{table.head}</thead>
                         <tbody>
                             {(showAll ? rows : rows.slice(0, FIRST)).map((c) => (
-                                <LinkRow key={c.key} to={`/companies/${c.key}`}>
-                                    <td><CompanyLink company={c}><strong>{c.name}</strong></CompanyLink> <CompanyTags company={c} postings={postingsOf.get(c.key) ?? NONE} /></td>
-                                    <td className="small nowrap">{c.stance || 'Not placed'}</td>
-                                    <td className="small clamp1 clamp1-cell"><RichText text={c.domain} /></td>
-                                    <td className="small"><Score score={fitOf(c) < 0 ? null : fitOf(c)} /></td>
-                                    <td className="small"><Fingerprint text={c.fingerprint} /></td>
-                                    <td className="num">{stats.get(c.key)?.jobs || ''}</td>
-                                    <td className="num">{postingCount(c) || ''}</td>
-                                    <td className="small">{monitoring.get(c.key)?.text}</td>
-                                </LinkRow>
+                                <LinkRow key={c.key} to={`/companies/${c.key}`}>{table.shown.map((col) => <Fragment key={col.id}>{col.cell(c)}</Fragment>)}</LinkRow>
                             ))}
                         </tbody>
                     </table>

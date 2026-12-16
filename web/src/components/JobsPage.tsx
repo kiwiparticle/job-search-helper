@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useFloor, useJobs, useKits } from '../data';
@@ -7,6 +8,7 @@ import { PostingLink, Pay } from '../text';
 import { Chip, JobTags, LinkRow, PostedNote } from './Tags';
 import { applicationFor } from '../../../lib/tags.js';
 import { useCompanyFilters } from './CompanyFilters';
+import { useTable, type Column } from './Columns';
 
 const FILTERS = [['all', 'All'], ['saved', 'Saved'], ['unsaved', 'Not saved']] as const;
 
@@ -26,9 +28,6 @@ export function Fingerprint({ text }: { text?: string }) {
 
 const isSaved = (entry?: { state: string }) => entry?.state === 'saved' || entry?.state === 'applying';
 
-// Every column but Job sorts, highest first; a blank sorts last.
-const SORTS = [['pay', 'Pay'], ['fit', 'Fit'], ['fingerprint', 'Fingerprint'], ['status', 'Status'], ['new', 'Added']] as const;
-type SortId = typeof SORTS[number][0];
 
 export function JobsPage() {
     const { rows: open, isPending, isError } = useJobs();
@@ -37,52 +36,45 @@ export function JobsPage() {
     const [params, setParams] = useSearchParams();
     const filters = useCompanyFilters();
     const filter = FILTERS.find(([id]) => id === params.get('show'))?.[0] ?? 'all';
-    const sort: SortId = SORTS.find(([id]) => id === params.get('sort'))?.[0] ?? 'pay';
     const set = (name: string, value: string | null) => setParams((p) => { if (value) p.set(name, value); else p.delete(name); return p; }, { replace: true });
 
+    type Row = typeof open[number];
     // Pay sorts by the low end, estimates included. Status ranks by how far along: applied, applying, saved, kit started, nothing.
-    const key = ({ company, posting: p, entry }: typeof open[number]) =>
-        sort === 'pay' ? payRange(p)?.min ?? -1
-            : sort === 'fit' ? p.fit ?? -1
-                : sort === 'fingerprint' ? fingerprintScore(company.fingerprint) ?? -1
-                    : applicationFor(company, p)?.outcome === 'applied' ? 4
-                        : entry?.state === 'applying' ? 3 : entry?.state === 'saved' ? 2
-                            : kits.some((k) => k.meta.postingId === p.id) ? 1 : 0;
+    const status = ({ company, posting: p, entry }: Row) => applicationFor(company, p)?.outcome === 'applied' ? 4
+        : entry?.state === 'applying' ? 3 : entry?.state === 'saved' ? 2
+            : kits.some((k) => k.meta.postingId === p.id) ? 1 : 0;
+    const columns: Column<Row>[] = [
+        { id: 'job', label: 'Job', fixed: true, asc: true, sort: ({ posting: p }) => p.role, cell: ({ company, posting: p }) => <td className="job-cell"><Link to={`/jobs/${p.id}`}><strong>{p.role}</strong></Link> <PostingLink url={p.url} /><div className="co muted"><CompanyLink company={company} />{companyLine(company) && <span className="meta small">{companyLine(company)}</span>}<PostedNote posting={p} /></div></td> },
+        { id: 'pay', label: 'Pay', sort: ({ posting: p }) => payRange(p)?.min ?? null, cell: ({ posting: p }) => <td className={belowFloor(p, floor) ? 'small nowrap low' : 'small nowrap'}><Pay posting={p} /></td> },
+        { id: 'fit', label: 'Fit', sort: ({ posting: p }) => p.fit ?? null, cell: ({ posting: p }) => <td className="small"><Score score={p.fit} word /></td> },
+        { id: 'fingerprint', label: 'Fingerprint', sort: ({ company }) => fingerprintScore(company.fingerprint) ?? null, cell: ({ company }) => <td className="small"><Fingerprint text={company.fingerprint} /></td> },
+        { id: 'status', label: 'Status', sort: status, cell: ({ company, posting: p }) => <td className="small"><JobTags company={company} posting={p} kits={kits} /></td> },
+        { id: 'new', label: 'Added', sort: ({ posting: p }) => p.firstRun || null, cell: ({ posting: p }) => <td className="small nowrap muted">{rowStamp(p.firstRun)}</td> },
+    ];
+    const table = useTable('jobs', columns, 'pay');
 
     if (isPending) return <p className="empty">Loading…</p>;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;
 
     const matching = open.filter(({ company, posting }) => filters.test(company, posting.fit, posting.role));
-    const shown = matching
-        .filter(({ entry }) => filter === 'all' || (filter === 'saved') === isSaved(entry))
-        .sort((a, b) => sort === 'new' ? b.posting.firstRun.localeCompare(a.posting.firstRun) : key(b) - key(a));
-    const head = (id: SortId, label: string) => (
-        <th key={id} scope="col" aria-sort={sort === id ? 'descending' : undefined}>
-            <button type="button" className="th-sort" onClick={() => set('sort', id === 'pay' ? null : id)}>{label}{sort === id ? ' ↓' : ''}</button>
-        </th>
-    );
+    const shown = table.sort(matching.filter(({ entry }) => filter === 'all' || (filter === 'saved') === isSaved(entry)));
 
     return (
         <>
             <div className="chips">
                 {FILTERS.map(([id, label]) => <Chip key={id} on={filter === id} onClick={() => set('show', id === 'all' ? null : id)}>{label}<span className="n">{matching.filter(({ entry }) => id === 'all' || (id === 'saved') === isSaved(entry)).length}</span></Chip>)}
                 {filters.bar}
+                <span className="chips-gap" />
+                {table.picker}
             </div>
             {open.length === 0 ? <p className="empty">No open jobs yet. They appear after a search run finds a lead.</p>
                 : shown.length === 0 ? <p className="empty">No jobs match this filter.</p> : (
                     <div className="table-box">
                         <table className="list">
-                            <thead><tr><th scope="col">Job</th>{SORTS.map(([id, label]) => head(id, label))}</tr></thead>
+                            <thead>{table.head}</thead>
                             <tbody>
-                                {shown.map(({ company, posting: p }) => (
-                                    <LinkRow key={p.id} to={`/jobs/${p.id}`}>
-                                        <td className="job-cell"><Link to={`/jobs/${p.id}`}><strong>{p.role}</strong></Link> <PostingLink url={p.url} /><div className="co muted"><CompanyLink company={company} />{companyLine(company) && <span className="meta small">{companyLine(company)}</span>}<PostedNote posting={p} /></div></td>
-                                        <td className={belowFloor(p, floor) ? 'small nowrap low' : 'small nowrap'}><Pay posting={p} /></td>
-                                        <td className="small"><Score score={p.fit} word /></td>
-                                        <td className="small"><Fingerprint text={company.fingerprint} /></td>
-                                        <td className="small"><JobTags company={company} posting={p} kits={kits} /></td>
-                                        <td className="small nowrap muted">{rowStamp(p.firstRun)}</td>
-                                    </LinkRow>
+                                {shown.map((row) => (
+                                    <LinkRow key={row.posting.id} to={`/jobs/${row.posting.id}`}>{table.shown.map((c) => <Fragment key={c.id}>{c.cell(row)}</Fragment>)}</LinkRow>
                                 ))}
                             </tbody>
                         </table>

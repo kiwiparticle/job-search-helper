@@ -547,8 +547,9 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 .vertical-menu legend { color: var(--muted); font-size: 13px; font-weight: 700; padding: 0; width: 100%; }
 .vertical-menu legend .check { font-weight: 700; font-size: 13px; }
 .vertical-field { display: flex; align-items: center; gap: var(--s2); }
-.vertical-menu .check { padding: var(--s1) var(--s2); border-radius: var(--r); font-size: 14px; }
-.vertical-menu .check:hover { background: var(--control-hover); }
+.vertical-menu .check, .col-menu .check { padding: var(--s1) var(--s2); border-radius: var(--r); font-size: 14px; }
+.vertical-menu .check, .col-menu .check:hover { background: var(--control-hover); }
+.col-menu { min-width: 200px; gap: 2px; }
 
 /* Checkbox (Base UI). */
 .check { display: flex; flex-direction: row; gap: var(--s2); align-items: center; cursor: pointer; font-weight: 500; }

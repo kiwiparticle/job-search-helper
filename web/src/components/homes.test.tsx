@@ -659,6 +659,31 @@ test('Jobs: headers sort by pay, fit, fingerprint, status and added, blanks last
     expect(order()[0]).toBe('B Role');
     await userEvent.click(screen.getByRole('button', { name: 'Added' }));
     expect(order()).toEqual(['B Role', 'C Role', 'A Role']);
+    await userEvent.click(screen.getByRole('button', { name: 'Added ↓' })); // a second click flips it
+    expect(order()).toEqual(['A Role', 'C Role', 'B Role']);
+    expect(screen.getByRole('columnheader', { name: 'Added ↑' })).toHaveAttribute('aria-sort', 'ascending');
+    await userEvent.click(screen.getByRole('button', { name: 'Fit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Fit ↓' })); // flipped, a blank still sorts last
+    expect(order()).toEqual(['A Role', 'B Role', 'C Role']);
+    await userEvent.click(screen.getByRole('button', { name: 'Job' }));
+    expect(order()).toEqual(['A Role', 'B Role', 'C Role']);
+    expect(screen.getByRole('columnheader', { name: 'Job ↑' })).toBeInTheDocument();
+});
+
+test('Jobs and Companies: the column picker hides a column and remembers it', async () => {
+    companies = [company({ name: 'A Co', key: 'a' })];
+    postings = [lead({ id: 'pa', companyKey: 'a', leadKey: 'ka', role: 'A Role' })];
+    const view = wrap(<JobsPage />);
+    await screen.findByText('A Role');
+    await userEvent.click(screen.getByRole('button', { name: /Columns/ }));
+    expect(screen.queryByRole('checkbox', { name: 'Job' })).toBeNull(); // the link column always shows
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Fit' }));
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Job', 'Pay ↓', 'Fingerprint', 'Status', 'Added']);
+    view.unmount();
+    wrap(<JobsPage />);
+    await screen.findByText('A Role');
+    expect(screen.queryByRole('columnheader', { name: 'Fit' })).toBeNull();
+    localStorage.removeItem('columns-jobs');
 });
 
 test('Jobs: pay under the floor is amber', async () => {
