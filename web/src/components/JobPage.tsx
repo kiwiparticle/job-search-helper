@@ -268,7 +268,10 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
             </div>
             <header className="job-head">
                 {/* In the New pane the title opens the job's own page in a new tab. */}
-                <h2>{openLink ? <a href={`#/jobs/${job.id}`} target="_blank" rel="noopener">{job.role}</a> : job.role}</h2>
+                <div className="title-row">
+                    <h2>{openLink ? <a href={`#/jobs/${job.id}`} target="_blank" rel="noopener">{job.role}</a> : job.role}</h2>
+                    <Working company={company.name} role={job.role} />
+                </div>
                 {app?.outcome === 'applied' && <div className="actions"><StageControls company={company} app={app} /><span className="small"><NextStep app={app} /></span></div>}
             </header>
             {e?.state === 'skipped' && <p className="small"><Tag>Skipped</Tag> {e.reasons?.filter((r: { state: string; reason: string }) => r.state === 'skipped' && r.reason).pop()?.reason}</p>}
@@ -293,7 +296,6 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
                 {posting && <PostedNote posting={posting} />}
             </p>
             <Notes company={company} postingId={job.id} />
-            <Working company={company.name} role={job.role} />
             <Tabs label="Job sections" defaultValue="job" tabs={[
                 { value: 'job', label: 'Job', panel: <JobTab posting={posting} lead={lead} pending={pending} /> },
                 { value: 'company', label: 'Company', panel: <CompanyPanel company={company} bare /> },

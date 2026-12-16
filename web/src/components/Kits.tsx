@@ -422,7 +422,10 @@ export function KitPage() {
             <Link to="/kits">Back to kits</Link>
             <header className="top">
                 <div>
-                    <h1>{meta.company ?? name}, {meta.role ?? ''}</h1>
+                    <div className="title-row">
+                        <h1>{meta.company ?? name}, {meta.role ?? ''}</h1>
+                        {meta.company && <Working company={meta.company} role={meta.role} />}
+                    </div>
                     {!applied && dropped && <p className="tag">Not pursuing</p>}
                     {!applied && !dropped && kit.readyAt && Object.values(savedAt).every((t) => !t || Date.parse(t) <= Date.parse(kit.readyAt!)) && <p className="tag solo" title="Every reviewer in the last review said it's ready to send.">Ready to send</p>}
                     {applied && <p className={`tag${applied.outcome === 'applied' ? ' applied' : ''}`}>{applied.outcome === 'applied' ? 'Applied' : `Applied, ${applied.outcome}`} <span>{applied.approx ? 'about ' : ''}{applied.appliedOn}</span></p>}
@@ -486,7 +489,6 @@ export function KitPage() {
                     <AskPanel company={meta.company} postingId={meta.postingId} role={meta.role} kit={name} open folded />
                 </section>
             )}
-            {meta.company && <Working company={meta.company} role={meta.role} />}
             <div className="kit-cols">
                 <div className="kit-side" aria-label="Reviews">
                     {notes.some((x) => x.text) && (

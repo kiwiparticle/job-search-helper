@@ -29,10 +29,10 @@ const STANCES: [Stance, string, string, string][] = [
     ['To review', 'Review later', 'To review', 'Flag this company for you to look at later. It stays in the regular checks, and searches will not change this flag.'],
 ];
 
-// One line per thing running for this company (or job): "Searching a job…". Nothing when idle.
+// One small pill per thing running for this company (or job): "Revising the cover letter". Nothing when idle.
 export function Working({ company, role }: { company: string; role?: string }) {
     const labels = useWorking(company, role);
-    return <>{labels.map((l) => <p key={l} className="running" role="status"><span className="pulse" aria-hidden="true" />{l}…</p>)}</>;
+    return <>{labels.map((l) => <span key={l} className="working-pill" role="status"><span className="pulse" aria-hidden="true" />{l}</span>)}</>;
 }
 
 // The stance as one menu; the trigger shows the current stance, marked a guess while only a model set it.
@@ -301,7 +301,10 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
                 </div>
             </div>
             <header className="job-head">
-                <h2>{openLink ? <a href={`#/companies/${company.key}`} target="_blank" rel="noopener">{company.name}</a> : company.name}{isOutstanding(company) && <OutstandingMark />}</h2>
+                <div className="title-row">
+                    <h2>{openLink ? <a href={`#/companies/${company.key}`} target="_blank" rel="noopener">{company.name}</a> : company.name}{isOutstanding(company) && <OutstandingMark />}</h2>
+                    <Working company={company.name} />
+                </div>
                 <p className="meta facts-line">
                     {facts.map((f, i) => <Fact key={i} text={f} />)}
                     <FingerprintFact company={company} />
@@ -316,7 +319,6 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
                 {jobsBoard && <ExtLink href={jobsBoard}>Jobs</ExtLink>}
             </p>
             <Notes company={company} />
-            <Working company={company.name} />
             <div className="job-cols">
                 <div>
                     {jobs}

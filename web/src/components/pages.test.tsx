@@ -969,6 +969,9 @@ test('a running review shows on the kit page and disables the kit actions', asyn
     status = [{ workflow: 'kit-review', title: 'review Acme | Staff Engineer', status: 'in_progress', startedAt: '2026-11-17T10:00:00Z', url: 'https://github.com/x/actions/runs/1' }];
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     expect((await screen.findAllByText(/Reviewing a kit/)).length).toBeGreaterThan(0);
+    // The status sits as a pill beside the kit's title, not further down the page.
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(within(title.parentElement!).getByRole('status')).toHaveTextContent('Reviewing a kit');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Get feedback + questions…' })).toBeDisabled());
     expect(within(screen.getByRole('group', { name: 'Resume' })).getByRole('button', { name: 'Rewrite…' })).toBeDisabled();
     expect(within(screen.getByRole('group', { name: 'Cover letter' })).getByRole('button', { name: 'Write…' })).toBeDisabled();
