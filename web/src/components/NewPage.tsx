@@ -18,6 +18,7 @@ import { Decide } from './Decide';
 import { TuneBox } from './TuneBox';
 import { RecoveryProgress } from './RecoveryProgress';
 import { Button, Check } from './ui';
+import { shortVertical, useVertical } from './CompanyFilters';
 import { Popover } from '@base-ui/react/popover';
 import { Tabs } from '@base-ui/react/tabs';
 import { Collapsible } from '@base-ui/react/collapsible';
@@ -78,12 +79,15 @@ function judgingText(run: { title?: string; status: string }) {
     return run.status === 'queued' ? `${base} waiting for your PC` : base;
 }
 
+// The row's company line, led by the short vertical name.
+const withVertical = (vertical: string, line: string) => [shortVertical(vertical), line].filter(Boolean).join(' · ');
+
 // One company with its saved roles. Rows hold no buttons: the pane has Apply, Flag and Skip.
 function SavedBlock({ group, company, byId, selId, select }: { group: SavedGroup; company: Company; byId: Map<string, Posting>; selId?: string; select: (id: string) => void }) {
     const floor = useFloor();
     const score = fingerprintScore(company.fingerprint);
     const head = `savedco:${group.key}`;
-    const line = companyLine(company);
+    const line = withVertical(useVertical().of(company), companyLine(company));
     return (
         <section className="saved-co" aria-label={group.company}>
             <button type="button" className="saved-head" aria-current={head === selId} onClick={() => select(head)}>
@@ -145,6 +149,7 @@ export function NewPage() {
     const { data: companies = [] } = useCompanies();
     const { data: postings = [] } = usePostings();
     const byId = useMemo(() => new Map(postings.map((p) => [p.id, p])), [postings]);
+    const vertical = useVertical();
     // Each saved group with its company record; a group whose company isn't loaded is left out of the list and the ids alike.
     const shown = useMemo(() => {
         const byKey = new Map(companies.map((c) => [c.key, c]));
@@ -295,7 +300,7 @@ export function NewPage() {
                         {posting && <span className={belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}><Pay posting={posting} suffix /></span>}
                     </span>
                     {posting && company.domain && <span className="saved-line">{company.domain}</span>}
-                    {posting && companyLine(company) && <span className="saved-line">{companyLine(company)}</span>}
+                    {posting && withVertical(vertical.of(company), companyLine(company)) && <span className="saved-line">{withVertical(vertical.of(company), companyLine(company))}</span>}
                     {posting?.recovery?.state === 'recovered' && <span className="q-line"><span className="muted small">{posting.recovery.reason}</span></span>}
                     {found.item.watched && <span className="q-line"><span className="q-role muted small">New at a flagged company{posting?.modelSays === 'lead' ? ': lead' : posting?.modelSays === 'pass' ? ': passed' : ': not judged yet'}</span></span>}
                     {found.item.kind === 'updated' && posting?.update && <span className="q-line"><span className="q-role muted small">Saved · {posting.update.what.join(', ')}</span></span>}

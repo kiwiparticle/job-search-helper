@@ -97,7 +97,7 @@ test('New shows its groups as tabs in order, each with a count and its unread', 
 const savedFixture = () => {
     companies = [
         company({ name: 'Lead Co', key: 'lead' }),
-        company({ name: 'Sav Co', key: 'sav', fingerprint: '4/5; medium confidence', culture: 'Calm, remote-first', domain: 'Payroll software', size: '200', founded: '2009', jobs: {
+        company({ name: 'Sav Co', key: 'sav', fingerprint: '4/5; medium confidence', culture: 'Calm, remote-first', domain: 'Payroll software', vertical: 'Digital fabrication and CNC (CAD/CAM)', size: '200', founded: '2009', jobs: {
             'greenhouse:101': { state: 'saved', role: 'Staff Engineer', leadKey: 'k1', at: '' },
             'key:s2': { state: 'saved', role: 'Platform Engineer', leadKey: 'k2', at: '' },
         } }),
@@ -117,6 +117,8 @@ test('New shows Saved grouped by company after the other groups, not counted in 
     const block = (await screen.findByRole('button', { name: /Sav Co/ })).closest('.saved-co') as HTMLElement;
     expect(block).toHaveTextContent('fp 4/5');
     expect(block).toHaveTextContent('Calm, remote-first');
+    expect(block).toHaveTextContent('Digital fabrication and CNC · ');
+    expect(block).not.toHaveTextContent('CAD/CAM');
     const rows = within(block).getAllByRole('listitem').map((li) => li.textContent);
     expect(rows[0]).toMatch(/Staff Engineer.*fit 5 ↑/);
     expect(rows[1]).toMatch(/Platform Engineer.*fit 3/);

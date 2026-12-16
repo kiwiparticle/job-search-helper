@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { CompanyLink } from './CompanyLink';
+import { shortVertical } from './CompanyFilters';
 import { GENERAL } from '../../../lib/ask.js';
 import { describeRun, useActivity, useCompanies, useMarkRead, usePostings, useRuns, useSeen, type ActivityRun } from '../data';
 import type { RunSummary } from '../model';
@@ -27,7 +28,7 @@ export function RunLabel({ title, fallback }: { title?: string; fallback?: strin
     const d = describeRun(title);
     const companies = useCompanies().data ?? [];
     const postings = usePostings().data ?? [];
-    if (!d) return <>{title ?? fallback}</>;
+    if (!d) return <>{title?.replace(/^(search vertical \()(.+)\)$/, (_, head, name) => `${head}${shortVertical(name)})`) ?? fallback}</>;
     const company = companies.find((c) => c.name.toLowerCase() === d.company.toLowerCase());
     const posting = company && d.role ? postings.find((p) => p.companyKey === company.key && p.role.toLowerCase() === d.role!.toLowerCase()) : undefined;
     return (
