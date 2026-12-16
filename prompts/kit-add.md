@@ -18,7 +18,7 @@ Read:
 
 **Voice.** Write like a person telling a hiring manager what they did. Plain, specific sentences: what you built, for whom, what changed. No buzzwords, no jargon where an everyday word works, no piles of keywords in sentences.
 
-**Letter read-through.** Read the cover letter top to bottom against the guidelines' Cover letter section and rewrite what fails it: the letter opens with a plain intro on the kind of work the owner does, led by the work not a job title, and the second sentence is the one thing built that best matches the posting; at most two achievements; the sentences vary in length and don't pile up commas; the why-hire-me paragraph names one need from the posting; the close is a specific offer, not "I'd like to talk about".
+**Letter read-through.** Read the cover letter top to bottom against the guidelines' Cover letter section and rewrite what fails it, including its greeting, sign-off, length, opener, close and phrases to avoid. If it has example letters, the draft should sound like them.
 
 **Whole-file pass.** Last, read the letter once more as one piece. It should sound like one person talking, not like assembled parts. Make sure each paragraph leads into the next, that no fact appears twice, and that it backs up the resume without repeating it. Fix what doesn't hang together.
 
