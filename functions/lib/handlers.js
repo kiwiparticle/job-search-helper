@@ -216,6 +216,27 @@ const checkModels = (b) => {
 const MAX_EACH = 15;
 const modelInputs = (b) => ({ ...(b.searchers && { searchers: b.searchers.join(',') }), ...(b.reviewer && { reviewer: b.reviewer }) });
 
+// Saving a job or starting a kit looks up the company's facts when culture or fingerprint is missing. A failed
+// dispatch clears the request so the next try asks again; the save or kit still stands.
+async function fillIfMissing(company, { gh, db, today, now }) {
+    const key = companyKey(company), at = now();
+    let fill = false;
+    await updateCompanies(db, [key], (recs) => {
+        if (!recs[key] || !needsCultureFill(recs[key])) return null;
+        O.requestFill(recs[key], { at, today: today() });
+        fill = true;
+    });
+    if (!fill) return;
+    try {
+        await gh.dispatch('fill.yml', { company, at });
+    } catch {
+        await updateCompanies(db, [key], (recs) => {
+            if (recs[key]?.fillRequested !== at) return null;
+            delete recs[key].fillRequested;
+        });
+    }
+}
+
 const actions = {
     // Marks shared by every device: opened on New, failed searchers seen, Status opened (functions/lib/seen.js).
     async markRead(b, { db }) {
@@ -271,7 +292,7 @@ const actions = {
         await gh.dispatch('search.yml', { workflow: 'job', job_company: b.company.trim(), job_role: b.role.trim(), job_url: b.url.trim(), ...modelInputs(b) });
         return json(202, { ok: true });
     },
-    async kit(b, { gh, db, today = defaultToday }) {
+    async kit(b, { gh, db, today = defaultToday, now = defaultNow }) {
         if (!str(b.company, 120) || !str(b.role, 160) || !opt(b.url, 500) || !opt(b.posting_text, 60000) || !opt(b.note, 2000)) return bad('bad kit fields');
         if (!PIECES_RE.test(b.pieces ?? '')) return bad('bad pieces');
         if (b.drafter && !['claude', 'codex'].includes(b.drafter)) return bad('bad drafter');
@@ -306,6 +327,7 @@ const actions = {
         for (const k of ['url', 'posting_text', 'note']) if (b[k]) inputs[k] = b[k];
         if (b.postingId) inputs.posting_id = b.postingId;
         await gh.dispatch('kit.yml', inputs);
+        await fillIfMissing(b.company, { gh, db, today, now });
         return json(202, { ok: true });
     },
     async kitReview(b, { gh }) {
@@ -509,23 +531,7 @@ const actions = {
     // lookup can't start: the mark is taken back so the page doesn't show "Looking up facts" forever.
     async saveJob(b, { gh, db, today = defaultToday, now = defaultNow }) {
         const saved = await onCompany(O.saveJob)(b, { db, today });
-        if (saved.status !== 200) return saved;
-        const key = companyKey(b.company), at = now();
-        let fill = false;
-        await updateCompanies(db, [key], (recs) => {
-            if (!recs[key] || !needsCultureFill(recs[key])) return null;
-            O.requestFill(recs[key], { at, today: today() });
-            fill = true;
-        });
-        if (!fill) return saved;
-        try {
-            await gh.dispatch('fill.yml', { company: b.company, at });
-        } catch {
-            await updateCompanies(db, [key], (recs) => {
-                if (recs[key]?.fillRequested !== at) return null;
-                delete recs[key].fillRequested;
-            });
-        }
+        if (saved.status === 200) await fillIfMissing(b.company, { gh, db, today, now });
         return saved;
     },
     async fillFacts(b, { gh, db, today = defaultToday, now = defaultNow }) {

@@ -441,8 +441,10 @@ test('markSeen with update marks a saved job\'s search update seen', async () =>
     assert.equal(job.seenGone, undefined);
 });
 
+const known = { culture: 'Glassdoor 4.5', fingerprint: '4/5; strong' }; // facts already in: no fill run
+
 test('kit with a postingId saves the job first, then dispatches with posting_id', async () => {
-    const db = await seededDb(rec('Ostrander'));
+    const db = await seededDb(rec('Ostrander', known));
     const gh = fakeGithub({});
     const dispatchSaw = [];
     const real = gh.dispatch;
@@ -458,7 +460,7 @@ test('kit with a postingId saves the job first, then dispatches with posting_id'
 });
 
 test('kit at a company with an active application needs confirm and dispatches nothing until then', async () => {
-    const db = await seededDb(rec('Ostrander', { applications: [{ id: 'a1', role: 'Staff Engineer', leadKey: 'k', appliedOn: '2026-11-12', outcome: 'applied' }] }));
+    const db = await seededDb(rec('Ostrander', { ...known, applications: [{ id: 'a1', role: 'Staff Engineer', leadKey: 'k', appliedOn: '2026-11-12', outcome: 'applied' }] }));
     const gh = fakeGithub({});
     const body = { type: 'kit', company: 'Ostrander', role: 'Principal', url: 'https://x.example/1', pieces: 'resume', postingId: 'key:9' };
     const [s1, b1] = await act(gh, db, body);
@@ -466,6 +468,18 @@ test('kit at a company with an active application needs confirm and dispatches n
     assert.equal(gh.calls.dispatches.length, 0);
     assert.equal((await act(gh, db, { ...body, confirmed: true }))[0], 202);
     assert.equal(gh.calls.dispatches.length, 1);
+});
+
+test('kit looks up facts after dispatching when culture or fingerprint is missing, and not again while that runs', async () => {
+    const db = await seededDb(rec('Ostrander'));
+    const gh = fakeGithub({});
+    const body = { type: 'kit', company: 'Ostrander', role: 'Staff', url: 'https://x.example/1', pieces: 'resume', postingId: 'key:9' };
+    assert.equal((await handleAction(body, { ...deps(gh, db), now: () => 'T1' })).status, 202);
+    assert.deepEqual(gh.calls.dispatches.map((d) => d.workflow), ['kit.yml', 'fill.yml']);
+    assert.deepEqual(gh.calls.dispatches[1].inputs, { company: 'Ostrander', at: 'T1' });
+    assert.equal((await stored(db, 'ostrander')).fillRequested, 'T1');
+    await handleAction({ ...body, replace: true }, { ...deps(gh, db), now: () => 'T2' });
+    assert.deepEqual(gh.calls.dispatches.map((d) => d.workflow), ['kit.yml', 'fill.yml', 'kit.yml']);
 });
 
 test('kit without a postingId writes nothing, even for a company not on the list', async () => {
