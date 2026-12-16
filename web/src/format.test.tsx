@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { sizeBand, belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintScore, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
+import { glassdoorRating, hasNotes, lastActivity, sizeCount, sizeBand, belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintScore, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
 
 const now = new Date('2026-11-18');
 
@@ -170,4 +170,23 @@ test('sizeBand', () => {
     expect(sizeBand('About 1,100–1,200 people')).toBe('1,000+');
     expect(sizeBand('201-500')).toBe('200–1,000');
     expect(sizeBand('Unverified')).toBe('');
+});
+
+test('glassdoorRating reads the overall rating, not a review count or percentage', () => {
+    expect(glassdoorRating('Checked 2026-12-01: Glassdoor 3.3/5 overall, 3.7 work-life balance, 21 reviews')).toBe(3.3);
+    expect(glassdoorRating('Glassdoor gives it 4 out of 5 from 185 reviews')).toBe(4);
+    expect(glassdoorRating('Independent Glassdoor checked 2026-11-19: 4.3 overall, WLB 3.8')).toBe(4.3);
+    expect(glassdoorRating('Glassdoor has about 45 reviews: praise for coworkers')).toBeNull();
+    expect(glassdoorRating('Indeed gives it 3.6 out of 5; Glassdoor reviews are not indexed.')).toBeNull();
+    expect(glassdoorRating(undefined)).toBeNull();
+});
+
+test('sizeCount, hasNotes, lastActivity', () => {
+    expect(sizeCount('51–200 employees')).toBe(51);
+    expect(sizeCount('Under 50')).toBe(49);
+    expect(sizeCount('Unknown')).toBeNull();
+    expect(hasNotes({ notes: [] })).toBe(false);
+    expect(hasNotes({ jobNotes: { p: 'x' } })).toBe(true);
+    expect(lastActivity([{ date: '2026-11-01' }, { date: '2026-11-02', at: '2026-11-02T10:00:00Z' }, { date: '2026-10-01' }])).toBe('2026-11-02T10:00:00Z');
+    expect(lastActivity(undefined)).toBe('');
 });

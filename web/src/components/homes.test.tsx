@@ -405,6 +405,35 @@ test('Companies: Show Ruled out shows only Ruled out, and held new companies are
     expect(screen.getByText('P Co')).toBeInTheDocument();
 });
 
+test('Companies: extra columns start hidden; picked, Glassdoor shows and sorts', async () => {
+    companies = [company({ name: 'A Co', key: 'a', culture: 'Glassdoor 3.1 out of 5 from 40 reviews' }), company({ name: 'B Co', key: 'b', culture: 'Glassdoor 4.4/5 overall' }), company({ name: 'C Co', key: 'c' })];
+    wrap(<CompaniesPage />);
+    const names = () => screen.getAllByRole('row').slice(1).map((r) => r.querySelector('strong')?.textContent);
+    expect(await screen.findByText('C Co')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Glassdoor' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /Columns/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Glassdoor' }));
+    expect(screen.getByText('4.4')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Glassdoor' }));
+    expect(names()).toEqual(['B Co', 'A Co', 'C Co']);
+    localStorage.removeItem('cols-companies');
+});
+
+test('Companies: filters on a minimum Glassdoor rating and on notes', async () => {
+    companies = [company({ name: 'A Co', key: 'a', culture: 'Glassdoor 3.1 out of 5' }), company({ name: 'B Co', key: 'b', culture: 'Glassdoor 4.4/5 overall', notes: [{ at: '2026-11-01', text: 'liked' }] }), company({ name: 'C Co', key: 'c' })];
+    wrap(<CompaniesPage />);
+    const names = () => screen.getAllByRole('row').slice(1).map((r) => r.querySelector('strong')?.textContent);
+    expect(await screen.findByText('C Co')).toBeInTheDocument();
+    await addFilter('Notes');
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Notes' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'No notes' }));
+    expect(names()).toEqual(['A Co', 'C Co']);
+    await addFilter('Glassdoor');
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Minimum Glassdoor rating' }));
+    await userEvent.click(await screen.findByRole('option', { name: '3+' }));
+    expect(names()).toEqual(['A Co']);
+});
+
 test('Companies: sorts by a number column and filters on a minimum fingerprint', async () => {
     companies = [company({ name: 'A Co', key: 'a', fingerprint: '2/5' }), company({ name: 'B Co', key: 'b', fingerprint: '4/5' }), company({ name: 'C Co', key: 'c' })];
     postings = [lead({ id: 'pa', companyKey: 'a', fit: 3 }), lead({ id: 'pb', companyKey: 'b', fit: 5 })];
@@ -683,7 +712,7 @@ test('Jobs and Companies: the column picker hides a column and remembers it', as
     wrap(<JobsPage />);
     await screen.findByText('A Role');
     expect(screen.queryByRole('columnheader', { name: 'Fit' })).toBeNull();
-    localStorage.removeItem('columns-jobs');
+    localStorage.removeItem('cols-jobs');
 });
 
 test('Jobs: pay under the floor is amber', async () => {

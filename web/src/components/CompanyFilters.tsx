@@ -2,7 +2,7 @@ import { Menu } from '@base-ui/react/menu';
 import { useDeferredValue, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Choice } from './ui';
-import { fingerprintScore, OWNERSHIP_LABELS, shortOwnership, SIZE_BANDS, sizeBand } from '../format';
+import { fingerprintScore, glassdoorRating, hasNotes, OWNERSHIP_LABELS, shortOwnership, SIZE_BANDS, sizeBand } from '../format';
 import type { Company } from '../model';
 import { useVerticals } from '../data';
 import { isVertical, OTHER_VERTICAL } from '../../../lib/companies.js';
@@ -12,6 +12,8 @@ const any = { value: '', label: 'Any' };
 const unknown = { value: 'unknown', label: 'Unknown' };
 const MINS = [any, ...[2, 3, 4, 5].map((n) => ({ value: String(n), label: n === 5 ? '5' : `${n}+` }))];
 const SIZES = [any, ...SIZE_BANDS.map((b) => ({ value: b, label: b })), unknown];
+const GLASSDOOR = [any, ...['3', '3.5', '4', '4.5'].map((n) => ({ value: n, label: `${n}+` }))];
+const NOTES = [any, { value: 'yes', label: 'Has notes' }, { value: 'no', label: 'No notes' }];
 const OWNERS = [any, ...OWNERSHIP_LABELS.map((l) => ({ value: l, label: l })), unknown];
 
 // "Digital fabrication and CNC (CAD/CAM, …)" → "Digital fabrication and CNC".
@@ -22,7 +24,8 @@ export function useVertical() {
     return { names: [...names, OTHER_VERTICAL], of: (c: Company) => (c.vertical && isVertical(c.vertical, names) ? c.vertical : '') };
 }
 
-// The filter row Companies and Jobs share, kept in the URL: text, vertical, size band, ownership, minimum fit and fingerprint.
+// The filter row Companies and Jobs share, kept in the URL: text, vertical, size band, ownership, minimum fit, fingerprint
+// and Glassdoor rating, and whether the owner wrote notes.
 // `test` takes the row's fit (best fit on Companies, the job's on Jobs) and any extra text to search, like the role.
 export function useCompanyFilters() {
     const [params, setParams] = useSearchParams();
@@ -37,6 +40,8 @@ export function useCompanyFilters() {
     const vertical = useVertical();
     const minFit = Number(params.get('fit') ?? 0);
     const minFp = Number(params.get('fp') ?? 0);
+    const minGd = Number(params.get('gd') ?? 0);
+    const notes = params.get('notes') ?? '';
     // Filters show only once added (or set in the URL): [URL key, chip word, picker label, options].
     const [added, setAdded] = useState<string[]>([]);
     const defs: [string, string, string, { value: string; label: string }[]][] = [
@@ -45,6 +50,8 @@ export function useCompanyFilters() {
         ['own', 'Ownership', 'Ownership', OWNERS],
         ['fit', 'Fit', 'Minimum fit', MINS],
         ['fp', 'Fingerprint', 'Minimum fingerprint', MINS],
+        ['gd', 'Glassdoor', 'Minimum Glassdoor rating', GLASSDOOR],
+        ['notes', 'Notes', 'Notes', NOTES],
     ];
     const shown = defs.filter(([k]) => params.get(k) || added.includes(k));
     const left = defs.filter(([k]) => !shown.some(([s]) => s === k));
@@ -55,7 +62,9 @@ export function useCompanyFilters() {
         && (!size || (sizeBand(c.size) || 'unknown') === size)
         && (!own || (shortOwnership(c.funding) || 'unknown') === own)
         && (!minFit || (fit ?? 0) >= minFit)
-        && (!minFp || (fingerprintScore(c.fingerprint) ?? -1) >= minFp);
+        && (!minFp || (fingerprintScore(c.fingerprint) ?? -1) >= minFp)
+        && (!minGd || (glassdoorRating(c.culture) ?? 0) >= minGd)
+        && (!notes || hasNotes(c) === (notes === 'yes'));
 
     const bar = (
         <>

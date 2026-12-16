@@ -9,9 +9,9 @@ import { RichText } from '../text';
 import { monitoringStatuses } from '../../../lib/monitoringStatus.js';
 import { activeApplication } from '../../../lib/tags.js';
 import type { Company, Posting } from '../model';
-import { fingerprintScore, isOutstanding } from '../format';
+import { fingerprintScore, foundedYear, glassdoorRating, dayText, isOutstanding, lastActivity, shortOwnership, shortSize, sizeCount } from '../format';
 import { InlineForm } from './CompanyPage';
-import { useCompanyFilters } from './CompanyFilters';
+import { shortVertical, useCompanyFilters, useVertical } from './CompanyFilters';
 import { useTable, type Column } from './Columns';
 
 const STATUSES = ['Watching', 'To review', 'Dormant', 'Ruled out', 'Active application', 'Not placed', 'Outstanding', 'Needs board check'];
@@ -35,6 +35,7 @@ export function CompaniesPage() {
     const [adding, setAdding] = useState(false);
     const [showAll, setShowAll] = useState(false);
     const filters = useCompanyFilters();
+    const vertical = useVertical();
     // Per-company numbers, worked out once per data change, not on every keystroke or filter pick.
     const { stats, postingsOf, monitoring } = useMemo(() => {
         const stats = new Map<string, { fit: number; jobs: number }>();
@@ -58,6 +59,12 @@ export function CompaniesPage() {
         { id: 'fingerprint', label: 'Fingerprint', sort: (c) => fingerprintScore(c.fingerprint) ?? null, cell: (c) => <td className="small"><Fingerprint text={c.fingerprint} /></td> },
         { id: 'jobs', label: 'Open jobs', sort: (c) => stats.get(c.key)?.jobs || null, cell: (c) => <td className="num">{stats.get(c.key)?.jobs || ''}</td> },
         { id: 'postings', label: 'Postings', sort: (c) => postingCount(c) || null, cell: (c) => <td className="num">{postingCount(c) || ''}</td> },
+        { id: 'vertical', label: 'Vertical', hide: true, asc: true, sort: (c) => shortVertical(vertical.of(c)) || null, cell: (c) => <td className="small">{shortVertical(vertical.of(c))}</td> },
+        { id: 'size', label: 'Size', hide: true, sort: (c) => sizeCount(c.size), cell: (c) => <td className="small nowrap">{shortSize(c.size)}</td> },
+        { id: 'founded', label: 'Founded', hide: true, sort: (c) => foundedYear(c.founded), cell: (c) => <td className="num">{foundedYear(c.founded) ?? ''}</td> },
+        { id: 'ownership', label: 'Ownership', hide: true, asc: true, sort: (c) => shortOwnership(c.funding) || null, cell: (c) => <td className="small nowrap">{shortOwnership(c.funding)}</td> },
+        { id: 'glassdoor', label: 'Glassdoor', hide: true, sort: (c) => glassdoorRating(c.culture), cell: (c) => <td className="num">{glassdoorRating(c.culture)?.toFixed(1) ?? ''}</td> },
+        { id: 'activity', label: 'Last activity', hide: true, sort: (c) => lastActivity(c.events) || null, cell: (c) => <td className="small nowrap muted">{dayText(lastActivity(c.events).slice(0, 10))}</td> },
         { id: 'monitoring', label: 'Board monitoring', asc: true, sort: (c) => monitoring.get(c.key)?.text || null, cell: (c) => <td className="small">{monitoring.get(c.key)?.text}</td> },
     ];
     const table = useTable('companies', columns, 'name');

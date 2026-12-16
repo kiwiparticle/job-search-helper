@@ -21,7 +21,7 @@ export function daysAgo(date: string, now = new Date()): string {
 // "17 yrs (2009)" from a founded year; text with no year is shown as written. Empty when nothing is recorded.
 export function companyAge(founded?: string, now = new Date()): string {
     const text = (founded ?? '').trim();
-    const year = Number(text.match(/\b(1[5-9]\d\d|20\d\d)\b/)?.[1]);
+    const year = foundedYear(text);
     if (!year || year > now.getFullYear()) return text;
     const age = now.getFullYear() - year;
     return age < 1 ? `founded ${year}` : `${age} ${age === 1 ? 'yr' : 'yrs'} (${year})`;
@@ -43,12 +43,31 @@ export function shortSize(size?: string): string {
 
 // A headcount band for filters, from the first number shortSize finds ("<50 ppl" counts as 49). Empty when unknown.
 export const SIZE_BANDS = ['Under 50', '50–200', '200–1,000', '1,000+'] as const;
-export function sizeBand(size?: string): string {
+export function sizeCount(size?: string): number | null {
     const short = shortSize(size);
-    if (!short) return '';
-    const n = Number(short.replace(/,/g, '').match(/\d+/)![0]) - (short.startsWith('<') ? 1 : 0);
-    return SIZE_BANDS[n < 50 ? 0 : n < 200 ? 1 : n < 1000 ? 2 : 3];
+    return short ? Number(short.replace(/,/g, '').match(/\d+/)![0]) - (short.startsWith('<') ? 1 : 0) : null;
 }
+export function sizeBand(size?: string): string {
+    const n = sizeCount(size);
+    return n == null ? '' : SIZE_BANDS[n < 50 ? 0 : n < 200 ? 1 : n < 1000 ? 2 : 3];
+}
+
+// The founding year in free text, else null.
+export const foundedYear = (founded?: string) => Number((founded ?? '').match(/\b(1[5-9]\d\d|20\d\d)\b/)?.[1]) || null;
+
+// The first Glassdoor overall rating in the culture notes ("Glassdoor 3.3/5", "gives it 4.1 out of 5", "4.0 overall"),
+// skipping review counts and percentages. Null when none is given.
+export function glassdoorRating(culture?: string): number | null {
+    const m = (culture ?? '').match(/glassdoor.{0,60}?(?<![\d.])([1-5]\.\d|[1-5](?=\s*(?:\/\s*5|out of|of 5|stars?|overall)))(?![\d.]|\s*(?:reviews|%|ratings))/i);
+    return m ? Number(m[1]) : null;
+}
+
+// The owner wrote a note on the company or one of its jobs.
+export const hasNotes = (c: { note?: string; notes?: unknown[]; jobNotes?: Record<string, unknown> }) =>
+    Boolean(c.note || c.notes?.length || Object.values(c.jobNotes ?? {}).some((n) => Array.isArray(n) ? n.length : n));
+
+// The newest event's date (ISO), else ''.
+export const lastActivity = (events: { date: string; at?: string }[] = []) => events.reduce((max, e) => { const t = e.at ?? e.date; return t > max ? t : max; }, '');
 
 // Ownership in a word or two from free-text funding. The rule matching earliest in the text wins:
 // "Owned by a bigger company: X, which is private equity-owned" is a subsidiary,

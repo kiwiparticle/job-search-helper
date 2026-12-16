@@ -11,15 +11,18 @@ export type Column<T> = {
     sort: (row: T) => number | string | null;
     asc?: boolean; // first click sorts low to high (text A→Z); otherwise highest first
     fixed?: boolean; // always shown
+    hide?: boolean; // hidden until picked
 };
 
-const readHidden = (key: string) => { try { return new Set<string>(JSON.parse(localStorage.getItem(key) ?? '[]')); } catch { return new Set<string>(); } };
+// Only the owner's picks are stored, so a column added later still starts as its `hide` says.
+const readPicks = (key: string): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(key) ?? '{}'); } catch { return {}; } };
 
-// A sortable table's columns: sort lives in the URL (?sort=, ?rev=1 flips it), hidden columns per device in localStorage.
+// A sortable table's columns: sort lives in the URL (?sort=, ?rev=1 flips it), shown columns per device in localStorage.
 export function useTable<T>(name: string, columns: Column<T>[], defaultSort: string) {
     const [params, setParams] = useSearchParams();
-    const storeKey = `columns-${name}`;
-    const [hidden, setHiddenState] = useState(() => readHidden(storeKey));
+    const storeKey = `cols-${name}`;
+    const [picks, setPicks] = useState(() => readPicks(storeKey));
+    const isShown = (c: Column<T>) => c.fixed || (picks[c.id] ?? !c.hide);
     const fallback = columns.find((c) => c.id === defaultSort)!;
     const by = columns.find((c) => c.id === params.get('sort')) ?? fallback;
     const asc = Boolean(by.asc) !== (params.get('rev') === '1');
@@ -40,13 +43,12 @@ export function useTable<T>(name: string, columns: Column<T>[], defaultSort: str
         return p;
     }, { replace: true });
     const toggle = (id: string, show: boolean) => {
-        const next = new Set(hidden);
-        if (show) next.delete(id); else next.add(id);
-        setHiddenState(next);
-        try { localStorage.setItem(storeKey, JSON.stringify([...next])); } catch { /* private window */ }
+        const next = { ...picks, [id]: show };
+        setPicks(next);
+        try { localStorage.setItem(storeKey, JSON.stringify(next)); } catch { /* private window */ }
     };
 
-    const shown = columns.filter((c) => c.fixed || !hidden.has(c.id));
+    const shown = columns.filter(isShown);
     const head = (
         <tr>{shown.map((c) => (
             <th key={c.id} scope="col" aria-sort={by.id === c.id ? (asc ? 'ascending' : 'descending') : undefined}>
@@ -60,7 +62,7 @@ export function useTable<T>(name: string, columns: Column<T>[], defaultSort: str
             <Popover.Portal>
                 <Popover.Positioner className="pop-pos" sideOffset={6} align="end">
                     <Popover.Popup className="menu col-menu" aria-label="Columns">
-                        {columns.filter((c) => !c.fixed).map((c) => <Check key={c.id} checked={!hidden.has(c.id)} onChange={(on) => toggle(c.id, on)}>{c.label}</Check>)}
+                        {columns.filter((c) => !c.fixed).map((c) => <Check key={c.id} checked={isShown(c)} onChange={(on) => toggle(c.id, on)}>{c.label}</Check>)}
                     </Popover.Popup>
                 </Popover.Positioner>
             </Popover.Portal>
