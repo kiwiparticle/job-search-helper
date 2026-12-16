@@ -320,3 +320,103 @@ test('board audit counts malformed listings without discarding valid neighbors',
     assert.equal(got.length, 1);
     assert.deepEqual(got.intake, { received: 2, invalid: 1, status: 'partial' });
 });
+
+const ADP_CID = '11111111-2222-3333-4444-555555555555';
+const UKG_BOARD = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+
+test('boardOf: adp and ukg', () => {
+    assert.deepEqual(boardOf(`https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=${ADP_CID}`), { kind: 'adp', slug: ADP_CID });
+    assert.deepEqual(boardOf(`https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?ccId=19000101_000003&cid=${ADP_CID}&lang=en_US`), { kind: 'adp', slug: `${ADP_CID}|19000101_000003` });
+    assert.deepEqual(boardOf(`https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=${ADP_CID}&ccId=19000101_000001`), { kind: 'adp', slug: `${ADP_CID}|19000101_000001` });
+    assert.deepEqual(boardOf(`https://recruiting.ultipro.com/ACM1000ACME/JobBoard/${UKG_BOARD}/`), { kind: 'ukg', slug: `recruiting.ultipro.com/ACM1000ACME/${UKG_BOARD}` });
+    assert.deepEqual(boardOf(`https://recruiting2.ultipro.com/ACM1000ACME/JobBoard/${UKG_BOARD}/OpportunityDetail?opportunityId=x`), { kind: 'ukg', slug: `recruiting2.ultipro.com/ACM1000ACME/${UKG_BOARD}` });
+    for (const u of ['https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html', 'https://workforcenow.adp.com/x?cid=bad%20id',
+        'https://recruiting.ultipro.com/ACM1000ACME/', 'https://recruiting.ultipro.com/ACM1000ACME/JobBoard/not-a-uuid']) assert.equal(boardOf(u), null, u);
+});
+
+test('sweepBoards: adp and ukg', async () => {
+    const json = (body) => ({ status: 200, headers: new Headers(), json: async () => body });
+    const seen = [];
+    const adpList = `https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=${ADP_CID}&ccId=19000101_000001&lang=en_US&$top=200`;
+    const ukgList = `https://recruiting.ultipro.com/ACM1000ACME/JobBoard/${UKG_BOARD}/JobBoardView/LoadSearchResults`;
+    const pages = {
+        [adpList]: json({ jobRequisitions: [
+            { itemID: '9001_1', requisitionTitle: 'Senior Software Engineer', requisitionLocations: [{ nameCode: { shortName: ' Columbus, OH, US' } }] },
+            { itemID: '9002_1', requisitionTitle: 'Staff Developer', requisitionLocations: [] },
+        ], meta: { totalNumber: 2 } }),
+        [ukgList]: json({ opportunities: [
+            { Id: 'u-1', Title: 'Senior Frontend Engineer', IsRemote: true, Locations: [{ Address: { City: null, State: { Code: 'OH' }, Country: { Code: 'USA' } } }] },
+        ], totalCount: 1 }),
+    };
+    const fetchImpl = async (u, init) => { seen.push([u, init?.method ?? 'GET']); return pages[u] ?? { status: 404, headers: new Headers() }; };
+    const lookup = async () => [{ address: '8.8.8.8' }];
+    const co = (key, url) => ({ key, name: key, stance: 'Watching', jobsUrl: url, jobs: {} });
+    const out = await sweepBoards({ companies: [
+        co('a', `https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=${ADP_CID}`),
+        co('u', `https://recruiting.ultipro.com/ACM1000ACME/JobBoard/${UKG_BOARD}/`),
+    ], postings: [] }, { fetchImpl, lookup });
+    assert.deepEqual(out.map((s) => [s.company, s.status, s.roles.map((r) => [r.id, r.title, r.location])]), [
+        ['a', 'ok', [['adp:9001_1', 'Senior Software Engineer', 'Columbus, OH, US'], ['adp:9002_1', 'Staff Developer', undefined]]],
+        ['u', 'ok', [['ukg:u-1', 'Senior Frontend Engineer', 'OH, USA, Remote']]],
+    ]);
+    assert.equal(out[0].roles[0].url, `https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=${ADP_CID}&ccId=19000101_000001&jobId=9001_1&lang=en_US`);
+    assert.equal(out[1].roles[0].url, `https://recruiting.ultipro.com/ACM1000ACME/JobBoard/${UKG_BOARD}/OpportunityDetail?opportunityId=u-1`);
+    assert.equal(seen.find(([u]) => u === ukgList)[1], 'POST');
+    assert.deepEqual(out.map((s) => s.intake.sources[0].status), ['completed', 'completed']);
+});
+
+test('sweepBoards: adp and ukg read failed on a bad shape, partial past one page', async () => {
+    const json = (body) => ({ status: 200, headers: new Headers(), json: async () => body });
+    const lookup = async () => [{ address: '8.8.8.8' }];
+    const co = (key, url) => ({ key, name: key, stance: 'Watching', jobsUrl: url, jobs: {} });
+    const companies = [
+        co('a', `https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=${ADP_CID}`),
+        co('u', `https://recruiting.ultipro.com/ACM1000ACME/JobBoard/${UKG_BOARD}/`),
+    ];
+    const bad = await sweepBoards({ companies, postings: [] }, { fetchImpl: async () => json({ nope: 1 }), lookup });
+    assert.deepEqual(bad.map((s) => [s.status, s.intake.sources[0].status]), [['error', 'failed'], ['error', 'failed']]);
+    const big = await sweepBoards({ companies, postings: [] }, { fetchImpl: async (u) => (u.includes('adp')
+        ? json({ jobRequisitions: [{ itemID: '1', requisitionTitle: 'Software Engineer' }], meta: { totalNumber: 300 } })
+        : json({ opportunities: [{ Id: '1', Title: 'Software Engineer' }], totalCount: 300 })), lookup });
+    assert.deepEqual(big.map((s) => s.intake.sources[0].status), ['partial', 'partial']);
+});
+
+const icimsCard = (id, title, where) => `<li class="iCIMS_JobCardItem"><div class="row"><div class="col-xs-6 header left"><span class="sr-only field-label">Job Locations</span>
+<span >
+${where}</span></div><div class="col-xs-12 title"><a href="https://careers-acme.icims.com/jobs/${id}/some-slug/job?in_iframe=1" class="iCIMS_Anchor" title="${id} - ${title}">
+<span class="sr-only field-label">Title</span><h3 >
+${title}</h3></a></div></li>`;
+
+test('boardOf: icims', () => {
+    assert.deepEqual(boardOf('https://careers-acme.icims.com/jobs/intro'), { kind: 'icims', slug: 'careers-acme.icims.com' });
+    assert.deepEqual(boardOf('https://acme.icims.com'), { kind: 'icims', slug: 'acme.icims.com' });
+    for (const u of ['https://www.icims.com/careers', 'https://icims.com/x', 'https://api.icims.com/x']) assert.equal(boardOf(u), null, u);
+});
+
+test('sweepBoards: icims pages through the iframe listing', async () => {
+    const html = (body) => ({ status: 200, headers: new Headers({ 'content-type': 'text/html' }), text: async () => body });
+    const page = (n) => `https://careers-acme.icims.com/jobs/search?ss=1&in_iframe=1&pr=${n}`;
+    const pages = {
+        [page(0)]: html(`<ul>${icimsCard(101, 'Senior Software Engineer', 'US-OH-Columbus')}${icimsCard(102, 'Staff Engineer &amp; Lead', 'US-Remote')}</ul>`),
+        // The other card template puts the location in a header field.
+        [page(1)]: html(`<ul><li class="iCIMS_JobCardItem"><div class="col-xs-12 title"><a href="https://careers-acme.icims.com/jobs/103/x/job?in_iframe=1"><h3 > Software Developer &ndash; Web</h3></a></div>
+<dl class="iCIMS_JobHeaderGroup"><div class="iCIMS_JobHeaderTag"><dt class="iCIMS_JobHeaderField"><span class="glyphicons glyphicons-map-marker" aria-hidden="true"></span> <span class="sr-only field-label">Location : Location</span> </dt> <dd class="iCIMS_JobHeaderData"><span > US-GA-Atlanta</span></dd></div></dl></li></ul>`),
+        [page(2)]: html('<ul></ul>'),
+    };
+    const fetchImpl = async (u) => pages[u] ?? { status: 404, headers: new Headers() };
+    const out = await sweepBoards({ companies: [{ key: 'i', name: 'i', stance: 'Watching', jobsUrl: 'https://careers-acme.icims.com/jobs/intro', jobs: {} }], postings: [] },
+        { fetchImpl, lookup: async () => [{ address: '8.8.8.8' }] });
+    assert.deepEqual(out[0].roles.map((r) => [r.id, r.title, r.url, r.location]), [
+        ['icims:101', 'Senior Software Engineer', 'https://careers-acme.icims.com/jobs/101/some-slug/job', 'US-OH-Columbus'],
+        ['icims:102', 'Staff Engineer & Lead', 'https://careers-acme.icims.com/jobs/102/some-slug/job', 'US-Remote'],
+        ['icims:103', 'Software Developer – Web', 'https://careers-acme.icims.com/jobs/103/x/job', 'US-GA-Atlanta'],
+    ]);
+    assert.equal(out[0].intake.sources[0].status, 'completed');
+});
+
+test('sweepBoards: an icims page with no job cards reads failed, not an empty board', async () => {
+    const fetchImpl = async () => ({ status: 200, headers: new Headers({ 'content-type': 'text/html' }), text: async () => '<html>Something else</html>' });
+    const out = await sweepBoards({ companies: [{ key: 'i', name: 'i', stance: 'Watching', jobsUrl: 'https://acme.icims.com/jobs', jobs: {} }], postings: [] },
+        { fetchImpl, lookup: async () => [{ address: '8.8.8.8' }] });
+    assert.deepEqual([out[0].status, out[0].intake.sources[0].status], ['error', 'failed']);
+});
