@@ -14,7 +14,6 @@ import { CompanyPanel } from './CompanyPage';
 import { FlagButton } from './FlagButton';
 import { KitChip } from './ApplyButton';
 import { JobPanel } from './JobPage';
-import { Decide } from './Decide';
 import { TuneBox } from './TuneBox';
 import { RecoveryProgress } from './RecoveryProgress';
 import { Button, Check } from './ui';
@@ -287,10 +286,8 @@ export function NewPage() {
             );
         }
         const unread = isUnread(found);
-        // Leads can be saved from the list; the row is a button, so Save sits beside it, not inside.
-        const canSave = Boolean(posting) && (found.item.kind === 'lead' || found.item.kind === 'recovered');
         return (
-            <li key={id} className={[unread && 'unread', canSave && 'has-save'].filter(Boolean).join(' ') || undefined}>
+            <li key={id} className={unread ? 'unread' : undefined}>
                 <button type="button" aria-current={id === selId} onClick={() => select(id, posting?.id)}>
                     <span className="q-line"><CompanyLink plain className="q-co" company={company} /><span className="muted small nowrap">{rowStamp(posting?.firstRun)}</span></span>
                     <span className="q-line">
@@ -306,8 +303,6 @@ export function NewPage() {
                     {found.item.kind === 'updated' && posting?.update && <span className="q-line"><span className="q-role muted small">Saved · {posting.update.what.join(', ')}</span></span>}
                     {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-line"><span className="q-role muted small">{posting.feed ? `via ${posting.feed} · ` : ''}Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span></span>}
                 </button>
-                {canSave && posting && <Decide kind="save" className="link q-save" body={{ company: company.name, postingId: posting.id, leadKey: posting.leadKey, role: posting.role, url: posting.url }}
-                    done={`Saved ${posting.role}.`} title="Keep this job on your list. It shows as Saved.">Save</Decide>}
             </li>
         );
     };

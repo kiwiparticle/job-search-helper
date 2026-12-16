@@ -360,8 +360,6 @@ main.shell { flex: 1; padding-block: var(--s5) 64px; padding-left: max(32px, env
 .queue li:has(> button[aria-current='true']), .queue li:has(> button[aria-current='true']):hover { background: var(--surface); }
 .queue li:has(> button[aria-current='true'])::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--action); z-index: 1; pointer-events: none; }
 .queue li > button:focus-visible { outline-offset: -3px; }
-.queue li.has-save > button:not(.q-save) { padding-right: 64px; }
-.queue li .q-save { position: absolute; left: auto; width: auto; min-width: 0; min-height: 0; padding: 2px var(--s2); right: var(--s2); top: 50%; transform: translateY(-50%); z-index: 2; cursor: pointer; }
 /* Two lines per row: company and time, then role (one line) and pay. Unread rows: bold name, purple dot. */
 .q-line { display: flex; justify-content: space-between; gap: var(--s3); align-items: baseline; min-width: 0; }
 .q-co { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
