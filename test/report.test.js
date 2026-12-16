@@ -150,11 +150,12 @@ test('prepare tracked judgeOnly: judges New\'s not-reviewed list only, with no b
     const r = await repo();
     await seed([co('Quillon', '', '')]);
     const mk = (id, companyKey, extra = {}) => ({ id, version: null, record: { ...blankPosting({ id, companyKey, leadKey: `${companyKey}::${id}`, role: id, url: `https://x.com/${id}`, source: 'sweep' }), modelSays: '', ...extra } });
-    await writeRows(db, { postings: [mk('kept', 'quillon', { triage: { by: 'claude', at: '2026-11-13T05:00:00Z', keep: true } }), mk('waiting', 'ostrander'), mk('applied-co', 'classgroveworld', { triage: { by: 'claude', at: '2026-11-13T05:00:00Z', keep: true } })] });
+    await writeRows(db, { postings: [mk('kept', 'quillon', { triage: { by: 'claude', at: '2026-11-13T05:00:00Z', keep: true }, feedText: 'Vue and TypeScript' }), mk('waiting', 'ostrander'), mk('applied-co', 'classgroveworld', { triage: { by: 'claude', at: '2026-11-13T05:00:00Z', keep: true } })] });
     const runDir = join(r, 'runs', '2026-11-13-tracked');
     await prepareRun(db, r, runDir, 'tracked', '2026-11-13', undefined, { ...sweepNet, sweepRoles: 30, judgeOnly: true });
     const ctx = JSON.parse(readFileSync(join(runDir, 'context.json'), 'utf8'));
     assert.deepEqual(ctx.sweep.flatMap((e) => e.roles.map((x) => x.id)), ['kept']);
+    assert.equal(ctx.sweep[0].roles[0].feedText, 'Vue and TypeScript'); // the job board's copy rides along for the model
     assert.deepEqual([ctx.boardResults, ctx.rotation, ctx.dueTargets], [[], [], []]);
     // A parallel part judges only its own companies.
     const { inShard } = await import('../lib/chain.js');

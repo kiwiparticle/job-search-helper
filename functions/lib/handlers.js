@@ -250,7 +250,7 @@ const actions = {
         if (b.topic != null && b.topic !== '' && b.workflow !== 'directed' && (b.workflow !== 'vertical' || !str(b.topic, 3000))) return bad('bad topic');
         const badModels = checkModels(b);
         if (badModels) return badModels;
-        // How many unjudged roles a tracked run judges; chain starts follow-up batches (10 at most) until none are left.
+        // How many unjudged roles a tracked run judges; chain starts follow-up batches (CHAIN_BATCHES at most) until none are left.
         if ((b.sweepRoles != null || b.chain != null) && b.workflow !== 'tracked') return bad('sweepRoles only fits a tracked run');
         if (b.sweepRoles != null && !(Number.isInteger(b.sweepRoles) && b.sweepRoles >= 1 && b.sweepRoles <= 30)) return bad('bad sweepRoles');
         if (b.workflow === SWEEP) { await gh.dispatch('sweep.yml', {}); return json(202, { ok: true }); }

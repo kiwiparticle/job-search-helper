@@ -532,12 +532,12 @@ test('Judge roles: a count posts sweepRoles, All also asks for the chain', async
     await openTab(/^Not reviewed/);
     await userEvent.click(await screen.findByRole('button', { name: 'Judge roles…' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
-    await waitFor(() => expect(posts.at(-1)).toEqual({ type: 'run', workflow: 'tracked', sweepRoles: 30 }));
+    await waitFor(() => expect(posts.at(-1)).toEqual({ type: 'run', workflow: 'tracked', sweepRoles: 10 }));
     await userEvent.click(await screen.findByRole('button', { name: 'Judge roles…' }));
     await userEvent.click(await screen.findByRole('combobox', { name: /How many/ }));
     await userEvent.click(await screen.findByRole('option', { name: /^All/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
-    await waitFor(() => expect(posts.at(-1)).toEqual({ type: 'run', workflow: 'tracked', sweepRoles: 30, chain: true }));
+    await waitFor(() => expect(posts.at(-1)).toEqual({ type: 'run', workflow: 'tracked', sweepRoles: 10, chain: true }));
 });
 
 test('New leads sort into open fit buckets across runs, low fit before not scored', async () => {

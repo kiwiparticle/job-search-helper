@@ -84,6 +84,17 @@ test('prepare marks dead postings gone; finish applies verdicts once', async () 
     assert.deepEqual([u1.modelSays, u1.triage.reason], ['pass', 'mechanical']);
 });
 
+test('prepare hands the model the job board copy when the posting page is blocked', async () => {
+    const db = sqliteD1();
+    await applySchema(db);
+    await writeRows(db, { companies: [{ id: 'a', version: null, record: co('a') }], postings: [post('h1', { url: 'https://himalayas.app/h1', feedText: 'Vue and TypeScript' }), post('h2', { url: 'https://himalayas.app/h2' })].map((record) => ({ id: record.id, version: null, record })) });
+    const dir = mkdtempSync(join(tmpdir(), 'triage-'));
+    const deps = { fetchImpl: async () => ({ status: 403, headers: new Headers(), text: async () => '' }), lookup: async () => [{ address: '8.8.8.8' }] };
+    await prepareTriage(db, dir, new URL('..', import.meta.url).pathname, { now: '2026-11-23T05:00:00Z', deps });
+    const roles = JSON.parse(readFileSync(join(dir, 'context.json'), 'utf8')).roles;
+    assert.deepEqual(roles.map((r) => [r.id, r.posting]).sort(), [['h1', "(the job board's copy) Vue and TypeScript"], ['h2', '(could not read the posting: judge from the title)']]);
+});
+
 test('selectRoles takes triage-kept roles first, highest fit first', () => {
     const cs = [co('a'), co('b')];
     const ps = [post('a1'), post('a2', { triage: { keep: true, fit: 3 } }), post('b1', { companyKey: 'b', triage: { keep: true, fit: 5 } }), post('b2', { companyKey: 'b' })];

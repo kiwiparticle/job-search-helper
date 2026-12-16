@@ -132,6 +132,17 @@ test('Himalayas searches the configured words, or its own five without any', asy
     assert.deepEqual(asked, ['frontend', 'full stack', 'typescript', 'vue', 'javascript']);
 });
 
+test('Himalayas keeps its own copy of the posting, pay first, since its job pages answer 403', async () => {
+    const job = { guid: 'https://himalayas.app/companies/x/jobs/dev', title: 'Senior Developer', companyName: 'X', locationRestrictions: ['USA'], minSalary: 150000, maxSalary: 180000, currency: 'USD', salaryPeriod: 'annual', description: '<p>Vue &amp; <b>TypeScript</b></p>' };
+    const deps = { fetchImpl: async () => json({ jobs: [job] }), lookup: async () => [{ address: '8.8.8.8' }], isRole };
+    const [got] = await fetchFeeds(deps, { Himalayas: FEEDS.Himalayas }, { on: new Set(), off: new Set(), words: ['vue'], aiBoards: null });
+    assert.equal(got.text, 'Pay: 150000–180000 USD annual\nVue & TypeScript');
+    const out = feedRows({ companies: [], postings: [], roles: [{ ...got, id: 'h1' }], run, filter, isRole });
+    assert.equal(out.postings[0].feedText, got.text);
+    const older = { ...out.postings[0], feedText: undefined, lastRun: '2026-01-01-sweep-0400' };
+    assert.equal(feedRows({ companies: out.companies, postings: [older], roles: [{ ...got, id: 'h1' }], run, filter, isRole }).postings[0].feedText, got.text); // filled in on the daily touch
+});
+
 const net = (fetchImpl, extra = {}) => ({ fetchImpl, lookup: async () => [{ address: '8.8.8.8' }], isRole, ...extra });
 const cfg = (words = null, on = []) => ({ on: new Set(on), off: new Set(), words, aiBoards: null });
 
@@ -139,13 +150,13 @@ test('4dayweek searches each word for remote US engineering roles', async () => 
     const asked = [];
     const fetchImpl = async (u) => {
         asked.push(u);
-        return json({ data: [{ id: 'uuid-1', title: 'Senior Frontend Engineer', url: 'https://4dayweek.io/job/senior-frontend-engineer-x', work_arrangement: 'remote', locations: [{ country: 'United States' }], company: { name: 'Acme' } }], has_more: false });
+        return json({ data: [{ id: 'uuid-1', title: 'Senior Frontend Engineer', url: 'https://4dayweek.io/job/senior-frontend-engineer-x', work_arrangement: 'remote', locations: [{ country: 'United States' }], company: { name: 'Acme' }, stack: [{ name: 'Vue' }, { name: 'Node' }], description: '<p>Build the editor.</p>' }], has_more: false });
     };
     const got = await fetchFeeds(net(fetchImpl), { '4dayweek': FEEDS['4dayweek'] }, cfg(['vue', 'cad']));
     assert.equal(asked.length, 2);
     const q = new URL(asked[0]).searchParams;
     assert.deepEqual([q.get('q'), q.get('category'), q.get('work_arrangement'), q.get('country'), q.get('limit')], ['vue', 'engineering', 'remote', 'United States', '100']);
-    assert.deepEqual(got[0], { id: '4dayweek:uuid-1', company: 'Acme', title: 'Senior Frontend Engineer', url: 'https://4dayweek.io/job/senior-frontend-engineer-x', location: 'United States', feed: '4dayweek' });
+    assert.deepEqual(got[0], { id: '4dayweek:uuid-1', company: 'Acme', title: 'Senior Frontend Engineer', url: 'https://4dayweek.io/job/senior-frontend-engineer-x', location: 'United States', text: 'Stack: Vue, Node\nBuild the editor.', feed: '4dayweek' });
     assert.equal(got.intake.sources[0].status, 'completed');
 });
 

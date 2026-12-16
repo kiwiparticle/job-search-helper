@@ -1,4 +1,5 @@
 import type { ModelPick } from './components/ModelPicker';
+import { JUDGE_BATCH } from '../../lib/chain.js';
 
 export type ItemType = 'job' | 'company' | 'kit';
 export type Ctx = {
@@ -234,11 +235,11 @@ export const JUDGE_ROLES: ActionDef = {
     title: () => 'Judge board roles',
     submit: 'Start',
     params: [
-        { kind: 'choice', name: 'count', label: 'How many', default: '30', options: [{ value: '10', label: '10' }, { value: '20', label: '20' }, { value: '30', label: '30' }, { value: 'all', label: 'All, in batches of 30 until none are left' }] },
+        { kind: 'choice', name: 'count', label: 'How many', default: String(JUDGE_BATCH), options: [{ value: '10', label: '10' }, { value: '20', label: '20' }, { value: '30', label: '30' }, { value: 'all', label: `All, in batches of ${JUDGE_BATCH} until none are left` }] },
         { kind: 'searchModels' },
     ],
-    body: (_c, v, pick) => ({ type: 'run', workflow: 'tracked', sweepRoles: v.count === 'all' ? 30 : Number(v.count), ...(v.count === 'all' && { chain: true }), ...pick }),
-    done: (_c, v) => (v.count === 'all' ? 'Judging all of them, 30 at a time per part. Progress shows in the bar.' : 'Run started. Progress shows in the bar.'),
+    body: (_c, v, pick) => ({ type: 'run', workflow: 'tracked', sweepRoles: v.count === 'all' ? JUDGE_BATCH : Number(v.count), ...(v.count === 'all' && { chain: true }), ...pick }),
+    done: (_c, v) => (v.count === 'all' ? `Judging all of them, ${JUDGE_BATCH} at a time per part. Progress shows in the bar.` : 'Run started. Progress shows in the bar.'),
 };
 
 export const ADD_JOB: ActionDef = {
