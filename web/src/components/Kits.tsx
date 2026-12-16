@@ -346,7 +346,7 @@ const stamp = (at: string) => new Date(at).toLocaleString([], { dateStyle: 'medi
 function KitLog({ files, reviews }: { files: { name: string; at: string }[]; reviews: { model: string; at: string }[] }) {
     const versions = PIECE_NAMES.flatMap(([base, label]) => files.flatMap(({ name: f, at }) => {
         const n = Number(new RegExp(`^${base}-(\\d+)\\.md$`).exec(f)?.[1] ?? 0);
-        return n ? [{ file: f, at, n, text: n === 1 ? `${label} written` : `${label} rewritten, version ${n}` }] : [];
+        return n ? [{ file: f, at, n, text: n === 1 ? `${label}, first draft` : `${label} rewritten, version ${n}` }] : [];
     }));
     if (!versions.length && !reviews.length) return null;
     const rows = [
