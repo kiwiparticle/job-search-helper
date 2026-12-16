@@ -134,6 +134,21 @@ export const kitRevise = (piece: 'resume' | 'cover-letter', decided = ''): Actio
     done: () => (piece === 'cover-letter' ? 'Revising. A new cover letter and cover-letter.docx land in a few minutes.' : 'Revising. A new draft and resume.docx land in a few minutes.'),
 });
 
+// decided: each piece's yes and no on the suggested changes, as in kitRevise.
+export const kitReviseAll = (decided: Record<'resume' | 'cover-letter', string>): ActionDef => ({
+    ...kitAction('kitReviseAll', 'Rewrite all…'),
+    disabled: (w) => pieceBusy('resume')(w) || pieceBusy('cover-letter')(w),
+    title: () => 'Rewrite the resume and cover letter from feedback',
+    tip: 'Rewrites the resume and the cover letter from the reviews and your note, as two runs at once. Form answers stay as they are.',
+    params: [
+        { kind: 'choice', name: 'reviser', label: 'Who rewrites', options: KIT_MODELS, default: 'claude' },
+        { kind: 'textarea', name: 'note', label: 'Note for the model', max: 2000 },
+    ],
+    body: (c, v) => ({ type: 'kitReviseAll', company: c.company, role: c.role, reviser: v.reviser,
+        notes: { resume: [v.note, decided.resume].filter(Boolean).join('\n\n'), 'cover-letter': [v.note, decided['cover-letter']].filter(Boolean).join('\n\n') } }),
+    done: () => 'Revising both. A new draft and cover letter land in a few minutes.',
+});
+
 export const kitAdd = (piece: 'cover-letter' | 'answers', again: boolean): ActionDef => ({
     ...kitAction('kitAdd', again ? 'Rewrite…' : 'Write…'),
     disabled: pieceBusy(piece),

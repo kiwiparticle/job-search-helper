@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -804,6 +804,19 @@ test('Get feedback sends the note and the chosen reviewers', async () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
     await screen.findByText('Review started. It takes a few minutes.');
     expect(posts).toEqual([{ type: 'kitReview', company: 'Acme', role: 'Staff Engineer', reviewers: 'codex', note: 'check keywords' }]);
+});
+
+test('Rewrite all shows once there is a resume and a cover letter, and sends one note for each', async () => {
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    await screen.findByRole('group', { name: 'Resume' });
+    expect(screen.queryByRole('button', { name: 'Rewrite all…' })).not.toBeInTheDocument();
+    cleanup();
+    acmeFiles = files('draft-1.md', 'cover-letter-1.md');
+    const dialog = await openKit('Rewrite all…');
+    await userEvent.type(within(dialog).getByLabelText('Note for the model'), 'plainer');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
+    await screen.findByText(/Revising both\./);
+    expect(posts).toEqual([{ type: 'kitReviseAll', company: 'Acme', role: 'Staff Engineer', reviser: 'claude', notes: { resume: 'plainer', 'cover-letter': 'plainer' } }]);
 });
 
 test('Rewrite on the resume row sends the reviser and the note', async () => {

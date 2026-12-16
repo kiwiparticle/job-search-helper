@@ -457,7 +457,10 @@ table.list tr.link-row:hover { background: var(--hover); }
 .kit-pieces { display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
 .kit-piece { display: grid; grid-template-columns: 9rem minmax(0, 14rem) 1fr; gap: var(--s3); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
 .kit-piece h3 { margin: 0; }
-@media (max-width: 800px) { .kit-piece { grid-template-columns: 1fr; gap: var(--s2); } }
+/* Sits over the third column, where each row's Rewrite is. */
+.kit-pieces-all { display: grid; grid-template-columns: 9rem minmax(0, 14rem) 1fr; gap: var(--s3); padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
+.kit-pieces-all > * { grid-column: 3; justify-self: start; }
+@media (max-width: 800px) { .kit-piece { grid-template-columns: 1fr; gap: var(--s2); } .kit-pieces-all { display: block; } }
 .kit-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 380px); gap: var(--s6); align-items: start; }
 .kit-side { min-width: 0; display: flex; flex-direction: column; gap: var(--s4); }
 /* A rule between the side panels, since bold headings alone no longer set them apart. */

@@ -7,7 +7,7 @@ import { whenText } from '../format';
 import type { Company } from '../model';
 import { OpenAction } from './OpenAction';
 import { AskPanel } from './AskPanel';
-import { KIT_REVIEW, MARK_APPLIED, kitAdd, kitRevise } from '../actions';
+import { KIT_REVIEW, MARK_APPLIED, kitAdd, kitRevise, kitReviseAll } from '../actions';
 import type { Ctx } from '../actions';
 import { CompanyLink } from './CompanyLink';
 import { Working } from './CompanyPage';
@@ -450,6 +450,11 @@ export function KitPage() {
             {lead?.overview && <section className="section" aria-label="Job overview"><h3>About the job</h3><p><RichText text={lead.overview} /></p></section>}
             {/* One row per piece: what it is now, then what you can do with it. */}
             <section className="kit-pieces" aria-label="Pieces">
+                {ctx && draftNo > 0 && letterNo > 0 && (
+                    <div className="kit-pieces-all">
+                        <OpenAction def={kitReviseAll({ resume: decidedNote(kit.changes ?? [], decisions, 'resume'), 'cover-letter': decidedNote(kit.changes ?? [], decisions, 'cover-letter') })} ctx={ctx} onDone={started}>Rewrite all…</OpenAction>
+                    </div>
+                )}
                 <div className="kit-piece" role="group" aria-label="Resume">
                     <h3>Resume</h3>
                     <span className="meta">{draftNo ? `Draft ${draftNo}${saved('draft')}` : 'None yet'}</span>

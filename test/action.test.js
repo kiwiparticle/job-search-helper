@@ -188,6 +188,19 @@ test('kitReview dispatches kit-review.yml and validates reviewers', async () => 
     assert.deepEqual(gh.calls.dispatches[0], { workflow: 'kit-review.yml', inputs: { company: 'Tarnwick Labs', role: 'Staff', reviewers: 'both', note: 'check keywords' } });
 });
 
+test('kitReviseAll dispatches a resume and a cover letter rewrite, each with its own note', async () => {
+    const gh = fakeGithub({});
+    const db = await seededDb();
+    assert.equal((await handleAction({ type: 'kitReviseAll', company: 'Tarnwick Labs', role: 'Staff', reviser: 'both' }, deps(gh, db))).status, 400);
+    assert.equal((await handleAction({ type: 'kitReviseAll', company: 'Tarnwick Labs', role: 'Staff', reviser: 'codex', notes: { resume: 5 } }, deps(gh, db))).status, 400);
+    assert.equal(gh.calls.dispatches.length, 0);
+    assert.equal((await handleAction({ type: 'kitReviseAll', company: 'Tarnwick Labs', role: 'Staff', reviser: 'codex', notes: { resume: 'r', 'cover-letter': '' } }, deps(gh, db))).status, 202);
+    assert.deepEqual(gh.calls.dispatches, [
+        { workflow: 'kit-revise.yml', inputs: { company: 'Tarnwick Labs', role: 'Staff', reviser: 'codex', note: 'r' } },
+        { workflow: 'kit-revise.yml', inputs: { company: 'Tarnwick Labs', role: 'Staff', reviser: 'codex', piece: 'cover-letter' } },
+    ]);
+});
+
 test('kitRevise dispatches kit-revise.yml and validates the reviser', async () => {
     const gh = fakeGithub({});
     const db = await seededDb();
