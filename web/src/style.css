@@ -123,6 +123,9 @@ fieldset label { flex-direction: row; align-items: center; font-weight: 500; }
 .status .running { display: block; padding: var(--s2) var(--s3); background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong); box-shadow: 0 4px 16px rgb(0 0 0 / 0.35); }
 .status-pill { align-self: flex-end; min-height: 28px; padding: 0 var(--s3); border-radius: 14px; border: 1px solid var(--rule-strong); background: var(--control); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; box-shadow: 0 4px 16px rgb(0 0 0 / 0.35); }
 .status .running a { color: var(--ink); text-decoration: underline; }
+/* Searches → Sources: counts line up right, a failed sweep reads red. */
+.sources td.num, .sources th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+.sources td.src-failed { color: var(--bad); }
 /* A run working on this job or company: small pills beside its title. */
 .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .working-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--rule-strong); background: var(--control); color: var(--ink-2); font-size: 13px; font-weight: 600; white-space: nowrap; }

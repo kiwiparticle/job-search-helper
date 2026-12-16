@@ -8,6 +8,7 @@ import type { RunSummary } from '../model';
 import { searchDefaults, searchSummary, useModels } from '../models';
 import { failedSearchers } from '../status';
 import { ActionModal } from './ActionModal';
+import { SourcesTable } from './SourcesTable';
 
 // id, name, what it does, whether models run (and get a picker), whether it's a script with no model at all. When each starts on its own comes from data/schedule.json (UTC), shown in the browser's time zone (scheduleText).
 export const WORKFLOWS: { id: string; label: string; about: string; models: boolean; script?: boolean }[] = [
@@ -179,6 +180,7 @@ export function SearchesPage() {
                     </div>
                 </section>
             ))}
+            <SourcesTable />
             {chosen && <ActionModal def={chosen.id === 'rescore' ? RECHECK : chosen.id === 'recovery' ? RECOVER : RUN_SEARCH} ctx={{ company: '', workflow: chosen.id, workflowLabel: chosen.id === 'rescore' ? recheckCounts : chosen.label }} onDone={onStarted} onClose={() => setChosen(null)} />}
         </div>
     );

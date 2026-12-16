@@ -62,6 +62,8 @@ test('sweepBoards', async () => {
         ['html', 'error', []],
         ['empty', 'ok', []],
     ]);
+    // The Sources table rolls board intake up by kind.
+    assert.deepEqual(out.map((s) => s.intake.sources[0].board), ['greenhouse', 'lever', 'ashby']);
     companies[2].stance = 'Dormant';
     assert.deepEqual((await sweepBoards({ companies, postings }, { fetchImpl, lookup })).map((s) => s.company), ['ok', 'html']);
     assert.deepEqual((await sweepBoards({ companies, postings, dormant: true }, { fetchImpl, lookup })).map((s) => s.company), ['ok', 'html', 'empty']);

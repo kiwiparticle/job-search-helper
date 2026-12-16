@@ -11,6 +11,7 @@ import { ApplicationsPage } from './ApplicationsPage';
 import { CompanyPanel } from './CompanyPage';
 import { JobPage, JobPanel } from './JobPage';
 import { KitPage, KitsPage } from './Kits';
+import { SourcesTable } from './SourcesTable';
 import { StatusBar } from './StatusBar';
 
 let companies: Company[] = [];
@@ -23,6 +24,7 @@ const path = (url: string) => decodeURIComponent(url.split('path=')[1] ?? '');
 let registry: unknown = null;
 let kitQuestions: { question: string; kind?: string; options?: unknown }[] = [];
 let activity: unknown[] = [];
+let intake: unknown = { runs: [] };
 let status: { workflow: string; title: string; status: string; startedAt: string; url: string }[] = [];
 beforeEach(() => {
     acmeFiles = files('draft-1.md', 'resume.docx');
@@ -34,6 +36,7 @@ beforeEach(() => {
     history = '';
     guardPosts = false;
     status = [];
+    intake = { runs: [] };
     activity = [];
     registry = null;
     kitQuestions = [];
@@ -49,6 +52,7 @@ beforeEach(() => {
         if (url.includes('profile.json')) return new Response('{"payFloor":170000,"currency":"USD"}');
         if (url.includes('models.json') && registry) return new Response(JSON.stringify(registry));
         if (url === '/api/activity') return new Response(JSON.stringify({ runs: activity }));
+        if (url === '/api/intake') return new Response(JSON.stringify(intake));
         if (url === '/api/status') return new Response(JSON.stringify({ runs: status }));
         if (url.startsWith('/api/history')) return new Response(history);
         if (url.startsWith('/api/thread')) return new Response('{"messages":[]}');
@@ -1271,4 +1275,21 @@ test('the kit list and a kit page never ask GitHub (/api/data) for kit data', as
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     await screen.findByRole('group', { name: 'Resume' });
     expect(vi.mocked(fetch).mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith('/api/data') && u.includes('applications'))).toEqual([]);
+});
+
+test('the Sources table shows each source with its last sweep and what came of its finds', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    postings = [
+        posting({ id: 'himalayas:1', feed: 'Himalayas', source: 'sweep', firstRun: `${today}-sweep-0400`, triage: { by: 'claude', at: today, keep: true, fit: 5, reason: '' } }),
+        posting({ id: 'ashby:1', source: 'sweep', firstRun: `${today}-sweep-0400` }),
+    ];
+    intake = { runs: [{ run: 'sweep:x', at: today, intake: { sources: [{ name: 'Himalayas', kind: 'feed', status: 'completed', received: 1 }], rejected: [], counts: {}, truncated: false } }] };
+    wrap(<SourcesTable />);
+    const table = await screen.findByRole('table', { name: 'Sources' });
+    const row = (await within(table).findByText('Himalayas')).closest('tr')!;
+    await waitFor(() => expect(row).toHaveTextContent('completed'));
+    const cells = within(row).getAllByRole('cell').map((c) => c.textContent);
+    // Source, Last sweep, Found, Kept by triage, Fit 4+, Saved, Applied
+    expect(cells).toEqual(['Himalayas', 'completed', '1', '1', '1', '0', '0']);
+    expect(within(table).getByText('ashby').closest('tr')).toHaveTextContent('—');
 });
