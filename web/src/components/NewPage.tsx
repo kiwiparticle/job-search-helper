@@ -206,7 +206,8 @@ export function NewPage() {
     });
     // Rows in a folded fit bucket are off screen: not picked, not stepped through.
     const bucketed = (t: string) => ['lead', 'recovered'].includes(t) && rows.some((r) => r.item.kind === t && r.posting?.fit != null);
-    const tabIds = (t: string) => (t === 'saved' ? savedIds : rows.filter((r) => r.item.kind === t && shows(r) && !(bucketed(t) && closedFit.has(FIT_LABEL[fitRank(r)]))).map((r) => r.id));
+    const inTab = (t: string, r: Found) => r.item.kind === t && !(bucketed(t) && closedFit.has(FIT_LABEL[fitRank(r)]));
+    const tabIds = (t: string) => (t === 'saved' ? savedIds : rows.filter((r) => inTab(t, r) && shows(r)).map((r) => r.id));
     const tabOf = (id: string | null) => (id ? tabs.find((t) => tabIds(t).includes(id)) : undefined);
     const lastTab = useRef('');
     const tab = tabOf(item) ?? (params.get('tab') && tabs.includes(params.get('tab')!) ? params.get('tab')! : tabs.includes(lastTab.current) ? lastTab.current : tabs[0] ?? '');
@@ -345,9 +346,9 @@ export function NewPage() {
                             <Tabs.List className="seg" aria-label="Queue">
                                 {tabs.map((t) => {
                                     const label = t === 'saved' ? 'Saved' : GROUPS.find(([k]) => k === t)![1];
-                                    const n = t === 'saved' ? shown.reduce((n, { group }) => n + group.roles.length, 0) : tabIds(t).length;
-                                    // With Unread only on, the count already is the unread count.
-                                    const unread = unreadOnly && UNREAD_KINDS.includes(t) ? 0 : rows.filter((r) => r.item.kind === t && isUnread(r)).length;
+                                    // The total ignores Unread only, so a tab with nothing unread still says how many it holds.
+                                    const n = t === 'saved' ? shown.reduce((n, { group }) => n + group.roles.length, 0) : rows.filter((r) => inTab(t, r)).length;
+                                    const unread = rows.filter((r) => r.item.kind === t && isUnread(r)).length;
                                     return <Tabs.Tab key={t} value={t} className="seg-tab">{label}<span className="n">{n}{unread > 0 && <span className="bucket-unread" title={`${unread} unread`}> ({unread})</span>}</span></Tabs.Tab>;
                                 })}
                             </Tabs.List>

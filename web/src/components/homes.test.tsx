@@ -494,7 +494,7 @@ test('Unread only hides read leads; a lead opened under it stays until the page 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Unread only' }));
     const list = () => screen.getByRole('region', { name: 'Waiting for you' });
     expect(within(list()).queryByText('Old Role')).toBeNull();
-    expect(screen.getByRole('tab', { name: /Leads/ })).toHaveTextContent(/Leads2$/);
+    expect(screen.getByRole('tab', { name: /Leads/ })).toHaveTextContent(/Leads3 \(2\)$/); // the total stays, unread beside it
     await userEvent.click(within(await row(/Fresh Role/)).getByRole('button', { name: /Fresh Role/ }));
     await waitFor(() => expect(reads.at(-1)).toEqual(['p2']));
     expect(within(list()).getByText('Fresh Role')).toBeInTheDocument(); // still listed while here
