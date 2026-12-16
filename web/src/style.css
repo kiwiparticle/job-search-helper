@@ -198,6 +198,8 @@ td.job-cell a.posting { display: inline-block; margin: 0 0 0 var(--s2); }
 .tag.warn::before { border-color: var(--amber); border-radius: 2px; }
 .tag.solo { color: var(--ok); }
 .tag.solo::before { border: 0; background: var(--ok); }
+.tag.travel { color: var(--bad); font-weight: 600; }
+.tag.travel::before { border: 0; background: var(--bad); }
 .co-star { margin-left: 0.3em; color: var(--ok); font-weight: 400; } /* outstanding company, after its name */
 .run-failed { list-style: none; margin: var(--s2) 0; padding: var(--s2) var(--s3); border-left: 3px solid var(--bad); color: var(--ink-2); }
 .head-who > .tag + .tag { margin-left: 0; }

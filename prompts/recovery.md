@@ -21,7 +21,7 @@ Apply the same rules and fit rubric to every job. Give a whole-number fit from 1
 
 For `pass`, return only `id`, `decision`, `fit`, `verdict`, `reason`, and `evidence`. State the failed rule and its evidence briefly. For `unknown`, return the same compact fields, with `reason` stating what information is missing; `evidence` may be empty. Do not include checks, assessment, note, overview or questions for either decision.
 
-Only for `recover`, give the full write-up: all nine checks, each `{label,value,mark}`. Labels are exactly Pay, Location, Pace, Culture, Tech fit, Level, On-call, Posting, Size / stability. Marks are `good`, `concern` or `unknown`. Values are short, at most 240 characters. Use `unknown` when unverified.
+Only for `recover`, give the full write-up: all ten checks, each `{label,value,mark}`. Labels are exactly Pay, Location, Pace, Culture, Tech fit, Level, On-call, Travel, Posting, Size / stability. Marks are `good`, `concern` or `unknown`. Values are short, at most 240 characters. Use `unknown` when unverified.
 
 Only for `recover`, give `assessment` with `for`, `against`, `unknown` arrays, at most five entries each and 500 characters per entry, with evidence for each claim. Keep optional `note` to 800 characters, `overview` to 800 characters, and `questions` to five strings of 240 characters. The write-up should help the owner decide whether to apply now. Do not add company-only discoveries.
 
@@ -59,4 +59,4 @@ Write only `{{OUT}}/recovery.json` with this shape. Use the exact context postin
 }
 ```
 
-The abbreviated recover example shows one check; each recovered job must contain all nine checks. Passed and unknown jobs use only the compact fields described above. Never edit any other file.
+The abbreviated recover example shows one check; each recovered job must contain all ten checks. Passed and unknown jobs use only the compact fields described above. Never edit any other file.

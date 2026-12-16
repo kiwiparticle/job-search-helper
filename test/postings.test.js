@@ -141,6 +141,15 @@ test('each run that records a find is added to the posting runs list, once', () 
     assert.deepEqual(b.postings[0].runs, ['r1', 'r2']);
 });
 
+test('a Travel concern tags the posting; a run that checks and finds it fine clears it, one that skips it keeps it', () => {
+    const says = (mark) => ({ claude: { verdict: 'Strong apply', checks: [{ label: 'Travel', value: 'Quarterly onsites', mark }] } });
+    const first = go(empty, 'r1', [lead(says('concern'))]);
+    assert.equal(first.postings[0].travel, 'Quarterly onsites');
+    const skipped = go(first, 'r2', [lead()]);
+    assert.equal(skipped.postings[0].travel, 'Quarterly onsites');
+    assert.equal('travel' in go(skipped, 'r3', [lead(says('good'))]).postings[0], false);
+});
+
 test('solo evidence is kept on the posting; a later run without it keeps it', () => {
     const first = go(empty, 'r1', [lead({ solo: 'Only developer.' })]);
     assert.equal(first.postings[0].solo, 'Only developer.');

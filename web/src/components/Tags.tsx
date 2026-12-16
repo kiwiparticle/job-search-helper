@@ -47,6 +47,8 @@ export function Chip({ on, onClick, children }: { on: boolean; onClick: () => vo
 export const Tag = ({ children, tone = 'plain' }: { children: React.ReactNode; tone?: 'applied' | 'saved' | 'warn' | 'plain' }) => <span className={tone === 'plain' ? 'tag' : `tag ${tone}`}>{children}</span>;
 // A role where the owner would work alone (prompts/search.md `solo`); the tip quotes the evidence.
 export const SoloTag = ({ evidence }: { evidence: string }) => <Tip text={evidence}><span className="tag solo" tabIndex={0}>Solo</span></Tip>;
+// Travel past the owner's rule (the Travel check's concern); the tip quotes it.
+export const TravelTag = ({ evidence }: { evidence: string }) => <Tip text={evidence}><span className="tag travel" tabIndex={0}>Travel</span></Tip>;
 const ActiveApplication = () => <a className="tag applied" href="#/applications">Applied</a>;
 
 const POSTED = { no: 'no longer posted', unknown: "can't check automatically" };
@@ -74,6 +76,7 @@ export function JobTags({ company, posting, kits }: { company: Company; posting:
     const kit = kits.findLast((k) => k.meta.postingId === posting.id);
     return (
         <>
+            {posting.travel && <TravelTag evidence={posting.travel} />}
             {posting.solo && <SoloTag evidence={posting.solo} />}
             {applicationFor(company, posting)?.outcome === 'applied' && <ActiveApplication />}
             {jobEntry(company, posting)?.state === 'saved' && <Tag tone="saved">Saved</Tag>}

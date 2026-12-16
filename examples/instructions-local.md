@@ -56,7 +56,7 @@ A remote or hybrid US full-stack engineering job, mid-level to senior, at a stab
 Plain, short sentences. Facts exact; "unverified" stays "unverified".
 
 ## Output (per lead)
-**Company — Position:** company (size, domain, stability); pay as posted; location; pace; culture; tech fit; level; on-call; posting (live yes/no, date); size / stability; concerns; recruiter questions; verdict; link.
+**Company — Position:** company (size, domain, stability); pay as posted; location; pace; culture; tech fit; level; on-call; travel (concern when more than the travel rule allows); posting (live yes/no, date); size / stability; concerns; recruiter questions; verdict; link.
 
 ## Verdicts
 - Strong apply; Worth interviewing; Human review needed; Interesting but concerning; Company worth watching (internal); Skip (only a Hard Skip).

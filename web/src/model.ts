@@ -48,6 +48,7 @@ export type Posting = {
     disputed?: boolean; // runs before 2026-11-20
     location?: string; // from the board sweep
     feed?: string; // the remote-job board the sweep found it on (lib/feeds.js)
+    travel?: string; // quoted travel the owner's rule calls too much (the Travel check's concern)
     solo?: string; // evidence the owner would be the only engineer or work alone (prompts/search.md)
     fit?: number; // 1-5, the model's fit score (runs from 2026-11-20 on)
     filteredBy?: number; // the sweep filter version that passed on it (data/sweep-filter.json)

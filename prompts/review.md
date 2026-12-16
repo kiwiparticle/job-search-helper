@@ -28,7 +28,7 @@ Write one file, `{{OUT}}/{{MODEL}}.json`, and change nothing else:
 }
 ```
 
-Add one item per candidate, keeping each `key` exactly as given. `checks` uses the same nine labels as the search (Pay, Location, Pace, Culture, Tech fit, Level, On-call, Posting, Size / stability), from your own checking. `mark` is `good`, `concern` or `unknown`. `assessment` is your own longer read: 2-5 items under each of `for`, `against` and `unknown`, each one or two sentences with evidence, from what you verified. `payEstimate` is only for a role whose opened posting shows no salary: a cautious, labeled base-salary range from comparables, with the comparables in `basis`. Leave it out when pay is posted.
+Add one item per candidate, keeping each `key` exactly as given. `checks` uses the same ten labels as the search (Pay, Location, Pace, Culture, Tech fit, Level, On-call, Travel, Posting, Size / stability), from your own checking. `mark` is `good`, `concern` or `unknown`. `assessment` is your own longer read: 2-5 items under each of `for`, `against` and `unknown`, each one or two sentences with evidence, from what you verified. `payEstimate` is only for a role whose opened posting shows no salary: a cautious, labeled base-salary range from comparables, with the comparables in `basis`. Leave it out when pay is posted.
 Set `agree` to false when your verdict differs, or when you found a fact that changes the call.
 Write no ledger patch and propose no stance. Review only judges the candidates; the script decides what changes.
 

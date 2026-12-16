@@ -107,6 +107,7 @@ Plain, short sentences. Lead with the point. Keep facts exact (pay, dates, sizes
 - **Tech fit:** overlap and classified gaps.
 - **Level:** title and seniority.
 - **On-call:** stated, implied or not mentioned.
+- **Travel:** how often, quoted; a concern when more than the travel rule allows.
 - **Posting:** confirmed live (yes/no), date, link.
 - **Size / stability:** headcount, funding, recent changes.
 - **Concerns, Questions for the recruiter screen, Verdict, Link.**
