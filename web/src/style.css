@@ -85,6 +85,10 @@ textarea { padding: var(--s2) var(--s3); border: 1px solid var(--rule-strong); b
 .verdicts { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); font-size: 14px; align-items: center; }
 
 .card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-panel); min-width: 0; padding: var(--s5); display: flex; flex-direction: column; gap: var(--s4); }
+/* A card's title with a one-line hint beside it, both readable at a glance. */
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); }
+.card-head h3 { font-size: var(--fs); color: var(--ink); }
+.card-hint { font-size: 14px; color: var(--ink-2); }
 .actions { padding-top: var(--s4); border-top: 1px solid var(--rule); }
 ul.plain { margin: 0; padding-left: var(--s4); line-height: 1.55; color: var(--ink-2); }
 

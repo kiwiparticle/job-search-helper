@@ -63,8 +63,7 @@ function SuggestedChanges({ changes, decisions, decide }: { changes: Change[]; d
     if (!changes.length) return null;
     return (
         <section className="card" aria-label="Suggested changes">
-            <h3>Suggested changes</h3>
-            <p className="meta">Say yes or no, then Rewrite that piece. The writer decides any you leave alone. Only Must fix items stop it being ready to send.</p>
+            <div className="card-head"><h3>Suggested changes</h3><span className="card-hint">Yes or no on each, then Rewrite. Only Must fix blocks sending.</span></div>
             {PIECE_LABEL.map(([piece, label]) => {
                 const mine = changes.filter((c) => c.piece === piece).sort((a, b) => Number(!!b.blocker) - Number(!!a.blocker));
                 return !!mine.length && (
@@ -277,8 +276,7 @@ function Questions({ kitName, questions }: { kitName: string; questions: Questio
         : q.kind === 'pick' && Array.isArray(q.options) ? q.options.filter((o): o is string => typeof o === 'string' && !!o.trim()).slice(0, 6) : [];
     return (
         <section className="card" aria-label="Questions for you">
-            <h3>Questions for you</h3>
-            <p className="meta">Your answer counts as true for every later kit, review and revision. It applies the next time you run one. Answer only what's true.</p>
+            <div className="card-head"><h3>Questions for you</h3><span className="card-hint">Saved answers count as true in every later run.</span></div>
             {open.map((q) => {
                 const opts = choices(q);
                 const buttons = opts.length >= 2;
