@@ -131,3 +131,68 @@ test('Himalayas searches the configured words, or its own five without any', asy
     await fetchFeeds(deps, { Himalayas: FEEDS.Himalayas });
     assert.deepEqual(asked, ['frontend', 'full stack', 'typescript', 'vue', 'javascript']);
 });
+
+const net = (fetchImpl, extra = {}) => ({ fetchImpl, lookup: async () => [{ address: '8.8.8.8' }], isRole, ...extra });
+const cfg = (words = null, on = []) => ({ on: new Set(on), off: new Set(), words, aiBoards: null });
+
+test('4dayweek searches each word for remote US engineering roles', async () => {
+    const asked = [];
+    const fetchImpl = async (u) => {
+        asked.push(u);
+        return json({ data: [{ id: 'uuid-1', title: 'Senior Frontend Engineer', url: 'https://4dayweek.io/job/senior-frontend-engineer-x', work_arrangement: 'remote', locations: [{ country: 'United States' }], company: { name: 'Acme' } }], has_more: false });
+    };
+    const got = await fetchFeeds(net(fetchImpl), { '4dayweek': FEEDS['4dayweek'] }, cfg(['vue', 'cad']));
+    assert.equal(asked.length, 2);
+    const q = new URL(asked[0]).searchParams;
+    assert.deepEqual([q.get('q'), q.get('category'), q.get('work_arrangement'), q.get('country'), q.get('limit')], ['vue', 'engineering', 'remote', 'United States', '100']);
+    assert.deepEqual(got[0], { id: '4dayweek:uuid-1', company: 'Acme', title: 'Senior Frontend Engineer', url: 'https://4dayweek.io/job/senior-frontend-engineer-x', location: 'United States', feed: '4dayweek' });
+    assert.equal(got.intake.sources[0].status, 'completed');
+});
+
+test('4dayweek: more results than a page is partial, a bad shape is failed', async () => {
+    const more = await fetchFeeds(net(async () => json({ data: [], has_more: true })), { '4dayweek': FEEDS['4dayweek'] }, cfg(['vue']));
+    assert.equal(more.intake.sources[0].status, 'partial');
+    const bad = await fetchFeeds(net(async () => json({ error: 'nope' })), { '4dayweek': FEEDS['4dayweek'] }, cfg(['vue']));
+    assert.equal(bad.intake.sources[0].status, 'failed');
+});
+
+test('Adzuna asks remote-only searches with the key, and is skipped without one', async () => {
+    const asked = [];
+    const fetchImpl = async (u) => {
+        asked.push(new URL(u));
+        return json({ count: 1, results: [{ id: '42', title: 'Staff Software Engineer', company: { display_name: 'Acme' }, location: { display_name: 'US' }, redirect_url: 'https://www.adzuna.com/details/42' }] });
+    };
+    const env = { ADZUNA_APP_ID: 'id1', ADZUNA_APP_KEY: 'key1' };
+    const got = await fetchFeeds(net(fetchImpl, { env }), { Adzuna: FEEDS.Adzuna }, cfg(['three.js']));
+    assert.equal(asked.length, 1);
+    assert.equal(asked[0].pathname, '/v1/api/jobs/us/search/1');
+    assert.deepEqual(['app_id', 'app_key', 'what', 'what_and'].map((k) => asked[0].searchParams.get(k)), ['id1', 'key1', 'three.js', 'remote']);
+    assert.deepEqual(got[0], { id: 'adzuna:42', company: 'Acme', title: 'Staff Software Engineer', url: 'https://www.adzuna.com/details/42', location: 'US', feed: 'Adzuna' });
+    asked.length = 0;
+    const none = await fetchFeeds(net(fetchImpl, { env: {} }), { Adzuna: FEEDS.Adzuna }, cfg(['vue']));
+    assert.deepEqual([none.intake.sources[0].status, asked.length], ['skipped', 0]);
+    const bad = await fetchFeeds(net(async () => json({ exception: 'AUTH_FAIL' }), { env }), { Adzuna: FEEDS.Adzuna }, cfg(['vue']));
+    assert.equal(bad.intake.sources[0].status, 'failed');
+});
+
+test('US-RSE reads the jobs data file, skips expired posts, and is off by default', async () => {
+    const yml = `- expires: 2099-01-11
+  location: Research Computing, Acme University, Springfield (remote
+    considered)
+  name: Senior Research Software Engineer
+  posted: 2026-12-15
+  url: https://jobs.acme.test/1
+- expires: 2020-01-01
+  location: Old Lab, Elsewhere
+  name: Gone Engineer
+  posted: 2019-12-01
+  url: https://jobs.acme.test/2
+`;
+    const fetchImpl = async () => ({ status: 200, headers: new Headers(), text: async () => yml });
+    const off = await fetchFeeds(net(fetchImpl), { 'US-RSE': FEEDS['US-RSE'] });
+    assert.equal(off.intake.sources[0].status, 'off');
+    const got = await fetchFeeds(net(fetchImpl), { 'US-RSE': FEEDS['US-RSE'] }, cfg(null, ['US-RSE']));
+    assert.deepEqual(got.map((r) => [r.company, r.title, r.url, r.location]), [['Research Computing', 'Senior Research Software Engineer', 'https://jobs.acme.test/1', 'Research Computing, Acme University, Springfield (remote considered)']]);
+    const bad = await fetchFeeds(net(async () => ({ status: 200, headers: new Headers(), text: async () => '<html>moved</html>' })), { 'US-RSE': FEEDS['US-RSE'] }, cfg(null, ['US-RSE']));
+    assert.equal(bad.intake.sources[0].status, 'failed');
+});
