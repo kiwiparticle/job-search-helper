@@ -190,7 +190,7 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
     const standing = (company.verdict || company.reason || company.recheckTrigger) && (
         <section className="standing" aria-label="Where it stands">
             {company.verdict && <strong>{company.verdict}</strong>}
-            {company.reason && <p><RichText text={company.reason} /></p>}
+            {company.reason && <Reason text={company.reason} />}
             {company.recheckTrigger && <p className="muted"><b>Next check</b> <RichText text={company.recheckTrigger} /></p>}
         </section>
     );
@@ -340,6 +340,18 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
             <AskPanel company={company.name} />
         </article>
     );
+}
+
+// Models write up to three short lines. Older records hold one long paragraph: folded to three lines.
+function Reason({ text }: { text: string }) {
+    const [all, setAll] = useState(false);
+    const lines = text.split('\n').map((l) => l.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
+    if (lines.length > 1) return <ul>{lines.map((l, i) => <li key={i}><RichText text={l} /></li>)}</ul>;
+    const long = text.length > 300;
+    return <>
+        <p className={long && !all ? 'clamp' : undefined}><RichText text={text} /></p>
+        {long && <button type="button" className="link link-action" onClick={() => setAll(!all)}>{all ? 'Show less' : 'Show all'}</button>}
+    </>;
 }
 
 export function NotFound({ what, to, label }: { what: string; to: string; label: string }) {

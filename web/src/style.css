@@ -495,6 +495,8 @@ table.list tr.link-row:hover { background: var(--hover); }
 .standing { border: 1px solid var(--rule-strong); border-radius: var(--r-panel); padding: var(--s3) var(--s4); display: grid; gap: var(--s2); }
 .standing p { margin: 0; color: var(--ink-2); max-width: 75ch; }
 .standing p.muted { color: var(--muted); }
+.standing ul { margin: 0; padding-left: 1.2em; color: var(--ink-2); max-width: 75ch; }
+.standing .link-action { justify-self: start; padding: 0; }
 .standing b { color: var(--ink-2); font-weight: 600; }
 
 
@@ -617,7 +619,7 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 /* Tooltip (Base UI). */
 .tooltip { max-width: 300px; padding: var(--s2) var(--s2); border-radius: var(--r); background: var(--ink); color: var(--on-ink); font-size: 13px; line-height: 1.4; box-shadow: 0 4px 14px rgb(0 0 0 / 0.4); }
 .hover-card { display: flex; flex-direction: column; gap: var(--s1); max-width: 340px; padding: var(--s3) var(--s3); border-radius: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong); box-shadow: 0 6px 20px rgb(0 0 0 / 0.45); font-size: 14px; line-height: 1.4; }
-.hover-card .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .postings li { align-items: center; }
 .postings .row { align-items: baseline; }
 

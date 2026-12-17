@@ -154,7 +154,7 @@ test('cleanPatch survives junk and caps text', () => {
     assert.deepEqual(cleanPatch([5, null, { company: 5 }, { company: 'x'.repeat(121) }], rej), []);
     assert.equal(rej.length, 4);
     assert.deepEqual(cleanPatch([{ company: 'X', size: { a: 1 }, status: 'Bogus', website: 'javascript:x' }]), [{ company: 'X' }]);
-    assert.equal(cleanPatch([{ company: 'X', reason: 'r'.repeat(1_000_000) }])[0].reason.length, 2000);
+    assert.equal(cleanPatch([{ company: 'X', reason: 'r'.repeat(1_000_000) }])[0].reason.length, 400);
     assert.deepEqual(cleanPatch([{ company: 'X', rolesSkipped: 'a; b' }]), [{ company: 'X', rolesSkipped: ['a', 'b'] }]);
     assert.equal(capText(5, 10), null);
 });

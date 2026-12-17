@@ -1119,6 +1119,18 @@ test('Rule out company… on the job page needs no second confirm', async () => 
     expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull();
 });
 
+test('Where it stands: reason lines are bullets; an old long paragraph folds with Show all', async () => {
+    const { unmount } = wrap(<CompanyPanel company={company({ reason: '- No senior role open\n- Strong fit if one opens' })} />);
+    const stands = screen.getByRole('region', { name: 'Where it stands' });
+    expect([...stands.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['No senior role open', 'Strong fit if one opens']);
+    unmount();
+    wrap(<CompanyPanel company={company({ reason: 'Long. '.repeat(80) })} />);
+    const p = screen.getByRole('region', { name: 'Where it stands' }).querySelector('p')!;
+    expect(p).toHaveClass('clamp');
+    await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(p).not.toHaveClass('clamp');
+});
+
 test('the stance and actions sit in the pinned line, before the facts and Where it stands', () => {
     wrap(<CompanyPanel company={company({ stance: 'Watching', verdict: 'Lead' })} />);
     const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
