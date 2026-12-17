@@ -44,7 +44,7 @@ export function PassedPage() {
 
     return (
         <>
-            <div className="chips">
+            <div className="chips chips-scroll">
                 <Chip on={show === 'review'} onClick={() => setParams({ show: 'review' }, { replace: true })}>Worth another look ({reviewSuggested.length})</Chip>
                 <Chip on={tab === 'jobs' && !['filtered', 'review', 'intake'].includes(show ?? '')} onClick={() => setParams({}, { replace: true })}>Jobs ({modelJobs.length})</Chip>
                 <Chip on={show === 'filtered'} onClick={() => setParams({ show: 'filtered' }, { replace: true })}>Filtered ({filtered.length})</Chip>

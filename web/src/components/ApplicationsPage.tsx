@@ -114,7 +114,7 @@ export function AppCard({ row, posting, today = localToday(), onCompany }: { row
                     <StageControls company={company} app={app} followUp={{ open: followOpen, setOpen: setFollowOpen }} />
                 ) : <ActionButton title="Mark this application as open again." action={() => send({ outcome: 'applied' }, `${company.name}: Reopened.`)}>Reopen</ActionButton>}
                 <Menu.Root>
-                    <Tip text="Actions for this application"><Menu.Trigger ref={trigger} className="menu-trigger">Actions ▾</Menu.Trigger></Tip>
+                    <Tip text="Actions for this application"><Menu.Trigger ref={trigger} className="menu-trigger" aria-label="Actions ▾"><span className="wide-label">Actions ▾</span><span className="narrow-label" aria-hidden="true">⋯</span></Menu.Trigger></Tip>
                     <Menu.Portal>
                         <Menu.Positioner className="pop-pos" sideOffset={6} align="start">
                             <Menu.Popup className="menu" finalFocus={trigger}>

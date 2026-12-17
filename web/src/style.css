@@ -932,9 +932,16 @@ ul.tidy-list, ul.tidy-sources { padding-left: 0; list-style: none; }
 ul.tidy-list { display: flex; flex-direction: column; gap: var(--s3); }
 .tidy-sources li { padding: var(--s2) 0; border-top: 1px solid var(--rule); }
 
+/* A control's short label on phones (`narrow-label`, e.g. ⋯ for Actions ▾). */
+.narrow-label { display: none; }
 /* Phones: taller controls for fingers, and pages that bring their own padding (.page) don't double the shell's. */
 @media (max-width: 600px) {
     :root { --control-h: 38px; }
+    /* Tab-like chip rows stay on one line and scroll sideways. */
+    .chips-scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+    .chips-scroll > * { flex: none; }
+    .wide-label { display: none; }
+    .narrow-label { display: inline; font-size: 18px; line-height: 1; padding-inline: var(--s1); }
     main.shell > .page { padding: 0 0 var(--s5); }
     .fold-heading { overflow-wrap: anywhere; }
 }
