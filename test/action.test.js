@@ -324,10 +324,11 @@ test('run with searchers and reviewer dispatches them; bad shapes are 400', asyn
     const res = await handleAction({ type: 'run', workflow: 'daily', searchers: ['claude', 'codex'], reviewer: 'opencode' }, deps(gh));
     assert.equal(res.status, 202);
     assert.deepEqual(gh.calls.dispatches[0], { workflow: 'search.yml', inputs: { workflow: 'daily', searchers: 'claude,codex', reviewer: 'opencode' } });
-    for (const extra of [{ searchers: ['a', 'b', 'c'] }, { searchers: ['a/b'] }, { searchers: [] }, { searchers: 'claude' }, { reviewer: '../x' }, { reviewer: 5 }]) {
+    assert.equal((await handleAction({ type: 'run', workflow: 'daily', searchers: ['claude', 'codex', 'qwen'] }, deps(gh))).status, 202);
+    for (const extra of [{ searchers: Array.from({ length: 21 }, (_, i) => `m${i}`) }, { searchers: ['a/b'] }, { searchers: [] }, { searchers: 'claude' }, { reviewer: '../x' }, { reviewer: 5 }]) {
         assert.equal((await handleAction({ type: 'run', workflow: 'daily', ...extra }, deps(gh))).status, 400, JSON.stringify(extra));
     }
-    assert.equal(gh.calls.dispatches.length, 1);
+    assert.equal(gh.calls.dispatches.length, 2);
 });
 
 test('run and reviewJob forward the reviewer tokens each and none', async () => {

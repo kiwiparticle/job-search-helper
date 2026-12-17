@@ -286,7 +286,7 @@ test('a workflow with its own default starts and summarizes from it', async () =
     expect(await card('Find new roles')).toHaveTextContent('Claude and Codex');
     await press('Find good-culture employers', 'Other models…');
     await screen.findByRole('dialog', { name: 'Run Find good-culture employers' });
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'First searcher' })).toHaveTextContent('Qwen'));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Qwen' })).toBeChecked());
     await start();
     expect(posts).toEqual([{ type: 'run', workflow: 'culture' }]);
 });
@@ -304,13 +304,32 @@ test('a vertical run sends the ticked verticals; other workflows show no picker'
     expect(posts).toEqual([{ type: 'run', workflow: 'vertical', topic: 'Education and ed-tech; Animal care and welfare', each: true }]);
 });
 
-test('a different second searcher and reviewer send searchers and reviewer', async () => {
+test('a third searcher and a named reviewer send searchers and reviewer', async () => {
     await other('Find new roles');
-    await pick('Second searcher', 'Qwen');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Qwen' }));
     await pick('Reviewer', 'Codex');
-    expect(screen.getByRole('note')).toHaveTextContent('Uses Claude, Qwen and Codex.');
+    expect(screen.getByRole('note')).toHaveTextContent('Uses Claude, Codex and Qwen.');
     await start();
-    expect(posts).toEqual([{ type: 'run', workflow: 'daily', searchers: ['claude', 'qwen'], reviewer: 'codex' }]);
+    expect(posts).toEqual([{ type: 'run', workflow: 'daily', searchers: ['claude', 'codex', 'qwen'], reviewer: 'codex' }]);
+});
+
+test('three searchers reviewing each other: the note says only solo finds are reviewed', async () => {
+    await other('Find new roles');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Qwen' }));
+    expect(screen.getByRole('combobox', { name: 'Reviewer' })).toHaveTextContent('Each other');
+    expect(screen.getByRole('note')).toHaveTextContent('Uses Claude, Codex and Qwen. A find only one model made is reviewed by the others.');
+    await start();
+    expect(posts).toEqual([{ type: 'run', workflow: 'daily', searchers: ['claude', 'codex', 'qwen'] }]);
+});
+
+test('the last searcher cannot be unticked, nor one that would leave the reviewer searching alone', async () => {
+    await other('Find new roles');
+    await pick('Reviewer', 'Codex');
+    expect(screen.getByRole('checkbox', { name: 'Claude' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('checkbox', { name: 'Codex' })).not.toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Codex' }));
+    expect(screen.getByRole('checkbox', { name: 'Claude' })).toHaveAttribute('aria-disabled', 'true');    // too small for a search: shown, disabled, with the reason
+    expect(screen.getByRole('checkbox', { name: /Tiny.*context too small/ })).toHaveAttribute('aria-disabled', 'true');
 });
 
 test('with a default reviewer, picking no reviewer sends reviewer none', async () => {
@@ -350,7 +369,7 @@ test('default reviewer null: picking None sends none', async () => {
 test('one searcher: Reviewer shows None, sends only searchers, and Each other is not offered', async () => {
     await other('Find new roles');
     await pick('Reviewer', 'Each other');
-    await pick('Second searcher', 'None');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Codex' }));
     expect(screen.getByRole('combobox', { name: 'Reviewer' })).toHaveTextContent('None (no review)');
     expect(screen.getByRole('note')).toHaveTextContent('Uses Claude. Nothing reviews the finds.');
     await userEvent.click(screen.getByRole('combobox', { name: 'Reviewer' }));
@@ -368,7 +387,7 @@ test('two searchers with no named reviewer: the Reviewer reads Each other', asyn
 
 test('the sole searcher cannot also be the reviewer, and models that cannot run are not offered', async () => {
     await other('Find new roles');
-    await pick('Second searcher', 'None');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Codex' }));
     await userEvent.click(screen.getByRole('combobox', { name: 'Reviewer' }));
     expect(await screen.findByRole('option', { name: 'Claude' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('option', { name: 'Codex' })).not.toHaveAttribute('aria-disabled', 'true');
@@ -380,19 +399,20 @@ test('the sole searcher cannot also be the reviewer, and models that cannot run 
 test('a default reviewer that is also the sole searcher is not used', async () => {
     registry.defaults = { ...baseDefaults, search: { searchers: ['qwen'], reviewer: 'qwen' } };
     await other('Find new roles');
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'First searcher' })).toHaveTextContent('Qwen'));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Qwen' })).toBeChecked());
     expect(screen.getByRole('combobox', { name: 'Reviewer' })).toHaveTextContent('None (no review)');
     await start();
     // The server cleans that default to no review too, so nothing extra is sent.
     expect(posts).toEqual([{ type: 'run', workflow: 'daily' }]);
 });
 
-test('finder shows the model label for a registry id', async () => {
+test('finder shows the model label for a registry id, and every finder of a joint find', async () => {
     const normal = fetch;
-    const qwenReport = { ...report, labels: { qwen: 'Qwen' }, leads: [{ ...lead, foundBy: 'qwen', opinions: { qwen: { verdict: 'Good', note: 'ok' } } }], nearMisses: [] };
+    const qwenReport = { ...report, labels: { qwen: 'Qwen' }, leads: [{ ...lead, foundBy: 'qwen', opinions: { qwen: { verdict: 'Good', note: 'ok' } } }, { ...lead, key: 'j', foundBy: 'claude+codex+qwen' }], nearMisses: [] };
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => (url.includes('report.json') ? new Response(JSON.stringify(qwenReport)) : normal(url, init))));
     open('/runs/2026-11-16-culture-0123');
     expect(await screen.findByText('Qwen')).toBeInTheDocument();
+    expect(screen.getByText('Claude, Codex and Qwen')).toBeInTheDocument();
 });
 
 test('the status bar names any model that is searching or reviewing, and tolerates a missing status', async () => {

@@ -6,7 +6,7 @@ import { useAct, useCompanies, usePostings, useReport, useRuns, useUnfiled, useW
 import { formatDuration } from '../format';
 import type { Company, Posting, Report, RunLead } from '../model';
 import { ExtLink, PostingLink, RichText } from '../text';
-import { opinionsOf, runModelsText, useModels } from '../models';
+import { andList, opinionsOf, runModelsText, useModels } from '../models';
 import { failedSearchers } from '../status';
 import { Tabs } from '@base-ui/react/tabs';
 import { Button, Choice, Fold } from './ui';
@@ -110,7 +110,8 @@ function LeadLinks({ lead, companies, postings }: { lead: RunLead; companies: Co
 export function LeadsTable({ rows, companies, why }: { rows: RunLead[]; companies: Company[]; why?: boolean }) {
     const { data: postings = [] } = usePostings();
     const { label } = useModels();
-    const finder = (l: RunLead) => (l.foundBy === 'both' ? 'Both' : label(l.foundBy));
+    // Runs before many searchers said 'both'; now joint finds list every finder joined by '+'.
+    const finder = (l: RunLead) => (l.foundBy === 'both' ? 'Both' : andList(l.foundBy.split('+').map(label)));
     return (
         <div className="table-box">
             <table className="list cards">

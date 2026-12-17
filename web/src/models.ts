@@ -30,7 +30,7 @@ export function cleanDefaults(raw: unknown, models: ModelEntry[]): Defaults {
         return { ...s, searchers, reviewer: offOrSole ? 'none' : s.reviewer };
     };
     const valid = (s: any): SearchDefault | null =>
-        s && Array.isArray(s.searchers) && s.searchers.length >= 1 && s.searchers.length <= 2
+        s && Array.isArray(s.searchers) && s.searchers.length >= 1
         && s.searchers.every(has) && new Set(s.searchers).size === s.searchers.length
         && (s.reviewer == null || s.reviewer === 'none' || s.reviewer === 'each' || has(s.reviewer))
             ? { searchers: s.searchers, reviewer: s.reviewer === 'each' ? null : s.reviewer ?? null } : null;

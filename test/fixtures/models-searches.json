@@ -27,7 +27,8 @@
     "fill": { "model": "claude" },
     "searches": {
       "culture": { "searchers": ["claude"], "reviewer": "none" },
-      "vertical": { "searchers": ["qwen", "claude"], "reviewer": null }
+      "vertical": { "searchers": ["qwen", "claude"], "reviewer": null },
+      "tracked": { "searchers": ["claude", "codex", "qwen"], "reviewer": null }
     }
   }
 }

@@ -37,10 +37,9 @@ test('review modal untouched posts only the job', async () => {
     expect(posts).toEqual([{ type: 'reviewJob', company: 'Acme', role: 'Staff', url: 'https://x/1' }]);
 });
 
-test('review modal with a different second searcher posts searchers', async () => {
+test('review modal with a searcher unticked posts searchers', async () => {
     show(<ActionModal def={REVIEW_JOB} ctx={ctx} onClose={() => {}} />);
-    await userEvent.click(await screen.findByRole('combobox', { name: 'Second searcher' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'None' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Codex' }));
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toMatchObject({ type: 'reviewJob', searchers: ['claude'] });
@@ -66,7 +65,7 @@ test('typed text survives the registry loading', async () => {
     await userEvent.type(screen.getByLabelText('Role'), 'Eng');
     registry = base.replace('"searchers":["claude","codex"]', '"searchers":["qwen"]').replace('"models":[', '"models":[{"id":"qwen","label":"Qwen","runner":"local"},');
     release();
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'First searcher' })).toHaveTextContent('Qwen'));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Qwen' })).toBeChecked());
     expect(screen.getByLabelText('Role')).toHaveValue('Eng');
 });
 
@@ -177,7 +176,7 @@ const jobCtx = { company: 'Acme', role: 'Eng', url: 'https://x/1' };
 test('model fields start from the workflow defaults and send nothing extra', async () => {
     jobRegistry();
     show(<ActionModal def={REVIEW_JOB} ctx={jobCtx} onClose={() => {}} />);
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'First searcher' })).toHaveTextContent('Qwen'));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Qwen' })).toBeChecked());
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ type: 'reviewJob', company: 'Acme', role: 'Eng', url: 'https://x/1' });
@@ -186,9 +185,9 @@ test('model fields start from the workflow defaults and send nothing extra', asy
 test('changing a workflow-default searcher sends searchers', async () => {
     jobRegistry();
     show(<ActionModal def={REVIEW_JOB} ctx={jobCtx} onClose={() => {}} />);
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'First searcher' })).toHaveTextContent('Qwen'));
-    await userEvent.click(screen.getByRole('combobox', { name: 'First searcher' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Claude' }));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Qwen' })).toBeChecked());
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Claude' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Qwen' }));
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toMatchObject({ type: 'reviewJob', searchers: ['claude'] });
@@ -220,7 +219,7 @@ test('a group heading checks and clears its whole group', async () => {
 
 test('run search for daily has no verticals picker', async () => {
     show(<ActionModal def={RUN_SEARCH} ctx={runCtx('daily')} onClose={() => {}} />);
-    await screen.findByRole('combobox', { name: 'First searcher' });
+    await screen.findByRole('checkbox', { name: 'Claude' });
     expect(screen.queryByRole('button', { name: /Pick verticals/ })).toBeNull();
 });
 
@@ -228,7 +227,7 @@ test('run search starts on the workflow defaults and untouched posts only the ru
     registry = JSON.stringify({ models: [{ id: 'claude', label: 'Claude', runner: 'claude' }, { id: 'codex', label: 'Codex', runner: 'codex' }, { id: 'qwen', label: 'Qwen', runner: 'opencode', model: 'llama-local/qwen' }],
         defaults: { search: { searchers: ['claude', 'codex'], reviewer: null }, ask: { model: 'both' }, fill: { model: 'claude' }, searches: { culture: { searchers: ['qwen'], reviewer: 'none' } } } });
     show(<ActionModal def={RUN_SEARCH} ctx={runCtx('culture')} onClose={() => {}} />);
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'First searcher' })).toHaveTextContent('Qwen'));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Qwen' })).toBeChecked());
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ type: 'run', workflow: 'culture' });

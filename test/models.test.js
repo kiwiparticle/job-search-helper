@@ -80,7 +80,7 @@ test('resolveRoute rejects bad routes', () => {
         { searchers: [] },
         { searchers: ['claude'], reviewer: 'claude' },
     ];
-    for (const r of bad) assert.throws(() => resolveRoute(reg, r), /unknown|disabled|at most two|duplicate|at least one|own finds/i);
+    for (const r of bad) assert.throws(() => resolveRoute(reg, r), /unknown|disabled|duplicate|at least one|own finds/i);
 });
 
 test('resolveRoute allows a reviewer that is also one of two searchers', () => {
@@ -90,9 +90,15 @@ test('resolveRoute allows a reviewer that is also one of two searchers', () => {
     );
 });
 
+test('resolveRoute takes any number of searchers', () => {
+    const r3 = { ...reg, models: [...reg.models, { id: 'qwen', label: 'Q', runner: 'opencode', model: 'q' }] };
+    assert.deepEqual(resolveRoute(r3, { searchers: ['claude', 'codex', 'qwen'], reviewer: 'each' }), { searchers: ['claude', 'codex', 'qwen'], reviewer: null });
+});
+
 test('reviewersOf', () => {
     assert.deepEqual(reviewersOf({ searchers: ['a', 'b'], reviewer: 'c' }), ['c']);
     assert.deepEqual(reviewersOf({ searchers: ['a', 'b'], reviewer: null }), ['a', 'b']);
+    assert.deepEqual(reviewersOf({ searchers: ['a', 'b', 'c'], reviewer: null }), ['a', 'b', 'c']);
     assert.deepEqual(reviewersOf({ searchers: ['a'], reviewer: null }), []);
 });
 
@@ -102,7 +108,7 @@ test('readRoute returns legacy for missing or invalid, and a written route uncha
     writeFileSync(join(bad, 'route.json'), '{nope');
     assert.deepEqual(readRoute(bad), LEGACY);
     const ok = tmp();
-    const route = { searchers: ['a'], reviewer: 'b', trimmed: { a: { dropped: 3 } } };
+    const route = { searchers: ['a', 'c', 'd'], reviewer: 'b', trimmed: { a: { dropped: 3 } } };
     // An old run's `advisory` is dropped on read.
     writeFileSync(join(ok, 'route.json'), JSON.stringify({ ...route, advisory: ['a'] }));
     assert.deepEqual(readRoute(ok), route);
@@ -111,7 +117,6 @@ test('readRoute returns legacy for missing or invalid, and a written route uncha
 test('readRoute falls back on unsafe or malformed routes', () => {
     const bads = [
         { searchers: ['../x'], reviewer: null },
-        { searchers: ['a', 'b', 'c'], reviewer: null },
         { searchers: ['a', 'a'], reviewer: null },
         { searchers: ['a'], reviewer: 5 },
         { searchers: ['both'], reviewer: null },

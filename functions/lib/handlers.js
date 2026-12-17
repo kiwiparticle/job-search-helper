@@ -210,7 +210,7 @@ const onCompany = (fn) => async (b, { db, today = defaultToday }) => {
 
 // Shape only; the trusted setup step checks the ids against the registry.
 const checkModels = (b) => {
-    if (b.searchers != null && (!Array.isArray(b.searchers) || b.searchers.length < 1 || b.searchers.length > 2 || !b.searchers.every(isId))) return bad('bad searchers');
+    if (b.searchers != null && (!Array.isArray(b.searchers) || b.searchers.length < 1 || b.searchers.length > 20 || !b.searchers.every(isId))) return bad('bad searchers');
     if (b.reviewer != null && !isId(b.reviewer)) return bad('bad reviewer');
 };
 const MAX_EACH = 15;

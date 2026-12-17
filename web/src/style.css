@@ -582,7 +582,8 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 .col-menu { min-width: 200px; gap: 2px; }
 
 /* Checkbox (Base UI). */
-.check { display: flex; flex-direction: row; gap: var(--s2); align-items: center; cursor: pointer; font-weight: 500; }
+/* .form label stacks its label above the field; a checkbox row stays one line. */
+.check, .form .check { display: flex; flex-direction: row; gap: var(--s2); align-items: center; cursor: pointer; font-weight: 500; }
 .check-box { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; min-height: 0; padding: 0; border: 1px solid var(--control-edge); border-radius: 4px; background: var(--control); }
 .check-box[data-checked] { background: var(--action); border-color: var(--action); color: var(--on-action); }
 .check-mark { font-size: 13px; line-height: 1; font-weight: 800; }
@@ -770,7 +771,6 @@ button.tab:hover:not(:disabled) { color: var(--ink); background: transparent; }
 ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 @media (max-width: 700px) { .directed-item > .fold-aside { flex-basis: 100%; padding-left: 20px; } }
 .models-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2) var(--s4); max-height: 50vh; overflow-y: auto; }
-.form .models-list .check { flex-direction: row; align-items: center; font-weight: 500; }
 
 /* Flag popover and the note line on a Flagged row */
 .flag-pop { width: min(340px, calc(100vw - 24px)); padding: var(--s3); }

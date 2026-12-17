@@ -60,9 +60,9 @@ test('missing dir is failed', () => assert.equal(readModelOutput('/nonexistent/j
 test('readReview returns null for a bad file', () => assert.equal(readReview('/nonexistent/review.json'), null));
 
 const ok = (candidates) => ({ status: 'ok', candidates });
-const routeDir = (a, b) => {
+const routeDir = (a, b, more = {}) => {
     const d = mkdtempSync(join(tmpdir(), 'jsrt-'));
-    for (const [id, c] of Object.entries({ a, b })) {
+    for (const [id, c] of Object.entries({ a, b, ...more })) {
         mkdirSync(join(d, id));
         writeFileSync(join(d, id, 'status.txt'), 'ok');
         writeFileSync(join(d, id, 'candidates.json'), JSON.stringify(c));
@@ -80,7 +80,7 @@ test('two different roles at one company from one model stay separate', () => {
     const b = { company: 'Acme', role: 'Senior Designer', verdict: 'Skip' };
     const leads = mergeCandidates({ claude: ok([a, b]), codex: ok([{ ...a }]), reviews: {} });
     assert.equal(leads.length, 2);
-    assert.equal(leads.find((l) => l.role === 'Staff Engineer').foundBy, 'both');
+    assert.equal(leads.find((l) => l.role === 'Staff Engineer').foundBy, 'claude+codex');
     assert.equal(leads.find((l) => l.role === 'Senior Designer').foundBy, 'claude');
 });
 
@@ -198,7 +198,7 @@ test('solo evidence passes from the finder to the lead; none means no field', ()
 
 test('both found: one lead, both opinions, reviewed', () => {
     const [lead] = mergeCandidates({ claude: ok([cartwheel]), codex: ok([{ ...cartwheel, note: 'Agrees.' }]), reviews: {} });
-    assert.equal(lead.foundBy, 'both');
+    assert.equal(lead.foundBy, 'claude+codex');
     assert.equal(lead.finalVerdict, 'Human review needed');
     assert.equal(lead.reviewed, true);
     assert.equal(lead.opinions.codex.note, 'Agrees.');
@@ -246,6 +246,22 @@ test('a named reviewer gets every find it did not make, joint finds included', (
     const items = reviewInput(d, 'c', { searchers: ['a', 'b'], reviewer: 'c' });
     assert.deepEqual(items.map((i) => i.company).sort(), ['Brindle Health', 'Cartwheel Engine']);
     assert.deepEqual(reviewInput(d, 'a', { searchers: ['a', 'b'], reviewer: 'a' }), []);
+});
+
+test('reviewing each other with three searchers: each reviewer gets only the finds one other searcher made alone', () => {
+    const route = { searchers: ['a', 'b', 'c'], reviewer: null };
+    // brindle: a and b; cartwheel: b alone.
+    const d = routeDir([brindle], [brindle, cartwheel], { c: [] });
+    const names = (id) => reviewInput(d, id, route).map((i) => i.company);
+    assert.deepEqual([names('a'), names('b'), names('c')], [['Cartwheel Engine'], [], ['Cartwheel Engine']]);
+    // A named reviewer still checks joint finds.
+    assert.deepEqual(reviewInput(d, 'c', { ...route, reviewer: 'c' }).map((i) => i.company).sort(), ['Brindle Health', 'Cartwheel Engine']);
+});
+
+test('three searchers: a joint find names every finder and counts as reviewed', () => {
+    const route = { searchers: ['a', 'b', 'c'], reviewer: null };
+    const leads = merge({ outputs: { a: ok([brindle]), b: ok([]), c: ok([brindle, cartwheel]) }, route });
+    assert.deepEqual(leads.map((l) => [l.company, l.foundBy, l.reviewed]), [['Brindle Health', 'a+c', true], ['Cartwheel Engine', 'c', false]]);
 });
 
 test('fit: a whole number 1-5 is kept, anything else dropped; two searchers give the higher', () => {
