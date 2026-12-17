@@ -260,8 +260,8 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
     const app: Application | undefined = applicationFor(company, { id: job.id, leadKey: job.leadKey });
     const history = useJobHistory(company, posting, e);
     return (
-        <article className="card" aria-label={`${job.role} job`}>
-            {/* A direct child of the card, so it stays pinned while the whole card scrolls. */}
+        <article className="card job-card" aria-label={`${job.role} job`}>
+            {/* Wide: pinned to the top. Phones: its parts join the card, the buttons pinned at the bottom. */}
             <div className="head-line">
                 <span className="head-who"><CompanyLink company={company} />{company.stance && <Tag>{company.stance}</Tag>}{posting && <JobTags company={company} posting={posting} kits={kits} />}</span>
                 <JobActions company={company} job={job} review={unjudged} />

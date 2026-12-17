@@ -15,7 +15,6 @@ import { FlagButton } from './FlagButton';
 import { KitChip } from './ApplyButton';
 import { JobPanel } from './JobPage';
 import { TuneBox } from './TuneBox';
-import { RecoveryProgress } from './RecoveryProgress';
 import { Button, Check } from './ui';
 import { shortVertical, useVertical } from './CompanyFilters';
 import { Popover } from '@base-ui/react/popover';
@@ -338,10 +337,10 @@ export function NewPage() {
 
     return (
         <>
-            {tabs.length === 0 ? <><RecoveryProgress compact /><TuneBox /><p className="empty">{`Nothing is waiting for you.${nextRun === undefined ? '' : ` The next run is at ${utcClock(nextRun)}.`}`}</p></> : (
+            {tabs.length === 0 ? <><TuneBox /><p className="empty">{`Nothing is waiting for you.${nextRun === undefined ? '' : ` The next run is at ${utcClock(nextRun)}.`}`}</p></> : (
                 <div className={`split fill${open ? ' split-open' : ''}`}>
                     <div className="split-list" role="region" aria-label="Waiting for you">
-                        <RecoveryProgress compact /><TuneBox />
+                        <TuneBox />
                         <Tabs.Root value={tab} onValueChange={(t) => setParams({ tab: String(t) }, { replace: true })}>
                             <Tabs.List className="seg" aria-label="Queue">
                                 {tabs.map((t) => {

@@ -85,13 +85,17 @@ function Search() {
 }
 
 // Status: an amber dot while runs go, a red one for failures from the last day not yet seen on the Status page.
-function StatusLink() {
+function useStatusState() {
     const active = useActiveRuns();
     const { data: activity } = useActivity(300000);
     const { data: runs } = useRuns();
     const onStatus = useLocation().pathname === '/status';
     const { data: seen } = useSeen();
-    const s = statusState(active, activity, onStatus ? new Date().toISOString() : seen?.statusAt ?? null, runs, seen?.runs);
+    return statusState(active, activity, onStatus ? new Date().toISOString() : seen?.statusAt ?? null, runs, seen?.runs);
+}
+
+function StatusLink() {
+    const s = useStatusState();
     const words = `${s.count} ${s.kind}`;
     return (
         <NavLink to="/status">
@@ -127,6 +131,29 @@ const masterWaiting = (facts: SupplementEntry[]) => {
     return proposals.length + answers.filter((f) => f.status === 'open').length;
 };
 
+const icon = (d: string) => <svg className="tab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+const TAB_ICON = {
+    new: icon('M4 13h4l2 3h4l2-3h4M6 5h12l2 8v6H4v-6z'),
+    jobs: icon('M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2'),
+    applications: icon('M5 4h14v16H5zM9 9h6M9 13h6M9 17h3'),
+    more: icon('M4 7h16M4 12h16M4 17h16'),
+};
+
+// Phones: the three triage pages as a bottom bar; More opens the whole sidebar nav, with plan usage, as a sheet.
+function TabBar({ newCount, menuOpen, setMenuOpen }: { newCount: number; menuOpen: boolean; setMenuOpen: (open: boolean) => void }) {
+    const failed = useStatusState().kind === 'failed';
+    return (
+        <nav className="tabbar" aria-label="Sections">
+            <NavLink to="/new">{TAB_ICON.new}New{newCount > 0 && <span className="tab-badge">{newCount}</span>}</NavLink>
+            <NavLink to="/jobs">{TAB_ICON.jobs}Jobs</NavLink>
+            <NavLink to="/applications">{TAB_ICON.applications}Applications</NavLink>
+            <button type="button" aria-expanded={menuOpen} aria-controls="side-menu" onClick={() => setMenuOpen(!menuOpen)}>
+                {TAB_ICON.more}More{failed && <span className="tab-dot" role="img" aria-label="a run failed" />}
+            </button>
+        </nav>
+    );
+}
+
 // The shell around every page: a sidebar with search, the nav in three groups with counts, and plan usage; the page beside it.
 export function AppShell() {
     const { data: companies = [] } = useCompanies();
@@ -145,6 +172,7 @@ export function AppShell() {
         master: masterWaiting(facts) || undefined,
     };
     const [modelsOpen, setModelsOpen] = useState(false);
+    const [menuOpen, setMenuOpen] = useState(false);
     const client = useQueryClient();
     const toast = useToast();
     const [poke, setPoke] = useState(0);
@@ -155,6 +183,13 @@ export function AppShell() {
     const { data: allPostings = [] } = usePostings();
     const title = pageTitle(pathname, { newCount: queue.length, companies, postings: allPostings });
     useEffect(() => { if (title) document.title = title; }, [title]);
+    useEffect(() => setMenuOpen(false), [pathname]);
+    useEffect(() => {
+        if (!menuOpen) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [menuOpen]);
     const item = (to: string, label: string, n?: number, hot = false, unread = 0) => (
         <NavLink to={to}>{label}{n != null && <span className={hot && n > 0 ? 'n hot' : 'n'} title={unread ? `${unread} unread` : undefined}>{n}{unread > 0 && ` (${unread})`}</span>}</NavLink>
     );
@@ -165,33 +200,37 @@ export function AppShell() {
                     <NavLink to="/new" className="brand">Job search</NavLink>
                     <Search />
                 </div>
-                <nav className="nav" aria-label="Main">
-                    <div className="nav-group" role="group" aria-labelledby="nav-triage">
-                        <span className="nav-label" id="nav-triage">Triage</span>
-                        {item('/new', 'New', queue.length, true, newUnread)}
-                        {item('/jobs', 'Jobs', counts.jobs)}
-                        {item('/applications', 'Applications', counts.applications)}
-                        {item('/kits', 'Kits', kits.length)}
-                    </div>
-                    <div className="nav-group" role="group" aria-labelledby="nav-research">
-                        <span className="nav-label" id="nav-research">Research</span>
-                        {item('/companies', 'Companies', counts.companies)}
-                        {item('/passed', 'Passed', passed.jobs.length + passed.dismissed.length + passed.reviewSuggested.filter(({ p }) => p.filteredBy != null || p.triage?.keep === false).length)}
-                        {item('/directed', 'Directed')}
-                        {item('/ask', 'Ask')}
-                    </div>
-                    <div className="nav-group" role="group" aria-labelledby="nav-setup">
-                        <span className="nav-label" id="nav-setup">Setup</span>
-                        {item('/searches', 'Searches')}
-                        {item('/runs', 'Runs')}
-                        <StatusLink />
-                        {item('/activity', 'Activity')}
-                        {item('/master', 'Master resume', counts.master, true)}
-                        {item('/settings', 'Settings')}
-                        <button type="button" className="nav-button" onClick={() => setModelsOpen(true)}>Models…</button>
-                    </div>
-                </nav>
-                <UsageStrip />
+                {menuOpen && <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />}
+                <div className="side-menu" id="side-menu" data-open={menuOpen || undefined}>
+                    {menuOpen && <div className="menu-head"><strong>More</strong><button type="button" className="menu-close" aria-label="Hide menu" autoFocus onClick={() => setMenuOpen(false)}>✕</button></div>}
+                    <nav className="nav" aria-label="Main">
+                        <div className="nav-group" role="group" aria-labelledby="nav-triage">
+                            <span className="nav-label" id="nav-triage">Triage</span>
+                            {item('/new', 'New', queue.length, true, newUnread)}
+                            {item('/jobs', 'Jobs', counts.jobs)}
+                            {item('/applications', 'Applications', counts.applications)}
+                            {item('/kits', 'Kits', kits.length)}
+                        </div>
+                        <div className="nav-group" role="group" aria-labelledby="nav-research">
+                            <span className="nav-label" id="nav-research">Research</span>
+                            {item('/companies', 'Companies', counts.companies)}
+                            {item('/passed', 'Passed', passed.jobs.length + passed.dismissed.length + passed.reviewSuggested.filter(({ p }) => p.filteredBy != null || p.triage?.keep === false).length)}
+                            {item('/directed', 'Directed')}
+                            {item('/ask', 'Ask')}
+                        </div>
+                        <div className="nav-group" role="group" aria-labelledby="nav-setup">
+                            <span className="nav-label" id="nav-setup">Setup</span>
+                            {item('/searches', 'Searches')}
+                            {item('/runs', 'Runs')}
+                            <StatusLink />
+                            {item('/activity', 'Activity')}
+                            {item('/master', 'Master resume', counts.master, true)}
+                            {item('/settings', 'Settings')}
+                            <button type="button" className="nav-button" onClick={() => { setMenuOpen(false); setModelsOpen(true); }}>Models…</button>
+                        </div>
+                    </nav>
+                    <UsageStrip />
+                </div>
                 <ModelsDialog open={modelsOpen} onOpenChange={setModelsOpen} />
                 <StatusBar
                     poke={poke}
@@ -202,6 +241,7 @@ export function AppShell() {
                 <TokenNotice />
                 <main className="shell"><Outlet context={{ onStarted }} /></main>
             </div>
+            <TabBar newCount={queue.length} menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
             <ToTop />
             <ScrollRestoration />
         </div>

@@ -1,11 +1,9 @@
-import { Collapsible } from '@base-ui/react/collapsible';
 import { Fragment } from 'react';
 import { Link } from 'react-router';
 import { useUsage } from '../data';
 import { checkedText, leftNow, level, lowest, resetText, sortPlans } from '../usage';
 
-// What is left on each model plan, at the foot of the sidebar: every window as text over a meter of the lowest.
-// Phones show each plan's lowest window on one line and open to the full table.
+// What is left on each model plan, at the foot of the sidebar (in the More sheet on phones): every window as text over a meter of the lowest.
 export function UsageStrip() {
     const { data } = useUsage();
     if (!data?.length) return null;
@@ -29,24 +27,6 @@ export function UsageStrip() {
                 ))}
                 <span className="usage-checked">{checked}</span>
             </div>
-            <Collapsible.Root className="usage-narrow">
-                <Collapsible.Trigger className="usage-trigger">
-                    {plans.map((p) => <span key={p.plan} className={`usage-${level(lowest(p, now))}`}><strong className="usage-name">{p.label}</strong> <strong>{lowest(p, now)}%</strong></span>)}
-                </Collapsible.Trigger>
-                <Collapsible.Panel className="usage-panel">
-                    {plans.map((p) => (
-                        <div key={p.plan} className="usage-row">
-                            <strong className={`usage-${level(lowest(p, now))}`}>{p.label}</strong>
-                            {p.windows.map((w) => (
-                                <span key={w.name} className={`usage-${level(leftNow(w, now))}`}>
-                                    {w.name} <strong>{leftNow(w, now)}%</strong>{w.resetsAt && <span className="usage-reset">resets {resetText(w.resetsAt, now)}</span>}
-                                </span>
-                            ))}
-                        </div>
-                    ))}
-                    <div className="usage-checked">{checked} · % left · <Link className="usage-link" to="/usage">By task</Link></div>
-                </Collapsible.Panel>
-            </Collapsible.Root>
         </div>
     );
 }

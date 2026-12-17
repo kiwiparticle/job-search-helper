@@ -101,6 +101,22 @@ test('the sidebar groups every page: Triage, Research, Setup', async () => {
     expect(within(screen.getByRole('group', { name: 'Research' })).getByRole('link', { name: 'Directed' })).toHaveAttribute('href', '/directed');
 });
 
+test('phones: More opens the whole nav as a sheet, and Escape or a link closes it', async () => {
+    const router = open('/new');
+    const bar = await screen.findByRole('navigation', { name: 'Sections' });
+    expect(within(bar).getByRole('link', { name: /^Jobs/ })).toHaveAttribute('href', '/jobs');
+    const more = within(bar).getByRole('button', { name: /More/ });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Hide menu' })).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(more);
+    await router.navigate('/runs');
+    await waitFor(() => expect(more).toHaveAttribute('aria-expanded', 'false'));
+});
+
 test('the Status link shows a failed run from the last day until Status is opened', async () => {
     const run = { id: 1, workflow: 'search', status: 'completed', conclusion: 'failure', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), url: '' };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

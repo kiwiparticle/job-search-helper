@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { PlanUsage } from '../data';
@@ -32,14 +31,7 @@ test('wide line: plans in fixed order, low windows say when they come back, a pa
     expect(codex).toHaveTextContent('Codex 37% 5 h (back 2:38pm) · 100% week');
     expect(codex).toHaveClass('usage-low');
     expect(codex.nextElementSibling).toHaveTextContent('GLM 99% 5 h');
-    expect(screen.getAllByText('checked 6 min ago')[0]).toBeInTheDocument();
-});
-
-test('phone line: lowest window per plan, opens to every window with its reset', async () => {
-    show();
-    const trigger = await screen.findByRole('button', { name: /Claude 0%.*Codex 37%.*GLM 99%/, hidden: true });
-    await userEvent.click(trigger);
-    expect(await screen.findByText('resets Sat 9am', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('checked 6 min ago')).toBeInTheDocument();
 });
 
 test('reset and checked texts', () => {

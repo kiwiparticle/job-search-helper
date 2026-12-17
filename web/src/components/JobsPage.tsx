@@ -45,7 +45,7 @@ export function JobsPage() {
             : kits.some((k) => k.meta.postingId === p.id) ? 1 : 0;
     const columns: Column<Row>[] = [
         { id: 'job', label: 'Job', fixed: true, asc: true, sort: ({ posting: p }) => p.role, cell: ({ company, posting: p }) => <td className="job-cell"><Link to={`/jobs/${p.id}`}><strong>{p.role}</strong></Link> <PostingLink url={p.url} /><div className="co muted"><CompanyLink company={company} />{companyLine(company) && <span className="meta small">{companyLine(company)}</span>}<PostedNote posting={p} /></div></td> },
-        { id: 'pay', label: 'Pay', sort: ({ posting: p }) => payRange(p)?.min ?? null, cell: ({ posting: p }) => <td className={belowFloor(p, floor) ? 'small nowrap low' : 'small nowrap'}><Pay posting={p} /></td> },
+        { id: 'pay', label: 'Pay', sort: ({ posting: p }) => payRange(p)?.min ?? null, cell: ({ posting: p }) => <td className={belowFloor(p, floor) ? 'c-pay small nowrap low' : 'c-pay small nowrap'}><Pay posting={p} /></td> },
         { id: 'fit', label: 'Fit', sort: ({ posting: p }) => p.fit ?? null, cell: ({ posting: p }) => <td className="small"><Score score={p.fit} word /></td> },
         { id: 'fingerprint', label: 'Fingerprint', sort: ({ company }) => fingerprintScore(company.fingerprint) ?? null, cell: ({ company }) => <td className="small"><Fingerprint text={company.fingerprint} /></td> },
         { id: 'status', label: 'Status', sort: status, cell: ({ company, posting: p }) => <td className="small"><JobTags company={company} posting={p} kits={kits} /></td> },
@@ -65,12 +65,12 @@ export function JobsPage() {
                 {FILTERS.map(([id, label]) => <Chip key={id} on={filter === id} onClick={() => set('show', id === 'all' ? null : id)}>{label}<span className="n">{matching.filter(({ entry }) => id === 'all' || (id === 'saved') === isSaved(entry)).length}</span></Chip>)}
                 {filters.bar}
                 <span className="chips-gap" />
-                {table.picker}
+                <span className="col-picker">{table.picker}</span>
             </div>
             {open.length === 0 ? <p className="empty">No open jobs yet. They appear after a search run finds a lead.</p>
                 : shown.length === 0 ? <p className="empty">No jobs match this filter.</p> : (
                     <div className="table-box">
-                        <table className="list">
+                        <table className="list jobs-table">
                             <thead>{table.head}</thead>
                             <tbody>
                                 {shown.map((row) => (
