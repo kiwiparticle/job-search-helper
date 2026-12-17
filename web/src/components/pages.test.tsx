@@ -266,9 +266,18 @@ test('Company: an application matched by leadKey marks its job row Applied and i
     const card = await screen.findByRole('region', { name: 'Applications' });
     expect(await within(card).findByRole('link', { name: 'Staff Engineer' })).toHaveAttribute('href', '/jobs/p1');
     expect(screen.getByText(/· Applied$/)).toBeInTheDocument();
+    expect(within(card).getByRole('heading', { name: 'Applications1' })).toBeInTheDocument();
+    expect(within(card).getByText('Applied', { selector: '.tag' })).toBeInTheDocument();
     await userEvent.click(within(card).getByRole('combobox', { name: 'Stage for Staff Engineer' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Screening' }));
     await waitFor(() => expect(posts).toEqual([{ type: 'setStage', company: 'X Corp', applicationId: 'a1', stage: 'screening' }]));
+});
+
+test('Company: a closed application shows its outcome as a tag beside the role, red when rejected', () => {
+    wrap(<CompanyPanel company={company({ applications: [{ id: 'a1', role: 'Lead', appliedOn: '2026-10-12', outcome: 'rejected', outcomeOn: '2026-11-01' }] })} />);
+    const card = screen.getByRole('region', { name: 'Applications' });
+    expect(within(card).getByText('Rejected', { selector: '.tag' })).toHaveClass('tag-bad');
+    expect(within(card).getByText('2026-11-01')).toBeInTheDocument();
 });
 
 test('the company page lists jobs with no posting yet, and merges events, sightings and history newest first', async () => {
@@ -1122,6 +1131,7 @@ test('Rule out company… on the job page needs no second confirm', async () => 
 test('Where it stands: reason lines are bullets; an old long paragraph folds with Show all', async () => {
     const { unmount } = wrap(<CompanyPanel company={company({ reason: '- No senior role open\n- Strong fit if one opens' })} />);
     const stands = screen.getByRole('region', { name: 'Where it stands' });
+    expect(within(stands).getByRole('heading', { name: 'Where it stands' })).toBeInTheDocument();
     expect([...stands.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['No senior role open', 'Strong fit if one opens']);
     unmount();
     wrap(<CompanyPanel company={company({ reason: 'Long. '.repeat(80) })} />);

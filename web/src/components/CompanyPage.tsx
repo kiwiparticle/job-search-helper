@@ -188,11 +188,11 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
         {company.awards && <div className="wide"><dt>Awards</dt><dd><RichText text={company.awards} />{hasRecentAwards(company.awards) && <> <span className="tag">Recent awards</span></>}</dd></div>}
     </>;
     const standing = (company.verdict || company.reason || company.recheckTrigger) && (
-        <section className="standing" aria-label="Where it stands">
+        <div className="standing">
             {company.verdict && <strong>{company.verdict}</strong>}
             {company.reason && <Reason text={company.reason} />}
             {company.recheckTrigger && <p className="muted"><b>Next check</b> <RichText text={company.recheckTrigger} /></p>}
-        </section>
+        </div>
     );
     const forms = <>
         {form === 'culture' && (
@@ -256,14 +256,23 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
     })();
     // Open applications first, then newest. Stage, next step and outcome are set right on the card.
     const apps = [...company.applications].sort((a, b) => Number(b.outcome === 'applied') - Number(a.outcome === 'applied') || b.appliedOn.localeCompare(a.appliedOn));
+    // Two headed blocks: your applications, then the models' call on the company.
     const status = <>
         {apps.length > 0 && (
-            <section className="company-apps" aria-label="Applications">
-                {apps.map((a) => <AppCard key={a.id} row={{ company, app: a }} posting={postings.find((p) => applicationFor(company, p) === a)} onCompany />)}
+            <section className="section company-status" aria-label="Applications">
+                <h3>Applications<span className="count-chip">{apps.length}</span></h3>
+                <div className="company-apps">
+                    {apps.map((a) => <AppCard key={a.id} row={{ company, app: a }} posting={postings.find((p) => applicationFor(company, p) === a)} onCompany />)}
+                </div>
             </section>
         )}
-        {standing || (!apps.length && !company.proposals.length && <p className="muted small">No verdict yet.</p>)}
-        {company.proposals.map((p) => <ProposalBox key={p.id} company={company} proposal={p} />)}
+        {(standing || company.proposals.length > 0 || !apps.length) && (
+            <section className="section company-status" aria-label="Where it stands">
+                <h3>Where it stands</h3>
+                {standing || (!company.proposals.length && <p className="muted small">No verdict yet.</p>)}
+                {company.proposals.map((p) => <ProposalBox key={p.id} company={company} proposal={p} />)}
+            </section>
+        )}
     </>;
     const boxes = <>{status}<CompanyKits company={company} /></>;
 
@@ -332,7 +341,7 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
                     <Timeline company={company} postings={postings} />
                 </div>
                 <div>
-                    <section className="section company-status" aria-label="Status"><h3>Status</h3>{status}</section>
+                    {status}
                     <CompanyKits company={company} />
                 </div>
             </div>

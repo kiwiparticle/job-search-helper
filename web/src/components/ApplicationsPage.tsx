@@ -96,7 +96,7 @@ export function AppCard({ row, posting, today = localToday(), onCompany }: { row
         <article className="app-card">
             <div className="app-who">
             <div className="app-top">
-                {onCompany ? <span><strong>{name}</strong> <PostingLink url={app.url} /></span> : <CompanyLink company={company}><strong>{company.name}</strong></CompanyLink>}
+                {onCompany ? <span><strong>{name}</strong> <PostingLink url={app.url} /> <OutcomeTag app={app} /></span> : <CompanyLink company={company}><strong>{company.name}</strong></CompanyLink>}
                 {isOpen && <span className="muted small nowrap">{Math.max(0, daysBetween(app.stageOn ?? app.appliedOn, today))}d</span>}
             </div>
             {!onCompany && <div>{name} <PostingLink url={app.url} /></div>}
@@ -107,7 +107,7 @@ export function AppCard({ row, posting, today = localToday(), onCompany }: { row
             {isOpen ? (
                 <div className="small app-next"><NextStep app={app} today={today} /></div>
             ) : (
-                <div className="small muted app-next">{CLOSED.find(([o]) => o === app.outcome)?.[1]}{app.outcomeOn && ` · ${app.outcomeOn}`}{app.reason && ` · ${app.reason}`}</div>
+                <div className="small muted app-next">{/* the company card shows the outcome as a tag */}{[!onCompany && CLOSED.find(([o]) => o === app.outcome)?.[1], app.outcomeOn, app.reason].filter(Boolean).join(' · ')}</div>
             )}
             <div className="actions">
                 {isOpen ? (
@@ -136,6 +136,12 @@ export function AppCard({ row, posting, today = localToday(), onCompany }: { row
             {form === 'link' && <InlineForm title="Posting link" onClose={() => setForm(null)} fields={[{ name: 'url', label: 'Link to the posting', required: true, type: 'url' }]} submit={(v) => act({ type: 'addPostingLink', company: company.name, applicationId: app.id, url: v.url }, 'Link added.')} />}
         </article>
     );
+}
+
+// Where the application is, beside the role on the company page: the stage while open, red when rejected.
+function OutcomeTag({ app }: { app: Application }) {
+    if (app.outcome === 'applied') return <span className="tag applied">{STAGES.find(([s]) => s === (app.stage ?? 'applied'))?.[1]}</span>;
+    return <span className={app.outcome === 'rejected' ? 'tag tag-bad' : 'tag'}>{CLOSED.find(([o]) => o === app.outcome)?.[1]}</span>;
 }
 
 // The next step and its date (muted), then an amber Follow up? when one is due. The card and the job pane header show it.
