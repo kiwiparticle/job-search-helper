@@ -7,11 +7,13 @@ CREATE INDEX IF NOT EXISTS postings_seq ON postings (seq);
 -- One row: bumped once by every writeRows batch.
 CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL);
 INSERT OR IGNORE INTO meta (id, seq) VALUES (1, 0);
--- Companies and postings rows deleted, at the seq of the deleting batch, so a page's delta fetch drops them too.
+-- Companies, postings and supplement rows deleted, at the seq of the deleting batch, so a page's delta fetch drops them too.
 CREATE TABLE IF NOT EXISTS deleted (tbl TEXT NOT NULL, id TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (tbl, id));
 CREATE INDEX IF NOT EXISTS deleted_seq ON deleted (tbl, seq);
 CREATE TABLE IF NOT EXISTS history (company_key TEXT NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (company_key, n));
-CREATE TABLE IF NOT EXISTS supplement (id TEXT PRIMARY KEY, version INTEGER NOT NULL, data TEXT NOT NULL);
+-- `seq` as on companies and postings; existing databases got it from db/migrations/2026-12-16-supplement-seq.sql.
+CREATE TABLE IF NOT EXISTS supplement (id TEXT PRIMARY KEY, version INTEGER NOT NULL, data TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS supplement_seq ON supplement (seq);
 -- Rule changes the weekly tune run proposes (lib/tune.js); the owner applies or dismisses each.
 CREATE TABLE IF NOT EXISTS tune (id TEXT PRIMARY KEY, version INTEGER NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS finished_runs (run TEXT PRIMARY KEY, at TEXT NOT NULL, result TEXT NOT NULL);

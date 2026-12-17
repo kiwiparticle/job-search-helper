@@ -73,7 +73,7 @@ async function ndjson(read) {
     }
 }
 
-// Companies and postings: `since` (a seq the page has) answers with only what changed after it (deltaJson). A full load's
+// Companies, postings and supplement: `since` (a seq the page has) answers with only what changed after it (deltaJson). A full load's
 // first page carries `x-seq`, read before any row, for the page's next `since`.
 const seqTable = (table) => async ({ db, after = '', since = null }) => {
     if (since != null) {
@@ -88,7 +88,7 @@ const seqTable = (table) => async ({ db, after = '', since = null }) => {
 };
 export const handleCompanies = seqTable('companies');
 export const handlePostings = seqTable('postings');
-export const handleSupplement = ({ db, after }) => ndjson(() => jsonLines(db, 'supplement', { after }));
+export const handleSupplement = seqTable('supplement');
 export const handleTune = ({ db, after }) => ndjson(() => jsonLines(db, 'tune', { after }));
 export const handleHistory = ({ db, company }) => ndjson(async () => ({ text: await historyLines(db, company) }));
 

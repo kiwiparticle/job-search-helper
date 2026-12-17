@@ -116,9 +116,13 @@ test('delta: rows written and ids deleted after a seq; a stale batch leaves the 
     assert.deepEqual(JSON.parse(await deltaJson(db, 'postings', since)), { seq: 2, deleted: [], rows: [{ id: 'p' }] });
     await assert.rejects(writeRows(db, { companies: [{ id: 'a', version: 1, record: {} }] }), stale);
     assert.equal(await currentSeq(db), 2);
-    // Supplement and tune writes don't move the counter.
-    await writeRows(db, { supplement: [{ id: 's', version: null, record: {} }] });
+    // Tune writes don't move the counter; supplement writes do, and come back in its delta.
+    await writeRows(db, { tune: [{ id: 't', version: null, record: {} }] });
     assert.equal(await currentSeq(db), 2);
+    await writeRows(db, { supplement: [{ id: 's', version: null, record: { id: 's' } }] });
+    assert.deepEqual(JSON.parse(await deltaJson(db, 'supplement', 2)), { seq: 3, deleted: [], rows: [{ id: 's' }] });
+    await writeRows(db, { supplement: [{ id: 's', version: 1, record: null }] });
+    assert.deepEqual(JSON.parse(await deltaJson(db, 'supplement', 3)), { seq: 4, deleted: ['s'], rows: [] });
     await writeRows(db, { companies: [{ id: 'c', version: null, record: { key: 'c' } }] });
     assert.deepEqual(JSON.parse(await deltaJson(db, 'companies', 0, { limit: 1 })), { full: true }); // a and c changed
 });

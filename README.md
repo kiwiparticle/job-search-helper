@@ -124,4 +124,5 @@ pnpm run preview   # the page on localhost:8099 with your local data
 
 - `pnpm run deploy` publishes the page.
 - If an update adds a database table, run this before deploying: `npx wrangler d1 execute <database name> --remote --file db/schema.sql`. It only adds what's missing.
+- An update that adds a column ships a file in `db/migrations/`: run it once the same way (`--file db/migrations/<file>.sql`) before deploying. `2026-12-16-supplement-seq.sql` is one.
 - `CLAUDE.md` explains how the pieces fit together.

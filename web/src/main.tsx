@@ -15,7 +15,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWind
 
 // Cached data paints at once, then refetches only what changed (delta reads). The cache survives deploys: bump
 // CACHE_VERSION only when the shape of cached query data changes, since dropping it means a full ~10 MB reload.
-const CACHE_VERSION = '1';
+const CACHE_VERSION = '2'; // 2: supplement cached as { rows, seq }
 // IndexedDB, not localStorage: the cache outgrew localStorage's ~5 MB (a failed save meant a full reload on every
 // open), and IndexedDB stores the objects as they are, so there's no big JSON.stringify on the main thread.
 const db = new Promise<IDBDatabase>((resolve, reject) => {
