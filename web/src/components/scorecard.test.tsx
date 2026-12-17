@@ -15,13 +15,16 @@ const lead = (claude: string, codex: string): RunLead => ({
     opinions: { claude: { verdict: 'Lead', checks: [{ label: 'Pay', mark: claude, value: 'a' }] }, codex: { verdict: 'Pass', checks: [{ label: 'Pay', mark: codex, value: 'b' }] } },
 });
 
-test('mergedChecks: models that disagree on a mark differ, else the shared mark', () => {
-    expect(mergedChecks(lead('good', 'unknown'))).toMatchObject([{ label: 'Pay', mark: 'differ' }]);
+test('mergedChecks: good vs concern differ, an unverified mark defers to the other model', () => {
+    expect(mergedChecks(lead('good', 'concern'))).toMatchObject([{ label: 'Pay', mark: 'differ' }]);
     expect(mergedChecks(lead('good', 'good'))).toMatchObject([{ label: 'Pay', mark: 'good' }]);
+    expect(mergedChecks(lead('good', 'unknown'))).toMatchObject([{ label: 'Pay', mark: 'good' }]);
+    expect(mergedChecks(lead('unknown', 'concern'))).toMatchObject([{ label: 'Pay', mark: 'concern' }]);
+    expect(mergedChecks(lead('unknown', 'unknown'))).toMatchObject([{ label: 'Pay', mark: 'unknown' }]);
 });
 
 test('a posted range shows short with a bar against the floor', async () => {
-    const { container } = wrap(<Scorecard posting={posting({ pay: '$145,000–$195,000' })} lead={lead('good', 'unknown')} />);
+    const { container } = wrap(<Scorecard posting={posting({ pay: '$145,000–$195,000' })} lead={lead('good', 'concern')} />);
     expect(screen.getByText('$145–195k')).toBeInTheDocument();
     expect(await screen.findByRole('img', { name: 'Pay range against the $170k floor' })).toBeInTheDocument();
     expect(screen.getByText('Claude Sonnet: Lead · Codex: Pass')).toBeInTheDocument();

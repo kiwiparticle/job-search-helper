@@ -8,13 +8,13 @@ import { Tip } from './ui';
 export type Mark = 'good' | 'concern' | 'unknown' | 'differ';
 type Merged = { label: string; mark: Mark; by: { id: string; check?: Check }[] };
 
-// One row per check any model made. Models that checked it but gave different marks differ.
+// One row per check any model made. Models differ only on good vs concern: one model not verifying a fact isn't a disagreement.
 export function mergedChecks(lead: Pick<RunLead, 'claude' | 'codex' | 'opinions'>): Merged[] {
     const says = opinionsOf(lead).map(([id, v]) => ({ id, checks: new Map((v.checks ?? []).map((c) => [checkLabel(c.label), c])) }));
     return (CHECK_LABELS as string[]).filter((l) => says.some((m) => m.checks.has(l))).map((label) => {
         const by = says.map((m) => ({ id: m.id, check: m.checks.get(label) }));
-        const marks = new Set(by.flatMap((b) => (b.check ? [b.check.mark] : [])));
-        return { label, by, mark: (marks.size > 1 ? 'differ' : [...marks][0]) as Mark };
+        const marks = new Set(by.flatMap((b) => (b.check && b.check.mark !== 'unknown' ? [b.check.mark] : [])));
+        return { label, by, mark: (marks.size > 1 ? 'differ' : [...marks][0] ?? 'unknown') as Mark };
     });
 }
 
