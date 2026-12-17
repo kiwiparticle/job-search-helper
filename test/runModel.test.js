@@ -183,7 +183,7 @@ test('absolute INSTRUCTIONS_FILE works', (t) => {
 test('agy runs -p with the prompt, stdin closed, never skips permissions or uses a key', (t) => {
     const x = setup(t).go('gem');
     assert.equal(x.status, 'ok');
-    assert.match(x.log, /^agy -p hello \S+\/out --settings \S+$/m);
+    assert.match(x.log, /^agy -p hello \S+\/out\n[^]*? --settings \S+$/m);
     assert.doesNotMatch(x.log, /dangerously|api.key/i);
     assert.equal(readFileSync(join(x.out, '..', 'agy-stdin.txt'), 'utf8'), '');
 });
@@ -324,4 +324,12 @@ test('each run appends one usage line: task from the prompt and WORKFLOW, tokens
     const [a, b] = readFileSync(join(s.root, 'usage.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     assert.deepEqual([a.runner, a.model, a.task, a.status, a.tokens, a.costUSD], ['claude', 'claude', 'prompt/vertical', 'ok', 10, 0.5]);
     assert.deepEqual([b.runner, b.task, b.tokens], ['opencode', 'prompt', null]);
+});
+
+test('every prompt says relative paths are in the repo root', (t) => {
+    const seen = join(tmpdir(), `claude-stdin-${process.pid}.txt`);
+    t.after(() => rmSync(seen, { force: true }));
+    const s = setup(t, { claude: `cat >"${seen}"` });
+    s.go('claude');
+    assert.ok(readFileSync(seen, 'utf8').includes(`are in the repo root, ${s.root}, your working directory`));
 });

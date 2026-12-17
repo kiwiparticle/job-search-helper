@@ -45,6 +45,8 @@ task=$(basename "$prompt_file" .md)${WORKFLOW:+/$WORKFLOW}
 start=$(date +%s%3N)
 # All runners share one user and /tmp: two runs that both pick /tmp/gen_out.py ran each other's scripts. Own folder per run.
 scratch=$(mktemp -d "${RUNNER_TEMP:-/tmp}/scratch.XXXXXX"); export TMPDIR=$scratch
+# A Sonnet ask cd'd into the out folder, found no master-resume.md there, and answered without it.
+prompt+=$'\n\nRelative paths in this brief (instructions.md, master-resume.md, history.md, data/, runs/) are in the repo root, '"$repo"$', your working directory. If a file seems missing, look there before saying it is.'
 case $runner in claude|codex) prompt+=$'\n\nPut any scratch file (scripts, notes) in '"$scratch"$', never in /tmp or the repo.' ;; esac
 
 case $runner in
