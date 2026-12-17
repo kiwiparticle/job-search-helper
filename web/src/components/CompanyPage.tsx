@@ -2,7 +2,7 @@ import { OutstandingMark } from './CompanyLink';
 import { FlagButton } from './FlagButton';
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { safeHref } from '../../../lib/safe.js';
 import { applicationFor, jobEntry } from '../../../lib/tags.js';
@@ -168,7 +168,15 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
         return p.posted === 'no' ? 'Gone' : e?.state === 'skipped' ? 'Skipped' : e?.state === 'saved' ? 'Saved' : e?.state === 'applying' ? 'Applying' : p.wasLead ? 'Lead' : 'Seen';
     };
     const fill = (label: string, className?: string) => <OpenAction def={FILL_FACTS} ctx={{ company: company.name }} className={className} busyText="Looking up…">{label}</OpenAction>;
-    const facts = [companyAge(company.founded), company.size, company.funding].filter((f): f is string => Boolean(f));
+    // Header facts: one dotted line on wide screens, labelled rows on phones. `quiet` labels show only on phones.
+    const facts: [string, ReactNode, boolean?][] = [
+        ['Age', companyAge(company.founded) && <Fact text={companyAge(company.founded)!} />, true],
+        ['Size', company.size && <Fact text={company.size} />, true],
+        ['Funding', company.funding && <Fact text={company.funding} />, true],
+        ['Fingerprint', company.fingerprint && <FingerprintFact company={company} />],
+        ['Checked', company.lastChecked && (dateOf(company.lastChecked) || company.lastChecked)],
+        ['Missing', (!company.size || !company.founded) && fill('Fill in company facts', 'link link-action'), true],
+    ];
 
     // Culture, stability and facts: in the left column on the page, after the pane's own size and links rows.
     const factRows = <>
@@ -204,28 +212,27 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
         const skippedCount = skippedPostings.length + bareSkipped.length;
         // A row like the Jobs table: the role opens the job page, which has Skip and Review. Pay is amber under the floor.
         const meta = (p: Posting, text?: string) => <span className="muted small"><span className={belowFloor(p, floor) ? 'low' : undefined}><Pay posting={p} /></span>{text && <> · {text}</>}</span>;
+        const none = current.length + bareCurrent.length === 0;
         return <>
-            <div className="section">
+            {none ? <p className="muted small">No current jobs.</p> : <div className="section">
                 <div className="group-head"><h3>Jobs<span className="count-chip">{current.length + bareCurrent.length}</span></h3>
-                    {current.length + bareCurrent.length > 0 && <ActionButton title="Check whether saved and applied job postings are still live. Script, no model. Results show here in a few minutes." disabled={checking} action={() => act({ type: 'recheck', company: company.name }, 'Checking. Results show here in a few minutes.')}>{checking ? 'Checking…' : 'Check postings'}</ActionButton>}
+                    <ActionButton title="Check whether saved and applied job postings are still live. Script, no model. Results show here in a few minutes." disabled={checking} action={() => act({ type: 'recheck', company: company.name }, 'Checking. Results show here in a few minutes.')}>{checking ? 'Checking…' : 'Check postings'}</ActionButton>
                 </div>
-                {current.length + bareCurrent.length ? (
-                    <ul className="postings">
-                        {current.map((p) => (
-                            <li key={p.id}>
-                                <span className="row"><Link to={`/jobs/${p.id}`}>{p.role}</Link><PostingLink url={p.url} /></span>
-                                {meta(p, state(p))}
-                            </li>
-                        ))}
-                        {bareCurrent.map(([id, j]) => (
-                            <li key={id}>
-                                <span className="row"><Link to={`/jobs/${id}`}>{j.role}</Link><PostingLink url={j.url} /></span>
-                                <span className="muted small">Saved · waiting for a posting check</span>
-                            </li>
-                        ))}
-                    </ul>
-                ) : <p className="muted small">No current jobs.</p>}
-            </div>
+                <ul className="postings">
+                    {current.map((p) => (
+                        <li key={p.id}>
+                            <span className="row"><Link to={`/jobs/${p.id}`}>{p.role}</Link><PostingLink url={p.url} /></span>
+                            {meta(p, state(p))}
+                        </li>
+                    ))}
+                    {bareCurrent.map(([id, j]) => (
+                        <li key={id}>
+                            <span className="row"><Link to={`/jobs/${id}`}>{j.role}</Link><PostingLink url={j.url} /></span>
+                            <span className="muted small">Saved · waiting for a posting check</span>
+                        </li>
+                    ))}
+                </ul>
+            </div>}
             {skippedCount > 0 && (
                 <div className="section"><h3>Skipped<span className="count-chip">{skippedCount}</span></h3>
                     <ul className="postings muted">
@@ -293,7 +300,8 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
         <article className="card detail-card" aria-label={`${company.name} company`}>
             {/* Wide: pinned to the top. Phones: its parts join the card, the buttons pinned at the bottom. */}
             <div className="head-line">
-                <span className="head-who"><Link to="/companies">Companies</Link><CompanyTags company={company} postings={postings} /></span>
+                <Link to="/companies" className="back-link">‹ Companies</Link>
+                <span className="head-who"><CompanyTags company={company} postings={postings} /></span>
                 <div className="actions row-actions">
                     <FlagButton company={company} />
                     <StanceMenu company={company} />
@@ -305,13 +313,10 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
                     <h2>{openLink ? <a href={`#/companies/${company.key}`} target="_blank" rel="noopener">{company.name}</a> : company.name}{isOutstanding(company) && <OutstandingMark />}</h2>
                     <Working company={company.name} />
                 </div>
-                <p className="meta facts-line">
-                    {facts.map((f, i) => <Fact key={i} text={f} />)}
-                    <FingerprintFact company={company} />
-                    {company.lastChecked && <span>checked {dateOf(company.lastChecked) || company.lastChecked}</span>}
-                    {(!company.size || !company.founded) && fill('Fill in company facts', 'link link-action')}
-                </p>
-                {company.domain && <p className="meta"><RichText text={company.domain} /></p>}
+                <dl className="meta facts-line" aria-label="Company facts">
+                    {facts.filter(([, v]) => v).map(([label, v, quiet]) => <div key={label} className={quiet ? 'quiet' : undefined}><dt>{label}</dt><dd>{v}</dd></div>)}
+                    {company.domain && <div className="quiet own-line"><dt>What they do</dt><dd><RichText text={company.domain} /></dd></div>}
+                </dl>
             </header>
             <p className="links-row">
                 <SiteLink company={company} />

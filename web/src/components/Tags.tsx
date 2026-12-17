@@ -24,7 +24,7 @@ export function FactText({ text }: { text: string }) {
 export function FingerprintFact({ company }: { company: Company }) {
     if (!company.fingerprint) return null;
     const score = fingerprintScore(company.fingerprint);
-    return <Tip text={company.fingerprint}><span className="unverified" tabIndex={0}>Fingerprint {score === null ? 'unscored' : `${score}/5`}</span></Tip>;
+    return <Tip text={company.fingerprint}><span className="unverified" tabIndex={0}>{score === null ? 'unscored' : `${score}/5`}</span></Tip>;
 }
 
 export function SiteLink({ company, text = 'Website' }: { company: Company; text?: string }) {

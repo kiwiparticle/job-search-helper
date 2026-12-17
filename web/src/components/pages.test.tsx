@@ -90,10 +90,13 @@ test('the header: crumb, plain name, facts line with checked date, domain, Websi
     expect(screen.queryByRole('link', { name: /Website/ })).toBeNull();
     unmount();
     wrap(<CompanyPanel company={company({ website: 'https://x.example', size: '200 (unverified)', funding: 'Series B', lastChecked: '2026-11-20', domain: 'Payroll software' })} />);
-    expect(screen.getByRole('link', { name: 'Companies' })).toHaveAttribute('href', '/companies');
+    expect(screen.getByRole('link', { name: '‹ Companies' })).toHaveAttribute('href', '/companies');
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^X Corp$/);
     expect(screen.queryByRole('link', { name: 'X Corp' })).toBeNull();
-    expect(document.querySelector('.facts-line')).toHaveTextContent(/200.*Series B.*checked 2026-11-20/);
+    expect(document.querySelector('.facts-line')).toHaveTextContent(/Size200.*FundingSeries B.*Checked2026-11-20.*What they doPayroll software/);
+    // No jobs: one line, no Jobs heading.
+    expect(screen.getByText('No current jobs.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Jobs/ })).toBeNull();
     expect(document.querySelector('.facts-line .unverified')).toHaveTextContent(/^200$/);
     expect(screen.getByText('Payroll software')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Website/ })).toHaveAttribute('target', '_blank');
@@ -339,7 +342,7 @@ test('header facts keep run-on unverified text whole; Fingerprint unscored on th
     expect(screen.getByText('Nearly 800; engineering count unverified')).toHaveClass('unverified');
     unmount();
     wrap(<CompanyPanel company={company({ fingerprint: 'Unscored — thin evidence' })} />);
-    expect(screen.getByText('Fingerprint unscored')).toBeInTheDocument();
+    expect(document.querySelector('.facts-line')).toHaveTextContent('Fingerprintunscored');
 });
 
 test('Job pane shows the company in reading order', () => {
