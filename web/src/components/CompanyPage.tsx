@@ -168,14 +168,14 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
         return p.posted === 'no' ? 'Gone' : e?.state === 'skipped' ? 'Skipped' : e?.state === 'saved' ? 'Saved' : e?.state === 'applying' ? 'Applying' : p.wasLead ? 'Lead' : 'Seen';
     };
     const fill = (label: string, className?: string) => <OpenAction def={FILL_FACTS} ctx={{ company: company.name }} className={className} busyText="Looking up…">{label}</OpenAction>;
-    // Header facts: one dotted line on wide screens, labelled rows on phones. `quiet` labels show only on phones.
-    const facts: [string, ReactNode, boolean?][] = [
-        ['Age', companyAge(company.founded) && <Fact text={companyAge(company.founded)!} />, true],
-        ['Size', company.size && <Fact text={company.size} />, true],
-        ['Funding', company.funding && <Fact text={company.funding} />, true],
+    // Header facts: a strip of labelled cells on wide screens, labelled rows on phones.
+    const facts: [string, ReactNode][] = [
+        ['Age', companyAge(company.founded) && <Fact text={companyAge(company.founded)!} />],
+        ['Size', company.size && <Fact text={company.size} />],
+        ['Funding', company.funding && <Fact text={company.funding} />],
         ['Fingerprint', company.fingerprint && <FingerprintFact company={company} />],
         ['Checked', company.lastChecked && (dateOf(company.lastChecked) || company.lastChecked)],
-        ['Missing', (!company.size || !company.founded) && fill('Fill in company facts', 'link link-action'), true],
+        ['Missing', (!company.size || !company.founded) && fill('Fill in company facts', 'link link-action')],
     ];
 
     // Culture, stability and facts: in the left column on the page, after the pane's own size and links rows.
@@ -314,8 +314,8 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
                     <Working company={company.name} />
                 </div>
                 <dl className="meta facts-line" aria-label="Company facts">
-                    {facts.filter(([, v]) => v).map(([label, v, quiet]) => <div key={label} className={quiet ? 'quiet' : undefined}><dt>{label}</dt><dd>{v}</dd></div>)}
-                    {company.domain && <div className="quiet own-line"><dt>What they do</dt><dd><RichText text={company.domain} /></dd></div>}
+                    {facts.filter(([, v]) => v).map(([label, v]) => <div key={label}><dt>{label}</dt><dd>{v}</dd></div>)}
+                    {company.domain && <div className="own-line"><dt>What they do</dt><dd><RichText text={company.domain} /></dd></div>}
                 </dl>
             </header>
             <p className="links-row">

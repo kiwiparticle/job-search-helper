@@ -452,22 +452,15 @@ table.list tr.link-row:hover { background: var(--hover); }
 .timeline-text { white-space: pre-line; overflow-wrap: anywhere; }
 
 /* Job panel: header facts line, verdicts, actions menu, grouped checks */
-.facts-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2); margin: 0; }
-.facts-line > div { display: flex; gap: .3em; align-items: baseline; }
-.facts-line dt { font-weight: 400; }
-.facts-line dd { margin: 0; }
-.facts-line > .own-line { flex-basis: 100%; }
-/* Wide: one dotted line; age, size, funding and what they do need no label. Phones: a label column. */
-@media (min-width: 601px) {
-    .facts-line .quiet dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    /* The dot trails its fact, so a wrapped line never starts with one. */
-    .facts-line > div:has(+ div:not(.own-line))::after { content: '·'; margin-left: var(--s2); color: var(--muted); }
-}
+.facts-line { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s3) var(--s5); margin: 0; }
+/* Wide: a strip of cells, label above value; a long value wraps in its own cell. Phones: a label column. */
+.facts-line > div { display: grid; gap: 2px; min-width: 0; max-width: 28em; }
+.facts-line dt { font-size: var(--fs-small); font-weight: 600; }
+.facts-line dd { margin: 0; color: var(--ink-2); }
+.facts-line > .own-line { flex-basis: 100%; max-width: none; }
 @media (max-width: 600px) {
     .facts-line { display: grid; gap: var(--s1); }
     .facts-line > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--s3); }
-    .facts-line dt { font-size: var(--fs-small); font-weight: 600; }
-    .facts-line dd { color: var(--ink-2); }
     .back-link { order: -4; }
 }
 .facts-line button.link { padding: 0; font-size: inherit; }
