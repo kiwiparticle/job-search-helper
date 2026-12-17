@@ -89,6 +89,11 @@ export function makeGithub({ token, repo, fetchImpl = fetch, onDispatch, cacheBa
             if (!res.ok) await fail(res);
             return (await res.json()).workflow_runs;
         },
+        async getRun(runId) {
+            const res = await api(`/actions/runs/${runId}`);
+            if (!res.ok) await fail(res);
+            return res.json();
+        },
         async listJobs(runId) {
             const res = await api(`/actions/runs/${runId}/jobs?per_page=20`);
             if (!res.ok) await fail(res);

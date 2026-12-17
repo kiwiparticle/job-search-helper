@@ -5,9 +5,10 @@
 import { scriptSummaries } from '../../lib/store.js';
 
 const KEEP = 300;
-// ponytail: a run whose completed event never arrived stops counting as running after this; GitHub's
-// Recent Deliveries page can redeliver it.
+// A run whose completed event never arrived stops counting as running after this, if GitHub can't be asked.
 const STALE_MS = 12 * 3600 * 1000;
+// GitHub doesn't retry a failed webhook delivery, so a running row with no event this long is checked against GitHub.
+const QUIET_MS = 10 * 60 * 1000;
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 export async function signatureOk(secret, body, header) {
@@ -87,9 +88,24 @@ export async function handleHook(request, { db, secret }) {
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 // What's running now: the /api/status shape.
-export async function statusFromDb({ db }) {
+export async function statusFromDb({ db, gh }) {
     const since = new Date(Date.now() - STALE_MS).toISOString();
-    const { results } = await db.prepare('SELECT data FROM gh_runs WHERE active = 1 AND seen > ? ORDER BY id DESC LIMIT 20').bind(since).all();
+    const quiet = new Date(Date.now() - QUIET_MS).toISOString();
+    const select = () => db.prepare('SELECT seen, data FROM gh_runs WHERE active = 1 AND seen > ? ORDER BY id DESC LIMIT 20').bind(since).all();
+    let { results } = await select();
+    // ponytail: one GitHub read per quiet row per poll; a long model step with no job events costs one a minute.
+    const lost = gh ? results.filter((r) => r.seen < quiet).map((r) => JSON.parse(r.data).id) : [];
+    if (lost.length) {
+        await Promise.all(lost.map(async (id) => {
+            try {
+                const r = await gh.getRun(id);
+                if (r.status === 'completed') await putRun(db, r).run();
+            } catch (e) {
+                if (e.status === 404) await db.prepare('UPDATE gh_runs SET active = 0 WHERE id = ?').bind(id).run();
+            }
+        }));
+        ({ results } = await select());
+    }
     const runs = results.map(({ data }) => JSON.parse(data)).map((r) => ({ workflow: r.workflow, title: r.title, status: r.status, startedAt: r.startedAt, step: r.step ?? null, url: r.url }));
     return json(200, { runs });
 }

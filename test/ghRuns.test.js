@@ -76,3 +76,22 @@ test('dispatch: Status names the company while GitHub still titles the run "fill
     await send(d, 'workflow_run', run(9, 'in_progress', { name: 'fill', display_title: 'fill Acme Corp', updated_at: new Date(Date.now() + 1000).toISOString() }));
     assert.deepEqual(await titles(), [['fill Acme Corp', 'in_progress']]);
 });
+
+test('status: a quiet running row whose completed event was lost is checked against GitHub', async () => {
+    const d = await db();
+    const old = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+    for (const id of [1, 2, 3]) await send(d, 'workflow_run', run(id, 'in_progress', { updated_at: old }));
+    await send(d, 'workflow_run', run(4, 'in_progress'));
+    const asked = [];
+    const gh = { getRun: async (id) => {
+        asked.push(id);
+        if (id === 1) return { ...run(1, 'completed', { conclusion: 'success' }).workflow_run, name: 'search' };
+        if (id === 2) return { ...run(2, 'in_progress').workflow_run, name: 'search' };
+        throw Object.assign(new Error('gone'), { status: 404 });
+    } };
+    const runs = (await (await statusFromDb({ db: d, gh })).json()).runs;
+    assert.deepEqual(asked.sort(), [1, 2, 3]);
+    assert.deepEqual(runs.map((r) => r.title), ['search tracked 4', 'search tracked 2']);
+    const activity = (await (await activityFromDb({ db: d })).json()).runs;
+    assert.deepEqual(activity.find((r) => r.id === 1).conclusion, 'success');
+});
