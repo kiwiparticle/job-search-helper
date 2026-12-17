@@ -121,12 +121,7 @@ function Card({ row, onRun, onOther }: { row: Row; onRun: (row: Row) => Promise<
                 {live && <span className="search-live"><span className="pulse" />{live}</span>}
             </div>
             <p className="search-about">{row.about}</p>
-            <div className="search-meta">
-                <span className="muted small">{when ? `Runs ${scheduleText(when.days, when.hours)}` : 'Runs only when you start it'}</span>
-                {row.models && <span className="muted small">Default: {searchSummary(defaults, row.id === 'vertical-preferred' ? 'vertical' : row.id, label)}</span>}
-                {/* Tune, triage, re-score and recovery run the first searcher of their default (lib/*.js resolveRoute). */}
-                {!row.models && !row.script && <span className="muted small">Uses {label(searchDefaults(defaults, row.id).searchers[0])}</span>}
-            </div>
+            <p className="muted small">{when ? `Runs ${scheduleText(when.days, when.hours)}` : 'Runs only when you start it'}</p>
             {row.id === 'recovery' && <RecoveryLine />}
             {row.id === 'triage' && <TriageWaiting />}
             {last ? (
@@ -146,9 +141,15 @@ function Card({ row, onRun, onOther }: { row: Row; onRun: (row: Row) => Promise<
                     ))}
                 </ul>
             )}
-            <div className="row">
-                <button type="button" disabled={starting} aria-busy={starting || undefined} onClick={async () => { setStarting(true); try { await onRun(row); } finally { setStarting(false); } }}>{starting ? 'Starting…' : 'Run'}</button>
-                {row.models && <button type="button" onClick={() => onOther(row)}>Customize…</button>}
+            {/* Sits on the buttons: it says what Run does. */}
+            <div className="search-go">
+                {row.models && <p className="small"><span className="muted">Default:</span> <strong>{searchSummary(defaults, row.id === 'vertical-preferred' ? 'vertical' : row.id, label)}</strong></p>}
+                {/* Tune, triage, re-score and recovery run the first searcher of their default (lib/*.js resolveRoute). */}
+                {!row.models && !row.script && <p className="small"><span className="muted">Uses</span> <strong>{label(searchDefaults(defaults, row.id).searchers[0])}</strong></p>}
+                <div className="row">
+                    <button type="button" disabled={starting} aria-busy={starting || undefined} onClick={async () => { setStarting(true); try { await onRun(row); } finally { setStarting(false); } }}>{starting ? 'Starting…' : 'Run'}</button>
+                    {row.models && <button type="button" onClick={() => onOther(row)}>Customize…</button>}
+                </div>
             </div>
         </article>
     );

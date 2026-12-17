@@ -870,7 +870,8 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 .search-card h3 { font-size: 16px; color: var(--ink); }
 .search-card-head { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: center; }
 .search-about { margin: calc(-1 * var(--s2)) 0 0; color: var(--ink-2); font-size: 14px; }
-.search-meta { display: grid; gap: 2px; }
+.search-go { display: grid; gap: var(--s2); }
+.search-go strong { color: var(--ink); font-weight: 600; }
 .search-card p { margin: 0; }
 .search-live { display: inline-flex; align-items: center; padding: 1px var(--s2); border-radius: 999px; background: var(--amber-tint); color: var(--amber-ink); font-size: 12px; font-weight: 600; }
 .search-live .pulse { width: 8px; height: 8px; margin-right: 6px; }
