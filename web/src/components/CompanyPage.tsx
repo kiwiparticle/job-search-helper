@@ -204,12 +204,13 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
     </>;
     const jobs = (() => {
         const why = (j?: { reasons?: { state: string; reason: string }[] }) => { const r = j?.reasons?.filter((x) => x.state === 'skipped' && x.reason).pop()?.reason; return r && <span className="muted small"> · {r}</span>; };
-        const isSkipped = (p: Posting) => jobEntry(company, p)?.state === 'skipped';
-        const current = postings.filter((p) => !isSkipped(p));
-        const skippedPostings = postings.filter(isSkipped);
+        // Past: nothing left to do. A posting taken down after you applied stays current: the application is live.
+        const isPast = (p: Posting) => ['Skipped', 'Application closed', 'Gone'].includes(state(p));
+        const current = postings.filter((p) => !isPast(p));
+        const pastPostings = postings.filter(isPast);
         const bareCurrent = bare.filter(([, j]) => j.state !== 'skipped');
         const bareSkipped = bare.filter(([, j]) => j.state === 'skipped');
-        const skippedCount = skippedPostings.length + bareSkipped.length;
+        const pastCount = pastPostings.length + bareSkipped.length;
         // A row like the Jobs table: the role opens the job page, which has Skip and Review. Pay is amber under the floor.
         const meta = (p: Posting, text?: string) => <span className="muted small"><span className={belowFloor(p, floor) ? 'low' : undefined}><Pay posting={p} /></span>{text && <> · {text}</>}</span>;
         const none = current.length + bareCurrent.length === 0;
@@ -233,19 +234,19 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
                     ))}
                 </ul>
             </div>}
-            {skippedCount > 0 && (
-                <div className="section"><h3>Skipped<span className="count-chip">{skippedCount}</span></h3>
+            {pastCount > 0 && (
+                <div className="section"><h3>Past<span className="count-chip">{pastCount}</span></h3>
                     <ul className="postings muted">
-                        {skippedPostings.map((p) => (
+                        {pastPostings.map((p) => (
                             <li key={p.id}>
                                 <span className="row"><Link to={`/jobs/${p.id}`}>{p.role}</Link><PostingLink url={p.url} /></span>
-                                {meta(p)}{why(jobEntry(company, p))}
+                                {meta(p, state(p))}{why(jobEntry(company, p))}
                             </li>
                         ))}
                         {bareSkipped.map(([id, j]) => (
                             <li key={id}>
                                 <span className="row"><Link to={`/jobs/${id}`}>{j.role}</Link><PostingLink url={j.url} /></span>
-                                {why(j)}
+                                <span className="muted small">Skipped{why(j)}</span>
                             </li>
                         ))}
                     </ul>

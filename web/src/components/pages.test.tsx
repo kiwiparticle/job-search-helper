@@ -972,6 +972,28 @@ test('company page job rows: role link, Posting, a muted pay and state line, no 
     await waitFor(() => expect(posts).toEqual([{ type: 'recheck', company: 'X Corp' }]));
 });
 
+test('company page: skipped, closed and gone jobs go to Past; an applied job stays in Jobs even when taken down', async () => {
+    postings = [
+        posting({ id: 'live', role: 'Live Role', leadKey: 'live' }),
+        posting({ id: 'closed', role: 'Closed Role', leadKey: 'closed' }),
+        posting({ id: 'gone', role: 'Gone Role', leadKey: 'gone', posted: 'no' }),
+        posting({ id: 'applied', role: 'Applied Role', leadKey: 'applied', posted: 'no' }),
+        posting({ id: 'skip', role: 'Skipped Role', leadKey: 'skip' }),
+    ];
+    wrap(<CompanyPanel company={company({
+        jobs: { skip: { state: 'skipped', role: 'Skipped Role', leadKey: 'skip', at: '2026-12-01', reasons: [{ state: 'skipped', reason: 'Level too low', at: '2026-12-01' }] } },
+        applications: [{ id: 'a1', leadKey: 'closed', role: 'Closed Role', appliedOn: '2026-11-09', outcome: 'rejected' }, { id: 'a2', leadKey: 'applied', role: 'Applied Role', appliedOn: '2026-11-09', outcome: 'applied' }],
+    })} />);
+    await screen.findByRole('link', { name: 'Live Role' });
+    const rows = (name: RegExp) => [...screen.getByRole('heading', { name }).closest('.section')!.querySelectorAll('li')].map((li) => li.textContent).sort();
+    expect(rows(/^Jobs/)).toEqual([expect.stringMatching(/^Applied Role.*Applied/), expect.stringMatching(/^Live Role/)]);
+    expect(rows(/^Past/)).toEqual([
+        expect.stringMatching(/^Closed Role.*Application closed/),
+        expect.stringMatching(/^Gone Role.*Gone/),
+        expect.stringMatching(/^Skipped Role.*Skipped · Level too low/),
+    ]);
+});
+
 test('a running review shows on the kit page and disables the kit actions', async () => {
     status = [{ workflow: 'kit-review', title: 'review Acme | Staff Engineer', status: 'in_progress', startedAt: '2026-11-17T10:00:00Z', url: 'https://github.com/x/actions/runs/1' }];
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
