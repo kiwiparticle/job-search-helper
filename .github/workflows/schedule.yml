@@ -5,6 +5,9 @@ on:
     - cron: '5 * * * *'
   workflow_dispatch:
 
+# The runner machine's crontab and GitHub's cron can both fire at :05; two ticks at once could dispatch a run twice.
+concurrency: { group: schedule }
+
 jobs:
   tick:
     if: >-

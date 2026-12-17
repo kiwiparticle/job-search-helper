@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { missingOwnerFiles, setD1Id, d1IdByName, d1Name, repoFromUrl, runnersWanted, runnerFolder } from '../lib/setupSteps.js';
+import { missingOwnerFiles, setD1Id, d1IdByName, d1Name, repoFromUrl, runnersWanted, runnerFolder, withTickCron } from '../lib/setupSteps.js';
 
 test('missingOwnerFiles lists examples whose owner path is absent', () => {
     const d = mkdtempSync(join(tmpdir(), 's-'));
@@ -91,4 +91,11 @@ test('dashboardSteps fills the token links for this repo and account', () => {
     assert.match(text, /target_name=me&expires_in=365&actions=write&contents=write/);
     assert.match(text, /pick Only select repositories, then me\/my-search/);
     assert.match(text, /hostname, enter my-search\.pages\.dev/);
+});
+test('withTickCron appends the tick once, keeping other lines', () => {
+    const line = '5 * * * * gh workflow run schedule.yml -R acme/js >/dev/null 2>&1\n';
+    assert.equal(withTickCron('', 'acme/js'), line);
+    assert.equal(withTickCron('0 1 * * * other', 'acme/js'), `0 1 * * * other\n${line}`);
+    assert.equal(withTickCron(`0 1 * * * other\n${line}`, 'acme/js'), null);
+    assert.equal(withTickCron(line, 'acme/js-2'), `${line}5 * * * * gh workflow run schedule.yml -R acme/js-2 >/dev/null 2>&1\n`);
 });

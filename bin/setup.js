@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { audTag, dashboardSteps, d1IdByName, d1Name, emailAddr, hasPagesProject, hasPlaceholder, missingOwnerFiles, nodeOk, pagesDomain, pagesName, pagesSecretNames, repoFromUrl, runnerAsset, runnerFolder, runnersWanted, setD1Id, teamHost } from '../lib/setupSteps.js';
+import { audTag, dashboardSteps, d1IdByName, d1Name, emailAddr, hasPagesProject, hasPlaceholder, missingOwnerFiles, nodeOk, pagesDomain, pagesName, pagesSecretNames, repoFromUrl, runnerAsset, runnerFolder, runnersWanted, setD1Id, tickCronLine, withTickCron, teamHost } from '../lib/setupSteps.js';
 import { loadModels } from '../lib/models.js';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -260,19 +260,32 @@ async function installRunner(dir, name) {
     }
 }
 
-// 8. first run: once everything is ok and no search has run yet, start a daily search. The runner checks out the
+// 8. on-time schedule: a crontab line on this machine starts schedule.yml hourly; GitHub's own cron drops most ticks.
+{
+    const have = sh('crontab', ['-l']);
+    // `crontab -l` fails with "no crontab for <user>" when there is none yet.
+    const current = have.ok ? have.out : /no crontab/i.test(have.out) ? '' : null;
+    const next = current == null ? undefined : withTickCron(current, repo);
+    if (current == null) skip(8, `could not read the crontab (is cron installed?). Add this line with crontab -e: ${tickCronLine(repo)}`);
+    else if (next === null) say(8, 'ok schedule tick in crontab');
+    else if (check) { todo++; say(8, 'would add the hourly schedule tick to your crontab'); }
+    else if (!sh('crontab', ['-'], { input: next }).ok) skip(8, `could not write the crontab. Add this line with crontab -e: ${tickCronLine(repo)}`);
+    else say(8, 'done added the hourly schedule tick to your crontab');
+}
+
+// 9. first run: once everything is ok and no search has run yet, start a daily search. The runner checks out the
 // repo, so the owner files must be pushed first.
 if (!todo) {
     const runs = sh('gh', ['api', `repos/${repo}/actions/workflows/search.yml/runs?per_page=1`, '-q', '.total_count']);
     const project = pagesName(readFileSync(tomlPath, 'utf8'));
     const domain = pagesDomain(sh('npx', ['wrangler', 'pages', 'project', 'list', '--json']).out, project);
     const unpushed = sh('git', ['status', '--porcelain']).out.trim() || sh('git', ['rev-list', '--count', 'origin/main..HEAD']).out.trim() !== '0';
-    if (!runs.ok) skip(8, `could not list search runs (gh api repos/${repo}/actions/workflows/search.yml/runs)`);
-    else if (Number(runs.out) > 0) say(8, 'ok searches have run before');
-    else if (unpushed) skip(8, 'commit and push your files (git status shows them), then re-run to start the first search');
-    else if (check) { todo++; say(8, 'would start the first daily search'); }
-    else if (!sh('gh', ['api', '-X', 'POST', `repos/${repo}/actions/workflows/search.yml/dispatches`, '-f', 'ref=main', '-f', 'inputs[workflow]=daily']).ok) skip(8, `could not start it: gh workflow run search.yml -R ${repo} -f workflow=daily`);
-    else say(8, `done started the first daily search. Watch: gh run watch -R ${repo}. Leads show on New at https://${domain || `${project}.pages.dev`}`);
+    if (!runs.ok) skip(9, `could not list search runs (gh api repos/${repo}/actions/workflows/search.yml/runs)`);
+    else if (Number(runs.out) > 0) say(9, 'ok searches have run before');
+    else if (unpushed) skip(9, 'commit and push your files (git status shows them), then re-run to start the first search');
+    else if (check) { todo++; say(9, 'would start the first daily search'); }
+    else if (!sh('gh', ['api', '-X', 'POST', `repos/${repo}/actions/workflows/search.yml/dispatches`, '-f', 'ref=main', '-f', 'inputs[workflow]=daily']).ok) skip(9, `could not start it: gh workflow run search.yml -R ${repo} -f workflow=daily`);
+    else say(9, `done started the first daily search. Watch: gh run watch -R ${repo}. Leads show on New at https://${domain || `${project}.pages.dev`}`);
 }
 
 console.log(todo ? `\n${todo} step(s) need attention.` : '\nAll steps ok.');
