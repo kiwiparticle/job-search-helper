@@ -123,7 +123,7 @@ function Card({ row, onRun, onOther }: { row: Row; onRun: (row: Row) => Promise<
             <p className="search-about">{row.about}</p>
             <div className="search-meta">
                 <span className="muted small">{when ? `Runs ${scheduleText(when.days, when.hours)}` : 'Runs only when you start it'}</span>
-                {row.models && <span className="muted small">{searchSummary(defaults, row.id === 'vertical-preferred' ? 'vertical' : row.id, label)}</span>}
+                {row.models && <span className="muted small">Default: {searchSummary(defaults, row.id === 'vertical-preferred' ? 'vertical' : row.id, label)}</span>}
                 {/* Tune, triage, re-score and recovery run the first searcher of their default (lib/*.js resolveRoute). */}
                 {!row.models && !row.script && <span className="muted small">Uses {label(searchDefaults(defaults, row.id).searchers[0])}</span>}
             </div>
@@ -147,8 +147,8 @@ function Card({ row, onRun, onOther }: { row: Row; onRun: (row: Row) => Promise<
                 </ul>
             )}
             <div className="row">
-                <button type="button" disabled={starting} aria-busy={starting || undefined} onClick={async () => { setStarting(true); try { await onRun(row); } finally { setStarting(false); } }}>{starting ? 'Starting…' : 'Run now'}</button>
-                {row.models && <button type="button" onClick={() => onOther(row)}>Other models…</button>}
+                <button type="button" disabled={starting} aria-busy={starting || undefined} onClick={async () => { setStarting(true); try { await onRun(row); } finally { setStarting(false); } }}>{starting ? 'Starting…' : 'Run'}</button>
+                {row.models && <button type="button" onClick={() => onOther(row)}>Customize…</button>}
             </div>
         </article>
     );

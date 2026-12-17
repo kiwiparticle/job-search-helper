@@ -152,7 +152,7 @@ const press = async (label: string, name: string) => { await userEvent.click(wit
 // Opens the Run with other models… dialog for one search.
 const other = async (label: string) => {
     open('/searches');
-    await press(label, 'Other models…');
+    await press(label, 'Customize…');
     return screen.findByRole('dialog', { name: `Run ${label}` });
 };
 const start = () => userEvent.click(screen.getByRole('button', { name: 'Start' }));
@@ -184,7 +184,7 @@ test('the bar alone does not refetch activity within 20s', async () => {
 test('the page shows every search with what it does, its schedule and models', async () => {
     open('/searches');
     for (const l of ['Find new roles', 'Review tracked companies', 'Find careers links', 'Find good-culture employers', 'Search by industry', 'Weekly record check', 'Sweep job boards', 'Find boards behind careers pages']) {
-        expect(within(await card(l)).getByRole('button', { name: 'Run now' })).toBeInTheDocument();
+        expect(within(await card(l)).getByRole('button', { name: 'Run' })).toBeInTheDocument();
     }
     const daily = await card('Find new roles');
     expect(daily).toHaveTextContent('Models search the web for roles that fit your profile.');
@@ -218,9 +218,9 @@ test('a sole searcher that is also the default reviewer shows no review', async 
     await waitFor(async () => expect(await card('Find new roles')).toHaveTextContent('Qwen, no review'));
 });
 
-test('Run now posts the workflow and shows the toast', async () => {
+test('Run posts the workflow and shows the toast', async () => {
     open('/searches');
-    await press('Find new roles', 'Run now');
+    await press('Find new roles', 'Run');
     expect(await screen.findByText('Run started. Progress shows in the bar.')).toBeInTheDocument();
     expect(posts).toEqual([{ type: 'run', workflow: 'daily' }]);
 });
@@ -234,14 +234,14 @@ test('single-model searches name their model: the workflow default, else the gen
     expect(await card('Sweep job boards')).not.toHaveTextContent('Uses');
 });
 
-test('script searches have no models line or other-models button; Run now posts their workflow', async () => {
+test('script searches have no models line or Customize button; Run posts their workflow', async () => {
     open('/searches');
     const sweep = await card('Sweep job boards');
     expect(sweep).not.toHaveTextContent('Claude');
     expect(sweep).toHaveTextContent('Script only');
     expect(await card('Triage new board roles')).not.toHaveTextContent('Script only');
-    expect(within(sweep).queryByRole('button', { name: 'Other models…' })).toBeNull();
-    await press('Sweep job boards', 'Run now');
+    expect(within(sweep).queryByRole('button', { name: 'Customize…' })).toBeNull();
+    await press('Sweep job boards', 'Run');
     await waitFor(() => expect(posts).toEqual([{ type: 'run', workflow: 'sweep' }]));
 });
 
@@ -263,13 +263,13 @@ test('script searches list their runs from the activity list, the newest with it
     expect(await card('Find boards behind careers pages')).toHaveTextContent('No runs yet');
 });
 
-test('a running search shows it and still offers Run now', async () => {
+test('a running search shows it and still offers Run', async () => {
     statusRuns = [{ workflow: 'search', title: 'search vertical (preferred)', status: 'in_progress' }, { workflow: 'triage', title: 'triage', status: 'queued' }];
     open('/searches');
     await waitFor(async () => expect(await card('Search preferred industries')).toHaveTextContent('Running'));
     expect(await card('Search by industry')).not.toHaveTextContent('Running');
     expect(await card('Triage new board roles')).toHaveTextContent('Waiting for your PC');
-    await press('Search preferred industries', 'Run now');
+    await press('Search preferred industries', 'Run');
     await waitFor(() => expect(posts).toEqual([{ type: 'run', workflow: 'vertical', topic: '@Preferred' }]));
 });
 
@@ -283,8 +283,8 @@ test('a workflow with its own default starts and summarizes from it', async () =
     registry.defaults = { ...baseDefaults, searches: { culture: { searchers: ['qwen'], reviewer: 'codex' } } };
     open('/searches');
     await waitFor(async () => expect(await card('Find good-culture employers')).toHaveTextContent('Qwen, reviewed by Codex'));
-    expect(await card('Find new roles')).toHaveTextContent('Claude and Codex');
-    await press('Find good-culture employers', 'Other models…');
+    expect(await card('Find new roles')).toHaveTextContent('Default: Claude and Codex');
+    await press('Find good-culture employers', 'Customize…');
     await screen.findByRole('dialog', { name: 'Run Find good-culture employers' });
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Qwen' })).toBeChecked());
     await start();
@@ -295,7 +295,7 @@ test('a vertical run sends the ticked verticals; other workflows show no picker'
     await other('Find new roles');
     expect(screen.queryByText(/Pick verticals/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await press('Search by industry', 'Other models…');
+    await press('Search by industry', 'Customize…');
     await userEvent.click(await screen.findByText(/Pick verticals/));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Education and ed-tech' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Animal care and welfare' }));
