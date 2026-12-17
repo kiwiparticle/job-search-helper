@@ -1,5 +1,5 @@
 import { Popover } from '@base-ui/react/popover';
-import { useState, type ReactNode } from 'react';
+import { cloneElement, Fragment, isValidElement, useState, type ReactElement, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { Check, Tip } from './ui';
 
@@ -49,6 +49,11 @@ export function useTable<T>(name: string, columns: Column<T>[], defaultSort: str
     };
 
     const shown = columns.filter(isShown);
+    // A row's shown cells, each tagged with its column name: phone card rows (`.cards`) print it beside the value.
+    const cells = (row: T) => shown.map((c) => {
+        const td = c.cell(row);
+        return isValidElement(td) ? cloneElement(td as ReactElement<{ 'data-label'?: string }>, { key: c.id, 'data-label': c.label }) : <Fragment key={c.id}>{td}</Fragment>;
+    });
     const head = (
         <tr>{shown.map((c) => (
             <th key={c.id} scope="col" aria-sort={by.id === c.id ? (asc ? 'ascending' : 'descending') : undefined}>
@@ -68,5 +73,5 @@ export function useTable<T>(name: string, columns: Column<T>[], defaultSort: str
             </Popover.Portal>
         </Popover.Root>
     );
-    return { shown, sort, head, picker };
+    return { shown, cells, sort, head, picker };
 }

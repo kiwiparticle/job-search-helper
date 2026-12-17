@@ -715,6 +715,14 @@ test('Jobs and Companies: the column picker hides a column and remembers it', as
     localStorage.removeItem('cols-jobs');
 });
 
+test('Jobs: each cell carries its column name, for the phone card rows', async () => {
+    companies = [company({ name: 'A Co', key: 'a' })];
+    postings = [lead({ id: 'pa', companyKey: 'a', leadKey: 'ka', role: 'A Role' })];
+    wrap(<JobsPage />);
+    const row = (await screen.findByText('A Role')).closest('tr')!;
+    expect([...row.querySelectorAll('td')].map((td) => td.dataset.label)).toEqual(['Job', 'Pay', 'Fit', 'Fingerprint', 'Status', 'Added']);
+});
+
 test('Jobs: pay under the floor is amber', async () => {
     companies = [company({ name: 'Low Co', key: 'low' })];
     postings = [lead({ id: 'l', companyKey: 'low', role: 'Low Role', pay: '$140K - $165K' })];

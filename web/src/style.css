@@ -399,22 +399,27 @@ table.list tr.link-row { cursor: pointer; }
 table.list .th-sort { all: unset; cursor: pointer; }
 table.list .th-sort:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 table.list tr.link-row:hover { background: var(--hover); }
-/* Phones: each job is a block (role and pay, then fit, status and the rest); the header row stays as sort buttons. */
+/* Phones: a `.cards` table shows each row as a block: the first cell (and a job's pay) on top, the rest under it with their column names.
+   A header row with sort buttons stays as a row of sort buttons. */
 @media (max-width: 600px) {
     .col-picker { display: none; }
-    table.jobs-table, .jobs-table tbody { display: block; }
-    .jobs-table thead tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); padding: var(--s1) var(--s3); background: var(--head-fill); }
-    .jobs-table thead tr::before { content: 'Sort'; font-size: var(--fs-small); color: var(--muted); }
-    table.list.jobs-table th { padding: 0; font-size: var(--fs-small); color: var(--ink-2); background: none; }
-    table.list.jobs-table th[aria-sort] { color: var(--ink); }
-    table.list.jobs-table .th-sort { display: inline-flex; align-items: center; min-height: 40px; }
-    .jobs-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); padding: var(--s3); border-top: 1px solid var(--rule); }
-    /* Role and pay share the first line; the break pushes the rest under them. */
-    .jobs-table tbody tr::before { content: ''; order: 1; flex-basis: 100%; }
-    table.list.jobs-table td { order: 2; padding: 0; border: 0; }
-    table.list.jobs-table td.job-cell { order: 0; flex: 1 1 0; min-width: 0; }
-    table.list.jobs-table td.c-pay { order: 0; align-self: flex-start; font-size: var(--fs); font-weight: 600; }
-    .jobs-table td:has(> .muted:only-child) { display: none; }
+    table.cards, .cards tbody { display: block; }
+    .cards thead:not(:has(button)) { display: none; }
+    .cards thead tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); padding: var(--s1) var(--s3); background: var(--head-fill); }
+    .cards thead tr::before { content: 'Sort'; font-size: var(--fs-small); color: var(--muted); }
+    table.list.cards th { padding: 0; font-size: var(--fs-small); color: var(--ink-2); background: none; }
+    table.list.cards th[aria-sort] { color: var(--ink); }
+    table.list.cards .th-sort { display: inline-flex; align-items: center; min-height: 40px; }
+    .cards tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); padding: var(--s3); border-top: 1px solid var(--rule); }
+    /* The first cell and pay share the top line; the break pushes the rest under them. */
+    .cards tbody tr::before { content: ''; order: 1; flex-basis: 100%; }
+    table.list.cards td { order: 2; padding: 0; border: 0; }
+    table.list.cards td:first-child { order: 0; flex: 1 1 0; min-width: 0; }
+    table.list.cards td.c-pay { order: 0; align-self: flex-start; font-size: var(--fs); font-weight: 600; }
+    table.list.cards td[data-label]:not(:first-child, .c-pay)::before { content: attr(data-label); margin-right: var(--s1); font-size: 12px; font-weight: 400; color: var(--muted); }
+    .cards td:empty, .cards td:has(> .muted:only-child) { display: none; }
+    .cards td:has(> .actions, > button) { flex-basis: 100%; }
+    .cards .clamp1-cell { max-width: none; }
 }
 
 
@@ -711,14 +716,14 @@ button.seg-tab:hover:not(:disabled) { background: var(--hover); color: var(--ink
 }
 /* Phones: no panel around the job, the title first, and the buttons pinned above the bottom bar. */
 @media (max-width: 600px) {
-    .job-card { padding: 0; border: 0; background: transparent; }
-    .job-card > .job-head, .head-line { display: contents; }
-    .job-card .title-row { order: -3; }
+    .detail-card { padding: 0; border: 0; background: transparent; }
+    .detail-card > .job-head, .head-line { display: contents; }
+    .detail-card .title-row { order: -3; }
     .head-who { order: -2; margin-top: calc(-1 * var(--s2)); }
-    .job-card > .job-head > .actions { order: -1; }
+    .detail-card > .job-head > .actions { order: -1; }
     .head-line .row-actions { order: 99; position: sticky; bottom: var(--tabbar-h); z-index: 2; margin: 0 -16px; padding: var(--s3) 16px; background: var(--side); border-top: 1px solid var(--rule); }
-    .job-card .saved-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-    html:has(.job-card .row-actions) .to-top { bottom: calc(76px + var(--tabbar-h)); }
+    .detail-card .saved-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    html:has(.detail-card .row-actions) .to-top { bottom: calc(76px + var(--tabbar-h)); }
 }
 
 /* Job pane tabs. The selected tab is underlined in purple. */
@@ -898,7 +903,15 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 .pips.sq i { width: 8px; height: 8px; }
 .pips.sq i.on { background: var(--ink-2); }
 .pips-word { margin-left: var(--s2); color: var(--ink-2); }
-@media (max-width: 600px) { .stage { flex-basis: 28%; padding: var(--s2) var(--s3); } .stage-n { font-size: 20px; } .stage-closed { flex-basis: 100%; } }
+/* Phones: the four open stages in one row, Closed under them. */
+@media (max-width: 600px) {
+    .stage-strip { gap: 6px; }
+    .stage { flex: 1 1 0; min-width: 0; padding: var(--s2) 6px; font-size: 12px; }
+    .stage-n { font-size: 20px; }
+    .stage-closed { flex-basis: 100%; }
+    .app-list .app-card > .actions { gap: 6px; }
+    .app-list .app-card > .actions button { padding-inline: var(--s2); }
+}
 
 /* Companies and Jobs filters: a chip per added filter (word, picker, remove), then + Filter for the rest. */
 .filter-chip { display: inline-flex; align-items: center; gap: var(--s1); padding: 2px 2px 2px var(--s3); border: 1px solid var(--rule-strong); border-radius: 18px; background: var(--surface); }
@@ -918,3 +931,10 @@ h1 { letter-spacing: -0.01em; }
 ul.tidy-list, ul.tidy-sources { padding-left: 0; list-style: none; }
 ul.tidy-list { display: flex; flex-direction: column; gap: var(--s3); }
 .tidy-sources li { padding: var(--s2) 0; border-top: 1px solid var(--rule); }
+
+/* Phones: taller controls for fingers, and pages that bring their own padding (.page) don't double the shell's. */
+@media (max-width: 600px) {
+    :root { --control-h: 38px; }
+    main.shell > .page { padding: 0 0 var(--s5); }
+    .fold-heading { overflow-wrap: anywhere; }
+}

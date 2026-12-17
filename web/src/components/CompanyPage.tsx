@@ -290,8 +290,8 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
     );
 
     return (
-        <article className="card" aria-label={`${company.name} company`}>
-            {/* A direct child of the card, so it stays pinned while the whole card scrolls. */}
+        <article className="card detail-card" aria-label={`${company.name} company`}>
+            {/* Wide: pinned to the top. Phones: its parts join the card, the buttons pinned at the bottom. */}
             <div className="head-line">
                 <span className="head-who"><Link to="/companies">Companies</Link><CompanyTags company={company} postings={postings} /></span>
                 <div className="actions row-actions">

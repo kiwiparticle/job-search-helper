@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useAct, useCompanies, useJobs, usePostings } from '../data';
@@ -94,11 +94,11 @@ export function CompaniesPage() {
             )}
             {rows.length === 0 ? <p className="empty">No companies match these filters.</p> : (
                 <div className="table-box">
-                    <table className="list">
+                    <table className="list cards">
                         <thead>{table.head}</thead>
                         <tbody>
                             {(showAll ? rows : rows.slice(0, FIRST)).map((c) => (
-                                <LinkRow key={c.key} to={`/companies/${c.key}`}>{table.shown.map((col) => <Fragment key={col.id}>{col.cell(c)}</Fragment>)}</LinkRow>
+                                <LinkRow key={c.key} to={`/companies/${c.key}`}>{table.cells(c)}</LinkRow>
                             ))}
                         </tbody>
                     </table>

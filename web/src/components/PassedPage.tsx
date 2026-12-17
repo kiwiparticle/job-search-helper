@@ -67,7 +67,7 @@ export function PassedPage() {
             )}
             {tab === 'dropped' ? (dropped.length === 0 ? <p className="empty">Nothing dropped from Saved.</p> : (
                 <div className="table-box">
-                    <table className="list">
+                    <table className="list cards">
                         <thead><tr><th scope="col">Company</th><th scope="col">Role</th><th scope="col">Why</th><th scope="col">Skipped</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                         <tbody>
                             {dropped.map((d) => (
@@ -84,13 +84,13 @@ export function PassedPage() {
                 </div>
             )) : tab === 'jobs' ? (jobs.length === 0 ? <p className="empty">Nothing passed.</p> : (
                 <div className="table-box">
-                    <table className="list">
+                    <table className="list cards">
                         <thead><tr><th scope="col">Job</th><th scope="col">Pay</th><th scope="col">Reason</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                         <tbody>
                             {jobs.map(({ p, company }) => (
                                 <tr key={p.id}>
                                     <td className="job-cell"><Link to={`/jobs/${p.id}`}><strong>{p.role}</strong></Link> <PostingLink url={p.url} /><div className="co muted"><CompanyLink company={company} />{companyLine(company) && <span className="meta small">{companyLine(company)}</span>}<PostedNote posting={p} /></div><div className="meta">{says(p)}</div></td>
-                                    <td className={belowFloor(p, floor) ? 'small nowrap low' : 'small nowrap'}><Pay posting={p} /></td>
+                                    <td className={belowFloor(p, floor) ? 'c-pay small nowrap low' : 'c-pay small nowrap'}><Pay posting={p} /></td>
                                     <td className="small">{worthAnotherLook(p) && <><span className="tag">Worth another look</span>{' '}</>}{p.filteredBy != null ? <><span className="tag">Filtered</span> {p.filterReason}</> : p.triage?.keep === false ? <><span className="tag">Triaged out</span> {p.triage.reason}</> : <RichText text={reasonOf(p)} />}</td>
                                     <td>
                                         <div className="actions row-actions"><ActionButton title="Keep this job on your list despite the models." action={() => act({ type: 'saveJob', company: company.name, postingId: p.id, leadKey: p.leadKey, role: p.role, url: p.url }, `Saved ${p.role}.`)}>Save</ActionButton><ReviewJobButton company={company.name} role={p.role} url={p.url} />
@@ -103,7 +103,7 @@ export function PassedPage() {
                 </div>
             )) : (dismissed.length === 0 ? <p className="empty">Nothing dismissed.</p> : (
                 <div className="table-box">
-                    <table className="list">
+                    <table className="list cards">
                         <thead><tr><th scope="col">Company</th><th scope="col">Stance</th><th scope="col">Models said</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                         <tbody>
                             {dismissed.map((c) => (

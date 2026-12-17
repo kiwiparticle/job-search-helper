@@ -223,7 +223,7 @@ export function KitsPage() {
                 : kits.length || waiting.length
                     ? (
                         <div className="table-box">
-                            <table className="list">
+                            <table className="list cards">
                                 <thead><tr><th scope="col">Kit</th><th scope="col">Status</th>{SORTS.map(([id, label]) => head(id, label))}</tr></thead>
                                 <tbody>
                                     {waiting.map((p, i) => (

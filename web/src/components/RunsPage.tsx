@@ -37,7 +37,7 @@ export function RunsPage() {
             <Coverage />
             {runs.length === 0 ? <p className="empty">No runs yet. Start one from the bar above.</p> : (
                 <div className="table-box">
-                    <table className="list">
+                    <table className="list cards">
                         <thead><tr><th scope="col">Run</th><th scope="col">Date</th><th scope="col">Workflow</th><th scope="col">Models</th><th scope="col">Took</th><th scope="col">Leads</th><th scope="col">Skipped</th><th scope="col">Changes</th><th scope="col">GitHub</th></tr></thead>
                         <tbody>
                             {runs.map((r) => (
@@ -46,10 +46,10 @@ export function RunsPage() {
                                     <td className="nowrap small num">{when(r.run)}</td>
                                     <td>{r.workflow}</td>
                                     <td className="small">{runModelsText(r.models, r.reviewers, label)}</td>
-                                    <td className="nowrap small">{formatDuration(r.durationMs)}</td>
-                                    <td className="num">{r.counts?.leads ?? 0}</td>
-                                    <td className="num">{r.counts?.nearMisses ?? 0}</td>
-                                    <td className="num">{r.counts?.changes ?? 0}</td>
+                                    <td className="nowrap small" data-label="Took">{formatDuration(r.durationMs)}</td>
+                                    <td className="num" data-label="Leads">{r.counts?.leads ?? 0}</td>
+                                    <td className="num" data-label="Skipped">{r.counts?.nearMisses ?? 0}</td>
+                                    <td className="num" data-label="Changes">{r.counts?.changes ?? 0}</td>
                                     <td className="small">{r.ghUrl && <ExtLink href={r.ghUrl}>log</ExtLink>}</td>
                                 </tr>
                             ))}
@@ -113,7 +113,7 @@ export function LeadsTable({ rows, companies, why }: { rows: RunLead[]; companie
     const finder = (l: RunLead) => (l.foundBy === 'both' ? 'Both' : label(l.foundBy));
     return (
         <div className="table-box">
-            <table className="list">
+            <table className="list cards">
                 <thead><tr><th scope="col">Company and role</th><th scope="col">Pay</th>{why && <th scope="col">Why skipped</th>}<th scope="col">Found by</th></tr></thead>
                 <tbody>
                     {rows.map((l) => (
@@ -121,7 +121,7 @@ export function LeadsTable({ rows, companies, why }: { rows: RunLead[]; companie
                             <td><LeadLinks lead={l} companies={companies} postings={postings} /></td>
                             <td className="small">{l.pay || 'No salary posted'}</td>
                             {why && <td className="small">{String(opinionsOf(l).find(([, v]) => v.note)?.[1].note ?? '')}</td>}
-                            <td className="nowrap small">{finder(l)}{l.disputed && <> <span className="tag">Models disagree</span></>}{l.reviewed === false && <> <span className="tag">Unreviewed</span></>}</td>
+                            <td className="nowrap small" data-label="Found by">{finder(l)}{l.disputed && <> <span className="tag">Models disagree</span></>}{l.reviewed === false && <> <span className="tag">Unreviewed</span></>}</td>
                         </tr>
                     ))}
                 </tbody>

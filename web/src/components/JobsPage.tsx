@@ -1,4 +1,3 @@
-import { Fragment } from 'react';
 import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useFloor, useJobs, useKits } from '../data';
@@ -70,11 +69,11 @@ export function JobsPage() {
             {open.length === 0 ? <p className="empty">No open jobs yet. They appear after a search run finds a lead.</p>
                 : shown.length === 0 ? <p className="empty">No jobs match this filter.</p> : (
                     <div className="table-box">
-                        <table className="list jobs-table">
+                        <table className="list cards">
                             <thead>{table.head}</thead>
                             <tbody>
                                 {shown.map((row) => (
-                                    <LinkRow key={row.posting.id} to={`/jobs/${row.posting.id}`}>{table.shown.map((c) => <Fragment key={c.id}>{c.cell(row)}</Fragment>)}</LinkRow>
+                                    <LinkRow key={row.posting.id} to={`/jobs/${row.posting.id}`}>{table.cells(row)}</LinkRow>
                                 ))}
                             </tbody>
                         </table>
