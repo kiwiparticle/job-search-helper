@@ -44,9 +44,9 @@ type Found ={ item: NewItem; id: string; company: Company; posting?: Posting };
 const CLOSED_KEY = 'new-closed-fit';
 const readClosed = () => { try { return new Set<string>(JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '[]')); } catch { return new Set<string>(); } };
 const fitRank = (found: Found) => fitIndex(found.posting?.fit);
-// Unread only: remembered on this device. Only these tabs have unread rows; the rest ignore it.
+// Unread only: remembered on this device. Leads tab only; other tabs ignore it.
 const UNREAD_KEY = 'new-unread-only';
-const UNREAD_KINDS: string[] = ['lead', 'recovered', 'updated', 'unjudged', 'gone'];
+const UNREAD_KINDS: string[] = ['lead'];
 
 const goneEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, goneAt: posting!.goneAt });
 const updateEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, update: posting!.update!.run });

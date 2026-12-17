@@ -533,6 +533,17 @@ test('Unread only hides read leads; a lead opened under it stays until the page 
     localStorage.removeItem('new-unread-only');
 });
 
+test('Unread only shows on Leads and nowhere else', async () => {
+    fixture();
+    wrap(<NewPage />);
+    await openTab(/^Leads/);
+    expect(screen.getByRole('checkbox', { name: 'Unread only' })).toBeInTheDocument();
+    for (const tab of [/^Taken down/, /^Not reviewed/]) {
+        await openTab(tab);
+        expect(screen.queryByRole('checkbox', { name: 'Unread only' })).toBeNull();
+    }
+});
+
 test('while a tracked run is active the Judge roles button gives way to a status line', async () => {
     fixture();
     activeRuns = [{ id: 1, workflow: 'search.yml', title: 'search tracked (judge all board roles, 4 more batches after this)', status: 'in_progress' }];
