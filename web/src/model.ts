@@ -65,7 +65,7 @@ export type Posting = {
     codex?: Verdict | null;
     assessment?: unknown;
     questions?: string[];
-    update?: { run: string; what: string[] }; // what a search changed on a saved job (lib/postings.js jobChanges)
+    update?: { run: string; what: string[]; why?: string }; // what a search changed on a saved job (lib/postings.js jobChanges)
     recovery?: { state: string; at: string; rules: string; reason: string; session: string; review?: { by: string; at: string; fit: number; verdict: string; note?: string; checks?: Check[]; assessment?: unknown; overview?: string; questions?: string[] } };
     rescore?: { at: string; by: string; fitFrom: number | null; fitTo: number | null; fingerprintFrom?: number | null; fingerprintTo?: number | null; why: string };
 };

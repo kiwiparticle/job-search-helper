@@ -533,6 +533,16 @@ test('Unread only hides read leads; a lead opened under it stays until the page 
     localStorage.removeItem('new-unread-only');
 });
 
+test('an Updated row says what the search changed and why', async () => {
+    companies = [company({ name: 'Saved Co', key: 'saved', jobs: { s1: { state: 'saved', role: 'Saved Role', leadKey: 'sk', at: '' } } })];
+    postings = [posting({ id: 's1', companyKey: 'saved', leadKey: 'sk', role: 'Saved Role', fit: 3, update: { run: '2026-12-17-tracked-134255', what: ['fit 5→3'], why: 'Tiny seed-stage team. Against: Not titled senior.' } })];
+    wrap(<NewPage />);
+    await openTab(/^Updated/);
+    const r = await row(/Saved Role/);
+    expect(r).toHaveTextContent('Saved · fit 5→3');
+    expect(r).toHaveTextContent('Tiny seed-stage team. Against: Not titled senior.');
+});
+
 test('Unread only shows on Leads and nowhere else', async () => {
     fixture();
     wrap(<NewPage />);

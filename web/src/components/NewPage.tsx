@@ -300,6 +300,7 @@ export function NewPage() {
                     {posting?.recovery?.state === 'recovered' && <span className="q-line"><span className="muted small">{posting.recovery.reason}</span></span>}
                     {found.item.watched && <span className="q-line"><span className="q-role muted small">New at a flagged company{posting?.modelSays === 'lead' ? ': lead' : posting?.modelSays === 'pass' ? ': passed' : ': not judged yet'}</span></span>}
                     {found.item.kind === 'updated' && posting?.update && <span className="q-line"><span className="q-role muted small">Saved · {posting.update.what.join(', ')}</span></span>}
+                    {found.item.kind === 'updated' && posting?.update?.why && <span className="q-line"><span className="muted small">{posting.update.why}</span></span>}
                     {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-line"><span className="q-role muted small">{posting.feed ? `via ${posting.feed} · ` : ''}Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span></span>}
                 </button>
             </li>

@@ -216,6 +216,9 @@ test('a search that changes a saved job records the update; rewording and unsave
     s = go(s, '2026-12-05-daily', [lead({ pay: '$190k–$280k', fit: 4 })]);
     assert.deepEqual(s.postings[0].update, { run: '2026-12-05-daily', what: ['pay changed', 'now a lead'] });
 
+    s = go(s, '2026-12-06-daily', [lead({ pay: '$190k–$280k', fit: 3, opinions: { claude: { note: 'Seed-stage, tiny.', assessment: { against: ['Not titled senior.'] } } } })]);
+    assert.deepEqual(s.postings[0].update.why, 'Seed-stage, tiny. Against: Not titled senior.'); // the run's reason rides along
+
     let u = go(empty, '2026-12-01-daily', [lead({ pay: '', fit: 3 })]);
     u = go(u, '2026-12-02-daily', [lead({ pay: '$200k', fit: 5 })]);
     assert.equal(u.postings[0].update, undefined);

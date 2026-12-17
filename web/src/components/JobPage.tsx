@@ -284,7 +284,7 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
             )}
             {posting?.update && e?.state === 'saved' && e.seenUpdate !== posting.update.run && !app && (
                 <div className="gone-box update-box" role="status">
-                    <span><strong>A search updated this saved job:</strong> {posting.update.what.join(', ')}.</span>
+                    <span><strong>A search updated this saved job:</strong> {posting.update.what.join(', ')}. {posting.update.why && <>{posting.update.why} </>}<Link to={`/runs/${posting.update.run}`}>See the run</Link></span>
                     <ActionButton title="Clear this update from New. The job stays saved." className="primary" action={() => act({ type: 'markSeen', seen: [{ company: company.name, postingId: job.id, leadKey: posting.leadKey, update: posting.update!.run }] }, 'Marked seen.')}>Mark seen</ActionButton>
                 </div>
             )}
