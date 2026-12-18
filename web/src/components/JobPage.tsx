@@ -254,7 +254,7 @@ function CompanyFacts({ company }: { company: Company }) {
 // Why a former lead's newest verdict is pass, from the run that judged it last.
 function PassWhy({ posting }: { posting: Posting }) {
     const why = usePassReasons().data?.[posting.id];
-    return <p className="small"><strong>Why models now say pass:</strong> {why ?? 'No reason saved.'} <Link to={`/runs/${posting.lastRun}`}>See the run</Link></p>;
+    return <p className="small"><strong>Why models now say pass:</strong> {why ?? 'No reason saved.'} <Link className="inline" to={`/runs/${posting.lastRun}`}>See the run</Link></p>;
 }
 
 export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { company: Company; posting?: Posting; id?: string; entry?: JobEntry; openLink?: boolean; unjudged?: boolean }) {
@@ -292,7 +292,7 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
             )}
             {posting?.update && e?.state === 'saved' && e.seenUpdate !== posting.update.run && !app && (
                 <div className="gone-box update-box" role="status">
-                    <span><strong>A search updated this saved job:</strong> {posting.update.what.join(', ')}. {posting.update.why && <>{posting.update.why} </>}<Link to={`/runs/${posting.update.run}`}>See the run</Link></span>
+                    <span><strong>A search updated this saved job:</strong> {posting.update.what.join(', ')}. {posting.update.why && <>{posting.update.why} </>}<Link className="inline" to={`/runs/${posting.update.run}`}>See the run</Link></span>
                     <ActionButton title="Clear this update from New. The job stays saved." className="primary" action={() => act({ type: 'markSeen', seen: [{ company: company.name, postingId: job.id, leadKey: posting.leadKey, update: posting.update!.run }] }, 'Marked seen.')}>Mark seen</ActionButton>
                 </div>
             )}
