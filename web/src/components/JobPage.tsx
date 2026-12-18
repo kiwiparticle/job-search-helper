@@ -270,7 +270,7 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
         <article className="card detail-card" aria-label={`${job.role} job`}>
             {/* Wide: pinned to the top. Phones: its parts join the card, the buttons pinned at the bottom. */}
             <div className="head-line">
-                <span className="head-who"><CompanyLink company={company} />{company.stance && <Tag>{company.stance}</Tag>}{posting && <JobTags company={company} posting={posting} kits={kits} />}</span>
+                <span className="head-who"><CompanyLink company={company} />{company.stance && <Tag tone={company.stance === 'Ruled out' ? 'bad' : 'plain'}>{company.stance}</Tag>}{posting && <JobTags company={company} posting={posting} kits={kits} />}</span>
                 <JobActions company={company} job={job} review={unjudged} />
             </div>
             <header className="job-head">

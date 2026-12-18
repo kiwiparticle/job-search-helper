@@ -43,8 +43,9 @@ export function Chip({ on, onClick, children }: { on: boolean; onClick: () => vo
 }
 
 // A status mark: a dot and a word, never a boxed badge. The tone colours the dot: applied amber, saved violet,
-// warn an amber square (a model's warning), plain grey.
-export const Tag = ({ children, tone = 'plain' }: { children: React.ReactNode; tone?: 'applied' | 'saved' | 'warn' | 'plain' }) => <span className={tone === 'plain' ? 'tag' : `tag ${tone}`}>{children}</span>;
+// warn an amber square (a model's warning), bad red (Ruled out), plain grey.
+const TONE = { applied: 'tag applied', saved: 'tag saved', warn: 'tag warn', bad: 'tag tag-bad', plain: 'tag' };
+export const Tag = ({ children, tone = 'plain' }: { children: React.ReactNode; tone?: keyof typeof TONE }) => <span className={TONE[tone]}>{children}</span>;
 // A role where the owner would work alone (prompts/search.md `solo`); the tip quotes the evidence.
 export const SoloTag = ({ evidence }: { evidence: string }) => <Tip text={evidence}><span className="tag solo" tabIndex={0}>Solo</span></Tip>;
 // Travel past the owner's rule (the Travel check's concern); the tip quotes it.
@@ -65,7 +66,7 @@ export function CompanyTags({ company, postings }: { company: Company; postings:
         <>
             {activeApplication(company) && <ActiveApplication />}
             {pastOutcomes(company).map((o: string) => <Tag key={o}>{o}</Tag>)}
-            {company.stance === 'Ruled out' ? <Tag>Ruled out</Tag> : hasActiveLead(company, postings) && <Tag>Active lead</Tag>}
+            {company.stance === 'Ruled out' ? <Tag tone="bad">Ruled out</Tag> : hasActiveLead(company, postings) && <Tag>Active lead</Tag>}
             {lookingUp(company) && <Tag>Looking up facts</Tag>}
         </>
     );
@@ -74,14 +75,15 @@ export function CompanyTags({ company, postings }: { company: Company; postings:
 // What the records say about one job.
 export function JobTags({ company, posting, kits }: { company: Company; posting: Posting; kits: { name: string; meta: KitMeta }[] }) {
     const kit = kits.findLast((k) => k.meta.postingId === posting.id);
+    const out = company.stance === 'Ruled out'; // a saved or applying state left from before the rule-out is moot
     return (
         <>
             {posting.travel && <TravelTag evidence={posting.travel} />}
             {posting.solo && <SoloTag evidence={posting.solo} />}
             {applicationFor(company, posting)?.outcome === 'applied' && <ActiveApplication />}
-            {jobEntry(company, posting)?.state === 'saved' && <Tag tone="saved">Saved</Tag>}
-            {jobEntry(company, posting)?.state === 'applying' && <Tag tone="saved">Applying</Tag>}
-            {kit && <Tag tone="saved"><Link to={`/kits/${kit.name}`}>Kit started</Link></Tag>}
+            {!out && jobEntry(company, posting)?.state === 'saved' && <Tag tone="saved">Saved</Tag>}
+            {!out && jobEntry(company, posting)?.state === 'applying' && <Tag tone="saved">Applying</Tag>}
+            {kit && <Tag tone={out ? 'plain' : 'saved'}><Link to={`/kits/${kit.name}`}>Kit started</Link></Tag>}
             {nowPass(posting) && <Tag tone="warn">Models now say pass</Tag>}
         </>
     );

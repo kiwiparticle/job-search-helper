@@ -335,6 +335,14 @@ describe('tags', () => {
         expect(screen.queryByText('Models now say pass')).toBeNull();
     });
 
+    test('JobTags at a ruled-out company: no Saved or Applying, Kit started is plain; CompanyTags Ruled out is red', () => {
+        const out = { ...ox, stance: 'Ruled out' as const, jobs: { p1: { state: 'applying' as const, role: 'R', leadKey: 'k', at: '' } } };
+        wrap(<><JobTags company={out} posting={p} kits={[{ name: 'k1', meta: { postingId: 'p1' } }]} /><CompanyTags company={out} postings={[]} /></>);
+        expect(screen.queryByText('Applying')).toBeNull();
+        expect(screen.getByRole('link', { name: 'Kit started' }).closest('.tag')).toHaveAttribute('class', 'tag');
+        expect(screen.getByText('Ruled out')).toHaveClass('tag-bad');
+    });
+
     test('JobTags shows Models now say pass for a former lead the models now pass on', () => {
         render(<JobTags company={ox} posting={{ ...p, wasLead: true, modelSays: 'pass' }} kits={[]} />);
         expect(screen.getByText('Models now say pass')).toBeInTheDocument();
