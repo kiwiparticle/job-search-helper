@@ -605,6 +605,21 @@ test('the kit list shows created and updated dates, newest update first; Created
     expect(await roles()).toEqual([expect.stringMatching(/^Staff Engineer/), expect.stringMatching(/^Principal/)]);
 });
 
+test('a ruled-out company\'s kit hides behind Show not pursuing', async () => {
+    companies = [company({ name: 'Acme', stance: 'Ruled out' })];
+    wrap(<Routes><Route path="/kits" element={<KitsPage />} /></Routes>, '/kits');
+    await userEvent.click(await screen.findByRole('button', { name: 'Show 1 not pursuing' }));
+    expect(screen.getByText('Not pursuing')).toBeInTheDocument();
+});
+
+test('a ruled-out company\'s kit page says Not pursuing and offers no Pursue again or Skip job', async () => {
+    companies = [company({ name: 'Acme', stance: 'Ruled out' })];
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    expect(await screen.findByText('Not pursuing')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pursue again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Skip job' })).toBeNull();
+});
+
 test('the kit page shows new questions when its review ends, even with another run still going', async () => {
     const run = (title: string) => ({ workflow: 'x', title, status: 'in_progress', startedAt: '2026-11-17T10:00:00Z', url: 'https://x/1' });
     status = [run('review Acme | Staff Engineer'), run('search daily')];

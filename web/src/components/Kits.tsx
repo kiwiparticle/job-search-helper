@@ -84,13 +84,13 @@ function SuggestedChanges({ changes, decisions, decide }: { changes: Change[]; d
     );
 }
 const NAME_RE = /^[a-z0-9-]+$/;
+const companyOf = (companies: Company[], meta: Meta) => companies.find((c) => c.name.toLowerCase() === meta.company?.toLowerCase());
 // The application for a kit's job: same posting id, else same role title.
-const appliedFor = (companies: Company[], meta: Meta) => companies
-    .find((c) => c.name.toLowerCase() === meta.company?.toLowerCase())
+const appliedFor = (companies: Company[], meta: Meta) => companyOf(companies, meta)
     ?.applications?.find((x) => (meta.postingId ? x.postingId === meta.postingId : false) || x.role.toLowerCase() === meta.role?.toLowerCase());
-// Not pursuing: the kit's job was skipped. Undo is saving the job again.
-const notPursuing = (companies: Company[], meta: Meta) => Boolean(meta.postingId) && companies
-    .find((c) => c.name.toLowerCase() === meta.company?.toLowerCase())?.jobs?.[meta.postingId!]?.state === 'skipped';
+// Not pursuing: the company is ruled out, or the kit's job was skipped. Undo is saving the job again.
+const notPursuing = (companies: Company[], meta: Meta) => companyOf(companies, meta)?.stance === 'Ruled out'
+    || (Boolean(meta.postingId) && companyOf(companies, meta)?.jobs?.[meta.postingId!]?.state === 'skipped');
 const who = (m?: string) => (m === 'codex' ? 'Codex' : 'Claude');
 
 type Pending = { company: string; role: string };
@@ -438,7 +438,8 @@ export function KitPage() {
                 </div>
                 <div className="row">
                     {/* Only what this kit asked for: meta.pieces lists it. */}
-                    {!applied && meta.company && meta.role && meta.postingId && (() => {
+                    {/* A ruled-out company's kit comes back only when the company does. */}
+                    {!applied && company?.stance !== 'Ruled out' && meta.company && meta.role && meta.postingId && (() => {
                         const body = { company: meta.company, postingId: meta.postingId, leadKey: posting?.leadKey ?? company?.jobs?.[meta.postingId]?.leadKey, role: meta.role, url: meta.url };
                         return dropped
                             ? <Decide kind="save" body={body} done={`Back on: ${meta.role}.`} title="Pursue this job again. It moves back to Saved.">Pursue again</Decide>

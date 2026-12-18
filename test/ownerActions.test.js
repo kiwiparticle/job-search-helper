@@ -35,6 +35,21 @@ test('setStance needs confirm for Ruled out and for an active application', () =
     assert.equal(d.events.length, 0);
 });
 
+test('Rule out skips saved and applying jobs, leaves the rest; a refused one changes nothing', () => {
+    const jobs = () => ({ s: { state: 'saved', role: 'S', at: '2026-11-01' }, a: { state: 'applying', role: 'A', at: '2026-11-01', kitStartedAt: 'x' }, k: { state: 'skipped', role: 'K', at: '2026-11-01' } });
+    const c = co({ stance: 'Watching', jobs: jobs() });
+    A.setStance(c, { stance: 'Ruled out', ruleOutAsked: true, today });
+    assert.deepEqual(Object.fromEntries(Object.entries(c.jobs).map(([id, j]) => [id, [j.state, j.at, j.fromSaved]])),
+        { s: ['skipped', today, today], a: ['skipped', today, today], k: ['skipped', '2026-11-01', undefined] });
+    assert.equal(c.jobs.a.kitStartedAt, 'x');
+    const d = co({ jobs: jobs(), applications: [app()] });
+    throws(() => A.setStance(d, { stance: 'Ruled out', ruleOutAsked: true, today }), 409, /You applied/, true);
+    assert.deepEqual(d.jobs, jobs());
+    const e = co({ jobs: jobs() });
+    A.setStance(e, { stance: 'Dormant', today });
+    assert.deepEqual(e.jobs, jobs());
+});
+
 test('saveJob and skipJob write the job; stance Watching only when blank', () => {
     const c = co();
     A.saveJob(c, job);
