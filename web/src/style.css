@@ -590,6 +590,8 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 .menu-item { display: flex; align-items: center; min-height: 36px; padding: 0 var(--s2); border: 0; border-radius: var(--r); background: transparent; text-decoration: none; color: var(--ink); font-weight: 600; cursor: pointer; text-align: left; }
 .menu-item[data-highlighted], a.menu-item:hover { background: var(--control-hover); color: var(--ink); text-decoration: none; }
 .menu-item.danger { color: var(--bad); }
+/* Long-press opens the row menu on phones: no text selection or iOS callout on top of it. */
+.ctx-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .menu-item .check { margin-left: auto; padding-left: var(--s3); color: var(--muted); }
 .vertical-menu { min-width: 340px; max-width: min(420px, calc(100vw - 24px)); max-height: 360px; overflow-y: auto; gap: var(--s1); }
 .vertical-menu fieldset { border: 0; margin: 0; padding: 0 0 var(--s2); display: grid; gap: 2px; }

@@ -293,7 +293,7 @@ export function NewPage() {
         const skip = posting && decideDef('skip', { company: company.name, postingId: posting.id, leadKey: posting.leadKey, role: posting.role, url: posting.url }, `Skipped ${posting.role} at ${company.name}.`, 'Hide this one role. The company stays tracked.');
         return (
             <ContextMenu.Root key={id}>
-            <ContextMenu.Trigger render={<li className={unread ? 'unread' : undefined} />}>
+            <ContextMenu.Trigger className={unread ? 'unread ctx-row' : 'ctx-row'} render={<li />}>
                 <button type="button" aria-current={id === selId} onClick={() => select(id, posting?.id)}>
                     <span className="q-line"><CompanyLink plain className="q-co" company={company} /><span className="muted small nowrap">{rowStamp(posting?.firstRun)}</span></span>
                     <span className="q-line">
