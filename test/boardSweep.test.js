@@ -264,7 +264,8 @@ test('pageOf and the page reader: engineering job links on a careers page, not n
     const html = `<nav><a href="/developers">Developers</a><a href="/docs">Developer Docs</a><a href="/blog/x">Meet our engineers</a></nav>
         <a href="/jobs/1"><h3>Frontend Engineer, 2D Editor</h3> · Full-time · Remote</a>
         <a href="https://jobs.acme.com/2">Senior Software Engineer Full-time Remote / Emeryville</a>
-        <a href="/jobs/3">Account Executive</a><a href="/jobs/1">Frontend Engineer, 2D Editor</a>`;
+        <a href="/jobs/3">Account Executive</a><a href="/jobs/1">Frontend Engineer, 2D Editor</a>
+        <a href="/business-management-software">Business management software</a><a href="/downloads">Software Downloads</a>`;
     const fetchImpl = async () => ({ status: 200, headers: new Headers(), text: async () => html });
     const roles = await fetchRoles({ kind: 'page', slug: 'https://acme.com/careers' }, { fetchImpl, lookup: async () => [{ address: '8.8.8.8' }] });
     assert.deepEqual(roles.map((r) => [r.title, r.url]), [['Frontend Engineer, 2D Editor', 'https://acme.com/jobs/1'], ['Senior Software Engineer', 'https://jobs.acme.com/2']]);
