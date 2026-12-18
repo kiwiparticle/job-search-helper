@@ -7,7 +7,8 @@ import { applicationFor, appliedTo, companyOf, jobEntry } from '../../../lib/tag
 import { NextStep, StageControls } from './ApplicationsPage';
 import { companyAge } from '../format';
 import { mergedChecks, Scorecard } from './Scorecard';
-import { isSweepRun, useAct, useCompanies, useKits, usePostings, useReport } from '../data';
+import { isSweepRun, useAct, useCompanies, useKits, usePassReasons, usePostings, useReport } from '../data';
+import { nowPass } from '../../../lib/newQueue.js';
 import { FlagButton } from './FlagButton';
 import { Decide } from './Decide';
 import { ReviewJobButton } from './ReviewJobButton';
@@ -250,6 +251,12 @@ function CompanyFacts({ company }: { company: Company }) {
     );
 }
 
+// Why a former lead's newest verdict is pass, from the run that judged it last.
+function PassWhy({ posting }: { posting: Posting }) {
+    const why = usePassReasons().data?.[posting.id];
+    return <p className="small"><strong>Why models now say pass:</strong> {why ?? 'No reason saved.'} <Link to={`/runs/${posting.lastRun}`}>See the run</Link></p>;
+}
+
 export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { company: Company; posting?: Posting; id?: string; entry?: JobEntry; openLink?: boolean; unjudged?: boolean }) {
     const act = useAct();
     const { data: kits = [] } = useKits();
@@ -275,6 +282,7 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
                 {app?.outcome === 'applied' && <div className="actions"><StageControls company={company} app={app} /><span className="small"><NextStep app={app} /></span></div>}
             </header>
             {e?.state === 'skipped' && <p className="small"><Tag>Skipped</Tag> {e.reasons?.filter((r: { state: string; reason: string }) => r.state === 'skipped' && r.reason).pop()?.reason}</p>}
+            {posting && nowPass(posting) && <PassWhy posting={posting} />}
             <CompanyFacts company={company} />
             {gone && (
                 <div className="gone-box" role="status">

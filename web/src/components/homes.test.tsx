@@ -632,6 +632,16 @@ test('a reason chip skips with that reason; the Why box takes your own words', a
     await waitFor(() => expect(posts.at(-1)).toEqual({ type: 'saveJob', ...job, reason: 'Love the team' }));
 });
 
+test('a former lead the models now pass on shows why, with a link to the run that said so', async () => {
+    companies = [company({ name: 'Pass Co', key: 'pass' })];
+    postings = [posting({ id: 'n1', companyKey: 'pass', leadKey: 'nk', role: 'GIS Role', wasLead: true, modelSays: 'pass', lastRun: '2026-12-18-tracked-100519' })];
+    passReasons = { n1: 'Main work is GIS, off the stack.' };
+    wrap(<NewPage />, '/new?item=lead:pass:n1');
+    const detail = await screen.findByRole('article', { name: 'GIS Role job' });
+    expect(await within(detail).findByText('Main work is GIS, off the stack.', { exact: false })).toBeInTheDocument();
+    expect(within(detail).getByRole('link', { name: 'See the run' })).toHaveAttribute('href', '/runs/2026-12-18-tracked-100519');
+});
+
 test('tune proposals show on New with the edit and why; Apply sends applyTune', async () => {
     tune = [
         { id: 'tune:T:1', file: 'instructions.md', find: 'Skip on-site roles.', replace: 'Skip on-site and hybrid roles.', why: 'You skipped 3 hybrid roles.', at: 'T', status: 'open' },
