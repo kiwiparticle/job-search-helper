@@ -65,7 +65,7 @@ export function CompanyTags({ company, postings }: { company: Company; postings:
         <>
             {activeApplication(company) && <ActiveApplication />}
             {pastOutcomes(company).map((o: string) => <Tag key={o}>{o}</Tag>)}
-            {hasActiveLead(company, postings) && <Tag>Active lead</Tag>}
+            {company.stance === 'Ruled out' ? <Tag>Ruled out</Tag> : hasActiveLead(company, postings) && <Tag>Active lead</Tag>}
             {lookingUp(company) && <Tag>Looking up facts</Tag>}
         </>
     );

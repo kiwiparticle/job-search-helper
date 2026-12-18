@@ -53,6 +53,7 @@ test('hasActiveLead', () => {
     assert.equal(hasActiveLead(co({ jobs: { 'key:abcd1234': { state: 'applying', leadKey: 'acme::seniorengineer' } } }), [post()]), true);
     assert.equal(hasActiveLead(co(), [post()]), true);
     assert.equal(hasActiveLead(co(), [post({ companyKey: 'other' })]), false);
+    assert.equal(hasActiveLead(co({ stance: 'Ruled out' }), [post()]), false);
 });
 
 test('pastOutcomes lists closed applications', () => {

@@ -359,6 +359,12 @@ describe('tags', () => {
         expect(screen.getByRole('link')).toHaveTextContent(/Docs ↗$/);
     });
 
+    test('CompanyTags says Ruled out, never Active lead, for a ruled-out company', () => {
+        render(<CompanyTags company={{ ...ox, stance: 'Ruled out' }} postings={[{ ...p, wasLead: true }]} />);
+        expect(screen.getByText('Ruled out')).toBeInTheDocument();
+        expect(screen.queryByText('Active lead')).toBeNull();
+    });
+
     test('CompanyTags shows Applied, and a closed one as its outcome with date', () => {
         const app = { id: 'a1', role: 'R', appliedOn: '2026-10-01', outcome: 'applied' } as const;
         const { unmount } = render(<CompanyTags company={company({ applications: [app] })} postings={[]} />);
