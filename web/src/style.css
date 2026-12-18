@@ -735,7 +735,7 @@ button.seg-tab:hover:not(:disabled) { background: var(--hover); color: var(--ink
     .detail-card > .job-head > .actions { order: -1; }
     .head-line .row-actions { order: 99; position: sticky; bottom: var(--tabbar-h); z-index: 2; margin: 0 -16px; padding: var(--s3) 16px; background: var(--side); border-top: 1px solid var(--rule); }
     .detail-card .saved-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-    html:has(.detail-card .row-actions) .to-top { bottom: calc(76px + var(--tabbar-h)); }
+    html:has(.detail-card .row-actions) :is(.to-top, .status) { bottom: calc(76px + var(--tabbar-h)); }
 }
 
 /* Job pane tabs. The selected tab is underlined in purple. */
