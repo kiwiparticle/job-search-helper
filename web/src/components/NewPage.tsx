@@ -5,7 +5,10 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { notesOf } from '../../../lib/notes.js';
 import { belowFloor, companyLine, dayText, FIT_LABEL, fitIndex, fingerprintScore, isOutstanding, rowStamp, utcClock } from '../format';
 import { rescoreCount } from '../../../lib/newQueue.js';
-import { JUDGE_ROLES } from '../actions';
+import { JUDGE_ROLES, RULE_OUT, type ActionDef, type Ctx } from '../actions';
+import { ActionModal } from './ActionModal';
+import { decideDef } from './Decide';
+import { ContextMenu } from '@base-ui/react/context-menu';
 import { OpenAction } from './OpenAction';
 import { useAct, useActiveRuns, useCompanies, useFloor, useMarkRead, useNewQueue, usePostings, useSchedule, useSavedGroups, useSeen, useSeenNew, isUnreadItem } from '../data';
 import type { Company, NewItem, Posting, SavedGroup } from '../model';
@@ -241,6 +244,8 @@ export function NewPage() {
         seeded.current = true;
         markReadAll('new', all.slice(0, 3000));
     });
+    // The dialog a row's right-click menu opened: Skip this role or Rule out its company.
+    const [rowAct, setRowAct] = useState<{ def: ActionDef; ctx: Ctx } | null>(null);
     const markRead = (id?: string) => {
         if (!id || !seen || seen.has(id)) return;
         markReadAll('new', [id]);
@@ -285,8 +290,10 @@ export function NewPage() {
             );
         }
         const unread = isUnread(found);
+        const skip = posting && decideDef('skip', { company: company.name, postingId: posting.id, leadKey: posting.leadKey, role: posting.role, url: posting.url }, `Skipped ${posting.role} at ${company.name}.`, 'Hide this one role. The company stays tracked.');
         return (
-            <li key={id} className={unread ? 'unread' : undefined}>
+            <ContextMenu.Root key={id}>
+            <ContextMenu.Trigger render={<li className={unread ? 'unread' : undefined} />}>
                 <button type="button" aria-current={id === selId} onClick={() => select(id, posting?.id)}>
                     <span className="q-line"><CompanyLink plain className="q-co" company={company} /><span className="muted small nowrap">{rowStamp(posting?.firstRun)}</span></span>
                     <span className="q-line">
@@ -303,7 +310,17 @@ export function NewPage() {
                     {found.item.kind === 'updated' && posting?.update?.why && <span className="q-line"><span className="muted small">{posting.update.why}</span></span>}
                     {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-line"><span className="q-role muted small">{posting.feed ? `via ${posting.feed} · ` : ''}Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span></span>}
                 </button>
-            </li>
+            </ContextMenu.Trigger>
+            <ContextMenu.Portal>
+                <ContextMenu.Positioner className="pop-pos">
+                    <ContextMenu.Popup className="menu">
+                        {skip && <ContextMenu.Item className="menu-item" onClick={() => setRowAct({ def: skip, ctx: { company: company.name } })}>Skip this role…</ContextMenu.Item>}
+                        {skip && <ContextMenu.Item className="menu-item" onClick={() => act(skip.body({ company: company.name }, {}, {}), skip.done({ company: company.name }, {}, String))}>Skip, no reason</ContextMenu.Item>}
+                        {company.stance !== 'Ruled out' && <ContextMenu.Item className="menu-item danger" onClick={() => setRowAct({ def: RULE_OUT, ctx: { company: company.name } })}>Rule out {company.name}…</ContextMenu.Item>}
+                    </ContextMenu.Popup>
+                </ContextMenu.Positioner>
+            </ContextMenu.Portal>
+            </ContextMenu.Root>
         );
     };
 
@@ -372,6 +389,7 @@ export function NewPage() {
                             })}
                         </Tabs.Root>
                     </div>
+                    {rowAct && <ActionModal def={rowAct.def} ctx={rowAct.ctx} onClose={() => setRowAct(null)} />}
                     <div className="split-detail" key={selId}>
                         <button type="button" className="link link-action back-to-list" onClick={backToList}>← Back to the list</button>
                         {panel()}
