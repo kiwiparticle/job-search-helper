@@ -55,7 +55,7 @@ export function StatusBar({ poke, onDone, silent }: { poke: number; onDone: () =
         <div className="status">
             {runs.length > 0 && min && <button type="button" className="status-pill" onClick={() => setMin(false)}>{pill}</button>}
             {runs.length > 0 && !min && <button type="button" className="status-pill" onClick={() => setMin(true)}>Minimize</button>}
-            {!min && runs.map((r, i) => {
+            {!min && <div className="status-cards">{runs.map((r, i) => {
                 const queued = r.status === 'queued';
                 const place = waiting.length - i; // 1 = next up
                 return (
@@ -66,7 +66,7 @@ export function StatusBar({ poke, onDone, silent }: { poke: number; onDone: () =
                         {r.url && <> <ExtLink href={r.url}>Details</ExtLink></>}
                     </p>
                 );
-            })}
+            })}</div>}
         </div>
     );
 }
