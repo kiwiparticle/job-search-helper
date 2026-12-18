@@ -131,33 +131,39 @@ jobs:
           echo "run_date=$run_date" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: context
           overwrite: true
           path: |
             runs/${{ steps.s.outputs.run }}/context.json
       - uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: run-base
           overwrite: true
           path: runs/${{ steps.s.outputs.run }}/base.jsonl
       - uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: company-state
           overwrite: true
           path: runs/${{ steps.s.outputs.run }}/company-state.jsonl
       - if: github.run_attempt == 1
         uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: prep-context.json
           path: runs/${{ steps.s.outputs.run }}/context.json
       - if: github.run_attempt == 1
         uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: prep-base.jsonl
           path: runs/${{ steps.s.outputs.run }}/base.jsonl
       - if: github.run_attempt == 1
         uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: prep-company-state.jsonl
           path: runs/${{ steps.s.outputs.run }}/company-state.jsonl
       # Last on purpose: test/searchSetup.test.js cuts step s out by the text before the first upload step.
@@ -171,6 +177,7 @@ jobs:
           node bin/route.js "$RUN_DIR" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: route
           overwrite: true
           path: |
@@ -215,7 +222,7 @@ jobs:
           bin/run-model.sh ${{ matrix.model }} prompts/search.md "$PWD/$RUN_DIR/${{ matrix.model }}"; exit
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: 'out-${{ matrix.model }}', path: 'runs/${{ needs.setup.outputs.run }}/${{ matrix.model }}' }
+        with: { name: 'out-${{ matrix.model }}', path: 'runs/${{ needs.setup.outputs.run }}/${{ matrix.model }}', retention-days: 1 }
 
   review:
     needs: [setup, search]
@@ -273,7 +280,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always() && steps.input.outputs.count > 0
         # .review is a hidden folder; upload-artifact skips those unless told otherwise.
-        with: { name: 'review-${{ matrix.model }}', path: '.review/*${{ matrix.model }}*', include-hidden-files: true, if-no-files-found: error }
+        with: { name: 'review-${{ matrix.model }}', path: '.review/*${{ matrix.model }}*', include-hidden-files: true, if-no-files-found: error, retention-days: 1 }
 
   finish:
     needs: [setup, search, review]

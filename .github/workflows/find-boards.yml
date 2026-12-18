@@ -45,7 +45,7 @@ jobs:
         run: |
           node bin/find-boards-prepare.js "$RUNNER_TEMP/ctx" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
-        with: { name: find-boards-ctx, path: '${{ runner.temp }}/ctx', if-no-files-found: error }
+        with: { name: find-boards-ctx, path: '${{ runner.temp }}/ctx', if-no-files-found: error, retention-days: 1 }
 
   render:
     needs: prepare
@@ -70,7 +70,7 @@ jobs:
           pnpm install --frozen-lockfile --ignore-scripts > /dev/null
           node bin/find-boards-render.mjs "$RUNNER_TEMP/ctx" "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@v7
-        with: { name: find-boards-out, path: '${{ runner.temp }}/out', if-no-files-found: error }
+        with: { name: find-boards-out, path: '${{ runner.temp }}/out', if-no-files-found: error, retention-days: 1 }
 
   finish:
     needs: [prepare, render]

@@ -55,7 +55,7 @@ jobs:
         run: |
           node bin/model-info.js "$MODEL" > /dev/null || { echo "unknown or disabled model"; exit 1; }
       - uses: actions/upload-artifact@v7
-        with: { name: tidy-ctx, path: '${{ runner.temp }}/ctx', include-hidden-files: true, if-no-files-found: error }
+        with: { name: tidy-ctx, path: '${{ runner.temp }}/ctx', include-hidden-files: true, if-no-files-found: error, retention-days: 1 }
 
   model:
     # The page's Status bar reads `run (<ids>)` to say which model is working (StatusBar.tsx).
@@ -88,7 +88,7 @@ jobs:
           }
           tidy_main; exit
       - uses: actions/upload-artifact@v7
-        with: { name: tidy-out, path: '${{ runner.temp }}/out', include-hidden-files: true, if-no-files-found: error }
+        with: { name: tidy-out, path: '${{ runner.temp }}/out', include-hidden-files: true, if-no-files-found: error, retention-days: 1 }
 
   finish:
     needs: [prepare, model]
