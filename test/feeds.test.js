@@ -106,11 +106,11 @@ test('loadFeedConfig: a missing or broken file reads as engine defaults', () => 
     }
 });
 
-test('loadFeedConfig keeps only non-empty strings and caps words at 10', () => {
-    const c = loadFeedConfig(configDir(JSON.stringify({ on: ['X', 3], off: ['Y', ''], words: ['vue', 3, '', ' cad ', ...Array.from({ length: 12 }, (_, i) => `w${i}`)] })));
+test('loadFeedConfig keeps only non-empty strings and caps words at 15', () => {
+    const c = loadFeedConfig(configDir(JSON.stringify({ on: ['X', 3], off: ['Y', ''], words: ['vue', 3, '', ' cad ', ...Array.from({ length: 16 }, (_, i) => `w${i}`)] })));
     assert.deepEqual([...c.on], ['X']);
     assert.deepEqual([...c.off], ['Y']);
-    assert.deepEqual(c.words, ['vue', 'cad', 'w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7']);
+    assert.deepEqual(c.words, ['vue', 'cad', 'w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w8', 'w9', 'w10', 'w11', 'w12']);
 });
 
 test('fetchFeeds: a feed turned off reads off and is never called', async () => {
