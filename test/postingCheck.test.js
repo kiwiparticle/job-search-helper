@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPosting, checkAll, prune, safeFetch, isPublicAddress } from '../lib/postingCheck.js';
+import { checkPosting, readPosting, markPosted, checkAll, prune, safeFetch, isPublicAddress } from '../lib/postingCheck.js';
 import { blankPosting } from '../lib/postingsFile.js';
 import { blankCompany } from '../lib/companies.js';
 import { sqliteD1, applySchema } from './sqliteD1.js';
@@ -28,6 +28,30 @@ test('plain page: 404/410 and closed text are no', async () => {
     assert.equal(await checkPosting(p, deps(res(404))), 'no');
     assert.equal(await checkPosting(p, deps(res(410))), 'no');
     assert.equal(await checkPosting(p, deps(res(200, 'Staff Engineer. This position has been filled'))), 'no');
+});
+
+test('a redirect that drops the job id is no; one that keeps it, or names the role, is not', async () => {
+    const p = post({ url: 'https://acme.com/careers/jobs/4567', id: 'key:1' });
+    const to = (where, body) => { let n = 0; return async () => (n++ ? new Response(body) : new Response('', { status: 302, headers: { location: where } })); };
+    const shell = '<div id="root"></div>';
+    const r = await readPosting(p, deps(to('/careers', shell)));
+    assert.deepEqual([r.state, r.why], ['gone', 'redirected to acme.com/careers']);
+    assert.equal(await checkPosting(p, deps(to('/en/careers/jobs/4567', shell))), 'unknown');
+    assert.equal(await checkPosting(p, deps(to('/careers', '<li>Staff Engineer</li>'))), 'yes');
+    assert.equal(await checkPosting(post({ url: 'https://acme.com/careers/staff-eng', id: 'key:2' }), deps(to('/careers', shell))), 'unknown');
+    assert.equal(await checkPosting(post({ url: 'https://acme.com/apply?jobId=4567', id: 'key:3' }), deps(to('/jobs', shell))), 'no');
+});
+
+test('markPosted stores why, and clears it when the posting is back up', () => {
+    const p = post({ posted: 'unknown' });
+    markPosted(p, { state: 'unread', why: 'HTTP 403' }, TODAY);
+    assert.deepEqual([p.posted, p.postedWhy], ['unknown', 'HTTP 403']);
+    markPosted(p, { state: 'gone', why: 'HTTP 404' }, TODAY);
+    assert.deepEqual([p.posted, p.postedWhy, p.goneAt], ['no', 'HTTP 404', TODAY]);
+    markPosted(p, { state: 'unread', why: 'HTTP 429' }, TODAY);
+    assert.equal(p.postedWhy, 'HTTP 404');
+    markPosted(p, { state: 'ok', text: '' }, TODAY);
+    assert.deepEqual([p.posted, 'postedWhy' in p], ['yes', false]);
 });
 
 test('greenhouse API: calls the API, 200 yes, 404 no, 429 unknown', async () => {

@@ -55,7 +55,8 @@ const ActiveApplication = () => <a className="tag applied" href="#/applications"
 const POSTED = { no: 'no longer posted', unknown: "can't check automatically" };
 
 // Muted note for a posting that is not plainly still posted; nothing when it is.
-export const PostedNote = ({ posting }: { posting: Posting }) => posting.posted === 'yes' ? null : <span className="meta small">{POSTED[posting.posted]}</span>;
+export const PostedNote = ({ posting }: { posting: Posting }) => posting.posted === 'yes' ? null
+    : <span className="meta small">{POSTED[posting.posted]}{posting.postedWhy && ` (${posting.postedWhy})`}</span>;
 
 // What the records say about a company, shown beside its name.
 // A fill run takes about 2 minutes; after 30 the tag is dropped so a failed run doesn't leave it forever.

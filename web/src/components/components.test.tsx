@@ -355,6 +355,11 @@ describe('tags', () => {
         expect(screen.getByText("can't check automatically")).toBeInTheDocument();
     });
 
+    test('PostedNote adds the check\'s reason', () => {
+        render(<PostedNote posting={{ ...p, posted: 'no', postedWhy: 'HTTP 404' }} />);
+        expect(screen.getByText('no longer posted (HTTP 404)')).toBeInTheDocument();
+    });
+
     test('JobTags with an active application to this posting renders an Applied link', () => {
         const app = { id: 'a1', role: 'R', postingId: 'p1', appliedOn: '2026-10-01', outcome: 'applied' } as const;
         wrap(<JobTags company={company({ applications: [app] })} posting={p} kits={[]} />);

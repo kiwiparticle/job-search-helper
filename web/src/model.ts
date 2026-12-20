@@ -60,6 +60,7 @@ export type Posting = {
     posted: 'yes' | 'no' | 'unknown';
     postedCheckedAt: string;
     goneAt?: string;
+    postedWhy?: string; // the check's evidence for no or unknown, e.g. "HTTP 404"
     source: string;
     claude?: Verdict | null;
     codex?: Verdict | null;
