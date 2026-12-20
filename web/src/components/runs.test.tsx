@@ -238,7 +238,9 @@ test('script searches have no models line or Customize button; Run posts their w
     open('/searches');
     const sweep = await card('Sweep job boards');
     expect(sweep).not.toHaveTextContent('Claude');
-    expect(sweep).toHaveTextContent('Script only');
+    expect(sweep).toHaveTextContent('Then triage');
+    expect(sweep).not.toHaveTextContent('Script only');
+    expect(await card('Find boards behind careers pages')).toHaveTextContent('Script only');
     expect(await card('Triage new board roles')).not.toHaveTextContent('Script only');
     expect(within(sweep).queryByRole('button', { name: 'Customize…' })).toBeNull();
     await press('Sweep job boards', 'Run');

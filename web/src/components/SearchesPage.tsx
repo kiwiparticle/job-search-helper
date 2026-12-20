@@ -10,8 +10,8 @@ import { failedSearchers } from '../status';
 import { ActionModal } from './ActionModal';
 import { SourcesTable } from './SourcesTable';
 
-// id, name, what it does, whether models run (and get a picker), whether it's a script with no model at all. When each starts on its own comes from data/schedule.json (UTC), shown in the browser's time zone (scheduleText).
-export const WORKFLOWS: { id: string; label: string; about: string; models: boolean; script?: boolean }[] = [
+// id, name, what it does, whether models run (and get a picker), whether it's a script with no model of its own, and the model step a script starts after it. When each starts on its own comes from data/schedule.json (UTC), shown in the browser's time zone (scheduleText).
+export const WORKFLOWS: { id: string; label: string; about: string; models: boolean; script?: boolean; then?: string }[] = [
     { id: 'daily', label: 'Find new roles', about: 'Models search the web for roles that fit your profile. Finds go to New.', models: true },
     { id: 'tracked', label: 'Review tracked companies', about: 'Judges new roles the sweep found, and checks the careers pages of your leads and applications.', models: true },
     { id: 'links', label: 'Find careers links', about: 'Finds the careers page and job board of companies that have none on file.', models: true },
@@ -19,7 +19,7 @@ export const WORKFLOWS: { id: string; label: string; about: string; models: bool
     { id: 'vertical', label: 'Search by industry', about: 'Each run takes the next industries from your first group, the ones searched longest ago, so each gets a turn. Settings sets how many per run.', models: true },
     { id: 'vertical-preferred', label: 'Search preferred industries', about: 'The same turn-taking, through your Preferred industries instead.', models: true },
     { id: 'reconcile', label: 'Weekly record check', about: 'Checks every company record against its history and flags missing re-checks.', models: true },
-    { id: 'sweep', label: 'Sweep job boards', about: 'Lists new roles from tracked companies\' boards and remote-job feeds.', models: false, script: true },
+    { id: 'sweep', label: 'Sweep job boards', about: 'Lists new roles from tracked companies\' boards and remote-job feeds, then starts Triage new board roles. Roles triage keeps get judged by the next Review tracked companies run.', models: false, script: true, then: 'Then triage' },
     { id: 'resolve', label: 'Find boards behind careers pages', about: 'Reads careers pages for an embedded job board.', models: false, script: true },
     { id: 'find-boards', label: 'Find boards with a browser', about: 'Opens careers pages in a real browser to catch boards the page reader misses.', models: false, script: true },
     { id: 'tune', label: 'Tune search rules', about: 'Suggests edits to your search rules from your skip and save reasons.', models: false },
@@ -117,7 +117,7 @@ function Card({ row, onRun, onOther }: { row: Row; onRun: (row: Row) => Promise<
         <article className={`search-card${last?.failed ? ' failed' : ''}`} aria-labelledby={id}>
             <div className="search-card-head">
                 <h3 id={id}>{row.label}</h3>
-                {row.script && <span className="tag">Script only</span>}
+                {row.script && <span className="tag">{row.then ?? 'Script only'}</span>}
                 {live && <span className="search-live"><span className="pulse" />{live}</span>}
             </div>
             <p className="search-about">{row.about}</p>
