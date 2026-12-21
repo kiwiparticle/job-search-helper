@@ -34,7 +34,7 @@ const gh = {
     getFile: async (f) => ({ text: await readFile(join(data, f), 'utf8'), sha: 'x' }),
     dispatch: async () => {},
 };
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const send = (res, r) => r.text().then((text) => { res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(text); });
 const json = (res, body, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
 
