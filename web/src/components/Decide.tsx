@@ -12,7 +12,7 @@ type DecideKind = 'skip' | 'save';
 export function decideDef(kind: DecideKind, body: Record<string, unknown>, done: string, title: string): ActionDef {
     const verb = kind === 'skip' ? 'Skip' : 'Save';
     return {
-        id: `${kind}Job`, label: verb, tip: title, items: ['job'],
+        id: `${kind}Job`, label: verb, tip: title, items: ['job'], plain: kind === 'skip',
         title: () => `${verb} ${String(body.role ?? 'this job')}`,
         params: [{ kind: 'reasons', name: 'reason', list: kind, into: 'note' }, { kind: 'textarea', name: 'note', label: 'Why? (optional)', max: 120 }],
         submit: `${verb} job`,

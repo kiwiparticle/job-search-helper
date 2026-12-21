@@ -14,7 +14,7 @@ const FILTERS = [['all', 'All'], ['saved', 'Saved'], ['unsaved', 'Not saved']] a
 // A 1-5 score as five marks: bars for fit (with its bucket word when `word`), squares for a fingerprint.
 export const Score = ({ score, square, word }: { score: number | null | undefined; square?: boolean; word?: boolean }) => score == null ? <span className="muted">—</span> : (
     <span className="nowrap">
-        <span className={square ? 'pips sq' : 'pips'} role="img" aria-label={`${score} of 5`}>{[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= score ? 'on' : undefined} />)}</span>
+        <span className={square ? 'pips sq' : `pips pips-${score}`} role="img" aria-label={`${score} of 5`}>{[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= score ? 'on' : undefined} />)}</span>
         {word && <span className="pips-word">{FIT_LABEL[fitIndex(score)].replace(' fit', '')}</span>}
     </span>
 );

@@ -22,6 +22,7 @@ export type ActionDef = {
     id: string;
     label: string | ((ctx: Ctx) => string);
     danger?: boolean;
+    plain?: boolean; // its submit button is not violet: Skip must not look like Apply
     last?: boolean; // the menu shows it after the page's own items
     tip: string;
     items: ItemType[];

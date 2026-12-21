@@ -3,7 +3,7 @@ import { CompanyLink, OutstandingMark } from './CompanyLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { notesOf } from '../../../lib/notes.js';
-import { belowFloor, companyLine, dayText, FIT_LABEL, fitIndex, fingerprintScore, isOutstanding, rowStamp, utcClock } from '../format';
+import { belowFloor, companyLine, dayText, FIT_LABEL, fitIndex, fingerprintScore, isOutstanding, shortPay, utcClock } from '../format';
 import { rescoreCount } from '../../../lib/newQueue.js';
 import { JUDGE_ROLES, RULE_OUT, type ActionDef, type Ctx } from '../actions';
 import { ActionModal } from './ActionModal';
@@ -69,7 +69,7 @@ function LeadBuckets({ group, row, closed, setOpen, isUnread }: { group: Found[]
             <section key={name} className={`bucket bucket-${i}`} aria-label={name}>
                 <Collapsible.Root open={!closed.has(name)} onOpenChange={(o) => setOpen(name, o)}>
                     <h3 className="bucket-head">
-                        <Collapsible.Trigger className="bucket-toggle">{name}{i < 4 && <span className="pips" aria-hidden="true">{[0, 1, 2, 3, 4].map((p) => <i key={p} className={p < 5 - i ? "on" : undefined} />)}</span>}<span className="bucket-n">{rows.length}{unread > 0 && <span className="bucket-unread" title={`${unread} unread`}> ({unread})</span>}</span></Collapsible.Trigger>
+                        <Collapsible.Trigger className="bucket-toggle">{name}{i < 4 && <span className={`pips pips-${5 - i}`} aria-hidden="true">{[0, 1, 2, 3, 4].map((p) => <i key={p} className={p < 5 - i ? "on" : undefined} />)}</span>}<span className="bucket-n">{rows.length}{unread > 0 && <span className="bucket-unread" title={`${unread} unread`}> ({unread})</span>}</span></Collapsible.Trigger>
                     </h3>
                     <Collapsible.Panel><ul className="queue">{rows.map(row)}</ul></Collapsible.Panel>
                 </Collapsible.Root>
@@ -156,7 +156,6 @@ export function NewPage() {
     const { data: companies = [] } = useCompanies();
     const { data: postings = [] } = usePostings();
     const byId = useMemo(() => new Map(postings.map((p) => [p.id, p])), [postings]);
-    const vertical = useVertical();
     // Each saved group with its company record; a group whose company isn't loaded is left out of the list and the ids alike.
     const shown = useMemo(() => {
         const byKey = new Map(companies.map((c) => [c.key, c]));
@@ -321,9 +320,9 @@ export function NewPage() {
             return (
                 <li key={id}>
                     <button type="button" tabIndex={id === selId ? 0 : -1} aria-current={id === selId} onClick={() => select(id)}>
-                        <span className="q-line"><CompanyLink plain className="q-co" company={company} /><span className="muted small nowrap">{dayText((found.item.at ?? '').slice(0, 10))}</span></span>
-                        <span className="q-line"><span className="q-role">{found.item.postingId ? company.jobFlags?.[found.item.postingId]?.role : 'Company'}</span></span>
-                        {note && <span className="q-line"><span className="q-role flag-note">{note}</span></span>}
+                        {found.item.postingId && <span className="q-role">{company.jobFlags?.[found.item.postingId]?.role}</span>}
+                        <span className="q-line"><CompanyLink plain className={found.item.postingId ? 'q-co' : 'q-role'} company={company} /><span className="muted small nowrap">{dayText((found.item.at ?? '').slice(0, 10))}</span></span>
+                        {note && <span className="q-note">{note}</span>}
                     </button>
                 </li>
             );
@@ -333,8 +332,8 @@ export function NewPage() {
             return (
                 <li key={id}>
                     <button type="button" tabIndex={id === selId ? 0 : -1} aria-current={id === selId} onClick={() => select(id)}>
-                        <span className="q-line"><CompanyLink plain className="q-co" company={company} /><span className="muted small nowrap">{dayText((found.item.at ?? '').slice(0, 10))}</span></span>
-                        <span className="q-line"><span className="q-role">{role}</span><KitChip company={company.name} role={role} postingId={found.item.postingId ?? ''} kitStartedAt={company.jobs[found.item.postingId ?? '']?.kitStartedAt} /></span>
+                        <span className="q-role">{role}</span>
+                        <span className="q-line"><CompanyLink plain className="q-co" company={company} /><KitChip company={company.name} role={role} postingId={found.item.postingId ?? ''} kitStartedAt={company.jobs[found.item.postingId ?? '']?.kitStartedAt} /></span>
                     </button>
                 </li>
             );
@@ -345,20 +344,20 @@ export function NewPage() {
             <ContextMenu.Root key={id}>
             <ContextMenu.Trigger className={unread ? 'unread ctx-row' : 'ctx-row'} render={<li />}>
                 <button type="button" tabIndex={id === selId ? 0 : -1} aria-current={id === selId} onClick={() => select(id, posting?.id)}>
-                    <span className="q-line"><CompanyLink plain className="q-co" company={company} /><span className="muted small nowrap">{rowStamp(posting?.firstRun)}</span></span>
+                    {posting && <span className="q-role">{posting.role}</span>}
                     <span className="q-line">
+                        <CompanyLink plain className={posting ? 'q-co' : 'q-role'} company={company} />
                         {posting?.travel && <span className="tag travel" title={posting.travel}>Travel</span>}
                         {posting?.solo && <span className="tag solo">Solo</span>}
-                        <span className="q-role">{posting ? posting.role : company.domain || company.facts.match(/^.*?[.!?](?=\s|$)/)?.[0] || company.facts || 'New company'}</span>
-                        {posting && <span className={belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}><Pay posting={posting} suffix /></span>}
+                        {posting && <span className={`q-pay small num${belowFloor(posting, floor) ? ' low' : /\d/.test(shortPay(posting)) ? '' : ' none'}`}><Pay posting={posting} suffix /></span>}
                     </span>
                     {posting && company.domain && <span className="saved-line">{company.domain}</span>}
-                    {posting && withVertical(vertical.of(company), companyLine(company)) && <span className="saved-line">{withVertical(vertical.of(company), companyLine(company))}</span>}
-                    {posting?.recovery?.state === 'recovered' && <span className="q-line"><span className="muted small">{posting.recovery.reason}</span></span>}
-                    {found.item.watched && <span className="q-line"><span className="q-role muted small">New at a flagged company{posting?.modelSays === 'lead' ? ': lead' : posting?.modelSays === 'pass' ? ': passed' : ': not judged yet'}</span></span>}
-                    {found.item.kind === 'updated' && posting?.update && <span className="q-line"><span className="q-role muted small">Saved · {posting.update.what.join(', ')}</span></span>}
-                    {found.item.kind === 'updated' && posting?.update?.why && <span className="q-line"><span className="muted small">{posting.update.why}</span></span>}
-                    {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-line"><span className="q-role muted small">{posting.feed ? `via ${posting.feed} · ` : ''}Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span></span>}
+                    {!posting && <span className="q-note">{company.domain || company.facts.match(/^.*?[.!?](?=\s|$)/)?.[0] || company.facts || 'New company'}</span>}
+                    {posting?.recovery?.state === 'recovered' && <span className="q-note">{posting.recovery.reason}</span>}
+                    {found.item.watched && <span className="q-note">New at a flagged company{posting?.modelSays === 'lead' ? ': lead' : posting?.modelSays === 'pass' ? ': passed' : ': not judged yet'}</span>}
+                    {found.item.kind === 'updated' && posting?.update && <span className="q-note">Saved · {posting.update.what.join(', ')}</span>}
+                    {found.item.kind === 'updated' && posting?.update?.why && <span className="q-note">{posting.update.why}</span>}
+                    {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-note">{posting.feed ? `via ${posting.feed} · ` : ''}Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span>}
                 </button>
             </ContextMenu.Trigger>
             <ContextMenu.Portal>

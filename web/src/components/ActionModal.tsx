@@ -119,7 +119,7 @@ export function ActionModal({ def, ctx, onClose, onDone, finalFocus }: { def: Ac
                         {shown.some((p) => p.kind === 'searchModels') && fields}
                         {error && <p className="error" role="alert">{error}</p>}
                         <div className="row">
-                            <button type="submit" className="primary" disabled={sending} aria-busy={sending || undefined}>{def.submit}</button>
+                            <button type="submit" className={def.danger ? 'danger' : def.plain ? undefined : 'primary'} disabled={sending} aria-busy={sending || undefined}>{def.submit}</button>
                             <span className="muted small">Ctrl+Enter</span>
                             <button type="button" className="link" onClick={onClose}>Cancel</button>
                         </div>

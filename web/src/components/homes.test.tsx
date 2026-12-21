@@ -488,7 +488,7 @@ test('Unread: first visit marks existing jobs read, a job added later is unread 
     companies = [company()];
     postings = [lead({ firstRun: '2026-11-18-tracked-142633' })];
     const view = wrap(<NewPage />);
-    expect(await screen.findByText('Nov 18')).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector('.queue li')).not.toBeNull());
     expect(document.querySelector('.queue li.unread')).toBeNull();
     view.unmount();
     postings = [...postings.map((p) => ({ ...p, fit: 4 })), lead({ id: 'p2', leadKey: 'k2', role: 'Fresh Role', firstRun: '2026-11-19-tracked-100000', fit: 4 })];
@@ -607,7 +607,7 @@ test('New leads sort into open fit buckets across runs, low fit before not score
     expect(screen.queryByRole('group', { name: 'Run' })).toBeNull();
     expect(screen.queryByRole('button', { name: /untouched/ })).toBeNull();
     // A bucket folds, stays folded on the next visit, and its rows leave the pick order.
-    fireEvent.click(within(screen.getByRole('region', { name: 'Maybe' })).getByRole('button', { name: /^Maybe/ }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Maybe' })).getByRole('button', { name: /^Maybe(?! Role)/ }));
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Maybe' })).queryByText('Maybe Role')).toBeNull());
     expect(JSON.parse(localStorage.getItem('new-closed-fit') ?? '[]')).toEqual(['Maybe']);
     cleanup();
@@ -615,6 +615,26 @@ test('New leads sort into open fit buckets across runs, low fit before not score
     await screen.findByRole('region', { name: 'Strong fit' });
     expect(within(screen.getByRole('region', { name: 'Maybe' })).queryByText('Maybe Role')).toBeNull();
     localStorage.removeItem('new-closed-fit');
+});
+
+test('a lead row reads title, company, pay, then what the company does', async () => {
+    companies = [company({ domain: 'Payroll software', size: '200' })];
+    postings = [lead({ role: 'Lead Role', pay: '$180k - $200k' }), lead({ id: 'p2', leadKey: 'k2', role: 'Quiet Role', pay: '' })];
+    wrap(<NewPage />);
+    const li = await row(/Lead Role/);
+    expect([...li.querySelectorAll('.q-role, .q-co, .q-pay, .saved-line')].map((e) => e.textContent)).toEqual(['Lead Role', companies[0].name, '$180k - $200k', 'Payroll software']);
+    expect((await row(/Quiet Role/)).querySelector('.q-pay')).toHaveClass('none');
+});
+
+test('Skip in its dialog is a plain button; Save is the violet one', async () => {
+    fixture();
+    wrap(<NewPage />, '/new?item=lead:lead:l1');
+    const detail = await screen.findByRole('article', { name: 'Lead Role job' });
+    await userEvent.click(within(detail).getByRole('button', { name: 'Skip this role' }));
+    expect(await screen.findByRole('button', { name: 'Skip job' })).not.toHaveClass('primary');
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(detail).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('button', { name: 'Save job' })).toHaveClass('primary');
 });
 
 test('a reason chip skips with that reason; the Why box takes your own words', async () => {
