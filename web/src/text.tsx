@@ -3,8 +3,8 @@ import Markdown from 'react-markdown';
 import { safeHref } from '../../lib/safe.js';
 import { shortPay } from './format';
 
-export function ExtLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
-    return <a href={safeHref(href) ?? undefined} className={className ? `ext ${className}` : 'ext'} target="_blank" rel="noopener noreferrer">{children} ↗</a>;
+export function ExtLink({ href, className, children, ...rest }: { href: string; className?: string; children: ReactNode; 'data-key'?: string }) {
+    return <a href={safeHref(href) ?? undefined} className={className ? `ext ${className}` : 'ext'} target="_blank" rel="noopener noreferrer" {...rest}>{children} ↗</a>;
 }
 
 // The posting link shown on every row tied to a position; nothing when there's no link.

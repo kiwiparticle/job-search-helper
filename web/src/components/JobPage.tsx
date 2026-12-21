@@ -10,14 +10,14 @@ import { mergedChecks, Scorecard } from './Scorecard';
 import { isSweepRun, useAct, useCompanies, useKits, usePassReasons, usePostings, useReport } from '../data';
 import { nowPass } from '../../../lib/newQueue.js';
 import { FlagButton } from './FlagButton';
-import { Decide } from './Decide';
+import { Decide, skipDone } from './Decide';
 import { ReviewJobButton } from './ReviewJobButton';
 import { ActionsMenu } from './Actions';
 import { ApplyButton, RetryKitButton, useKitStatus } from './ApplyButton';
 import { OpenAction } from './OpenAction';
 import { MARK_APPLIED } from '../actions';
 import type { Application, Check, Company, JobEntry, Posting, RunLead, Verdict } from '../model';
-import { ExtLink, PostingLink, RichText } from '../text';
+import { ExtLink, RichText } from '../text';
 import { safeHref } from '../../../lib/safe.js';
 import { ActionButton } from '../toast';
 import { AskPanel } from './AskPanel';
@@ -111,6 +111,7 @@ export function JobActions({ company, job, review }: { company: Company; job: Jo
     const kit = new URLSearchParams({ company: company.name, role: job.role, postingId: job.id, ...(job.url && { url: job.url }) });
     const state = company.jobs[job.id]?.state;
     // An application for this posting, or an open one for the same role (the same rule as the New queue).
+    const { data: postings = [] } = usePostings();
     const open = Boolean(appliedTo(company, { id: job.id, leadKey: job.leadKey }));
     const applying = state === 'applying' && !open;
     const status = useKitStatus(company.name, job.role, job.id, company.jobs[job.id]?.kitStartedAt);
@@ -129,11 +130,11 @@ export function JobActions({ company, job, review }: { company: Company; job: Jo
                     {/* A kit already made for this job (from Kits): open it; starting another would replace it. */}
                     {!open && (status.state === 'ready' ? <Link className="btn apply-kit-link" to={`/kits/${status.kit}`}>Open kit</Link> : <ApplyButton company={company} job={job} />)}
                     {!open && status.state === 'failed' && <RetryKitButton company={company} job={job} failedUrl={status.url} applying={false} />}
-                    {state !== 'saved' && <Decide kind="save" body={body} done={`Saved ${job.role}.`} title="Keep this job on your list. It shows as Saved.">Save</Decide>}
+                    {state !== 'saved' && <Decide kind="save" body={body} done={`Saved ${job.role}.`} title="Keep this job on your list. It shows as Saved." hotkey="v">Save</Decide>}
                     <FlagButton company={company} job={job} />
                 </>
             )}
-            <Decide kind="skip" body={body} done={`Skipped ${job.role} at ${company.name}.`} title="Hide this one role. The company stays tracked.">Skip this role</Decide>
+            <Decide kind="skip" body={body} done={skipDone(company, job, postings)} title="Hide this one role. The company stays tracked." hotkey="s">Skip this role</Decide>
             <ActionsMenu item="job" ctx={ctx} omit={[...(review ? ['reviewJob'] : []), ...(applying ? ['markApplied'] : [])]}>
                 <Tip text="Draft a resume and cover letter for this job. One model writes, the other critiques."><Menu.Item className="menu-item" render={<Link to={`/kits?${kit}`} />}>Make application kit</Menu.Item></Tip>
             </ActionsMenu>
@@ -298,7 +299,7 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
             )}
             {posting && <Scorecard posting={posting} lead={lead} pending={pending} />}
             <p className="links-row">
-                <PostingLink url={job.url} />
+                {job.url && <ExtLink href={job.url} className="posting" data-key="o">Posting</ExtLink>}
                 <SiteLink company={company} />
                 {safeHref(company.careersUrl) && <ExtLink href={company.careersUrl!}>Careers</ExtLink>}
                 {posting && <PostedNote posting={posting} />}

@@ -35,7 +35,7 @@ export function ApplyButton({ company, job }: { company: Company; job: JobRef })
     const send = () => { setSending(true); act(kitBody(company, job, pieces, note.trim()), `Kit started for ${job.role}. It shows under Applying.`).then((ok) => { setSending(false); if (ok) setOpen(false); }); };
     return (
         <Popover.Root open={open} onOpenChange={setOpen}>
-            <Tip text="Start the application kit. The job moves to Applying."><Popover.Trigger className="primary">Apply</Popover.Trigger></Tip>
+            <Tip text="Start the application kit. The job moves to Applying."><Popover.Trigger className="primary" data-key="a">Apply</Popover.Trigger></Tip>
             <Popover.Portal>
                 <Popover.Positioner className="pop-pos" sideOffset={6} align="end">
                     <Popover.Popup className="menu apply-pop" aria-label="Apply">

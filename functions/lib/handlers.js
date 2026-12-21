@@ -583,7 +583,7 @@ const actions = {
     },
 };
 
-for (const name of ['setStance', 'setLinks', 'setCulture', 'setNote', 'setFlag', 'setSweep', 'setVertical', 'skipJob', 'markApplied', 'setOutcome', 'setStage', 'setNextStep', 'setSendTo', 'deleteApplication', 'addPostingLink',
+for (const name of ['setStance', 'setLinks', 'setCulture', 'setNote', 'setFlag', 'setSweep', 'setVertical', 'skipJob', 'undoJob', 'markApplied', 'setOutcome', 'setStage', 'setNextStep', 'setSendTo', 'deleteApplication', 'addPostingLink',
     'keepCompany', 'applyProposal', 'dismissProposal']) actions[name] = onCompany(O[name]);
 actions.addJob = addJob;
 

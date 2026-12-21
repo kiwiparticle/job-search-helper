@@ -564,3 +564,30 @@ test('job events carry the posting id and the reason, for the Activity page', ()
         { by: 'owner', text: 'Saved Lead', postingId: 'p2', why: undefined },
     ]);
 });
+
+test('undoJob puts back what the last skip or save replaced', () => {
+    const c = co({ jobFlags: { 'key:1': { at: today, role: job.role, leadKey: job.leadKey } } });
+    const before = structuredClone({ jobs: c.jobs, jobFlags: c.jobFlags, stance: c.stance });
+    A.skipJob(c, job);
+    A.undoJob(c, { postingId: 'key:1', state: 'skipped', today });
+    assert.deepEqual({ jobs: c.jobs, jobFlags: c.jobFlags, stance: c.stance }, before);
+    assert.equal(lastEvent(c).text, 'Undid skipping Senior Engineer');
+
+    A.saveJob(c, { ...job, reason: 'Great domain' });
+    const saved = structuredClone(c.jobs);
+    A.skipJob(c, job);
+    A.undoJob(c, { postingId: 'key:1', state: 'skipped', today });
+    assert.deepEqual(c.jobs, saved);
+    assert.equal(c.stance, 'Watching'); // the save set it, not the skip
+});
+
+test('undoJob refuses a second undo, a newer decision and a changed job', () => {
+    const c = co();
+    A.skipJob(c, job);
+    throws(() => A.undoJob(c, { postingId: 'key:1', state: 'saved', today }), 409, /changed since/);
+    A.skipJob(c, { ...job, postingId: 'key:2' });
+    throws(() => A.undoJob(c, { postingId: 'key:1', state: 'skipped', today }), 409, /changed since/);
+    A.undoJob(c, { postingId: 'key:2', state: 'skipped', today });
+    throws(() => A.undoJob(c, { postingId: 'key:2', state: 'skipped', today }), 409, /changed since/);
+    throws(() => A.undoJob(c, { state: 'skipped', today }), 400, /Bad/);
+});

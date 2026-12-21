@@ -353,10 +353,10 @@ main.shell { flex: 1; padding-block: var(--s5) 64px; padding-left: max(32px, env
 .note { max-width: 70ch; color: var(--muted); font-size: 15px; margin: 0 0 var(--s3); }
 .head + .card { margin-bottom: var(--s3); }
 
-/* New: queue on the left, the open record on the right; stacked on phones. */
+/* New: queue on the left, the open record on the right; one at a time below 1200px, where the record would get under 500px. */
 .split { display: grid; grid-template-columns: minmax(320px, 28%) minmax(0, 1fr); gap: var(--s5); align-items: start; }
 .split-list, .split-detail { min-width: 0; display: flex; flex-direction: column; gap: var(--s3); }
-@media (min-width: 900px) {
+@media (min-width: 1200px) {
     /* New fills the window under the bar: the page itself never scrolls, each column does. */
     html:has(.split.fill) { overflow: hidden; }
     html:has(.split.fill) .app { height: 100dvh; }
@@ -366,13 +366,18 @@ main.shell { flex: 1; padding-block: var(--s5) 64px; padding-left: max(32px, env
     .split.fill .split-list, .split.fill .split-detail { overflow-y: auto; min-height: 0; }
     .split.fill .head-line { --pin: 0px; }
 }
-@media (max-width: 899px) {
+@media (max-width: 1199px) {
     .split { grid-template-columns: minmax(0, 1fr); }
     /* New on a phone: the list, or the picked item alone (open=1). */
     .split.fill:not(.split-open) > .split-detail, .split.fill.split-open > .split-list { display: none; }
     .back-to-list { align-self: flex-start; }
 }
-@media (min-width: 900px) { .back-to-list { display: none; } }
+/* The keys New listens for, shown on the buttons they press. The empty string after the slash keeps them out of the button's name. */
+@media (min-width: 1200px) and (hover: hover) {
+    .split.fill [data-key]::after { content: attr(data-key) / ""; margin-left: 6px; font-size: 12px; font-weight: 500; text-transform: uppercase; opacity: .7; }
+}
+.split-detail:focus-visible { outline-offset: -3px; }
+@media (min-width: 1200px) { .back-to-list { display: none; } }
 .queue { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .queue li { border-bottom: 1px solid var(--rule); }
 .queue li > button { display: flex; flex-direction: column; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: var(--s2) var(--s3) var(--s2) var(--s4); font-weight: 400; min-height: 0; gap: 2px; }
@@ -565,6 +570,8 @@ a[target="_blank"]:not(.ext)::after { content: "\00a0\2197"; font-size: 0.85em; 
 .toast-viewport .toast { position: relative; pointer-events: auto; padding-right: 40px; }
 .toast-close { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: inherit; font-size: 20px; line-height: 1; cursor: pointer; opacity: .7; }
 .toast-close:hover { opacity: 1; }
+.toast-undo { min-height: 32px; margin-top: var(--s2); border-color: currentColor; background: transparent; color: inherit; }
+button.toast-undo:hover:not(:disabled) { background: rgb(0 0 0 / 0.1); }
 .toast-viewport .toast h2 { font-size: 16px; line-height: 1.4; font-weight: 400; }
 .dialog-text { margin: 0 0 var(--s4); color: var(--ink-2); }
 
@@ -731,9 +738,16 @@ button.seg-tab:hover:not(:disabled) { background: var(--hover); color: var(--ink
 .notes .note-btn { padding: 0; }
 .notes-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
 .job-note { margin: 0; color: var(--ink-2); max-width: 72ch; }
-@media (max-width: 759px) {
+/* By the card's own width, not the window's: New's pane is much narrower than the page. */
+.detail-card { container: detail / inline-size; }
+@container detail (max-width: 640px) {
+    .scorecard { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .sc-cell:nth-child(3) { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--rule); }
+    .detail-card .job-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@container detail (max-width: 420px) {
     .scorecard { grid-template-columns: minmax(0, 1fr); }
-    .sc-cell + .sc-cell { border-left: 0; border-top: 1px solid var(--rule); }
+    .sc-cell + .sc-cell { grid-column: auto; border-left: 0; border-top: 1px solid var(--rule); }
 }
 /* Phones: no panel around the job, the title first, and the buttons pinned above the bottom bar. */
 @media (max-width: 600px) {
@@ -744,7 +758,8 @@ button.seg-tab:hover:not(:disabled) { background: var(--hover); color: var(--ink
     .detail-card > .job-head > .actions { order: -1; }
     .head-line .row-actions { order: 99; position: sticky; bottom: var(--tabbar-h); z-index: 2; margin: 0 -16px; padding: var(--s3) 16px; background: var(--side); border-top: 1px solid var(--rule); }
     .detail-card .saved-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-    html:has(.detail-card .row-actions) .to-top { bottom: calc(76px + var(--tabbar-h)); }
+    /* The pinned buttons sit where Top would, and wrap to a second row on narrow phones. New's list keeps Top (its closed pane is still in the page). */
+    html:has(.detail-card .row-actions):not(:has(.split.fill:not(.split-open))) .to-top { display: none; }
 }
 
 /* Job pane tabs. The selected tab is underlined in purple. */

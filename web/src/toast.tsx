@@ -3,7 +3,8 @@ import { Toast } from '@base-ui/react/toast';
 import { Tip } from './components/ui';
 import { createContext, useCallback, useContext, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
-const ToastContext = createContext<(msg: string) => void>(() => {});
+type ShowToast = (msg: string, undo?: () => void) => void;
+const ToastContext = createContext<ShowToast>(() => {});
 export const useToast = () => useContext(ToastContext);
 
 // A yes/no question in a dialog. Resolves true on Yes, false on No, Esc or a click outside.
@@ -15,6 +16,7 @@ function ToastList() {
     return toasts.map((t) => (
         <Toast.Root key={t.id} toast={t} className="toast">
             <Toast.Title />
+            {t.actionProps && <Toast.Action className="toast-undo" />}
             <Toast.Close className="toast-close" aria-label="Dismiss">×</Toast.Close>
         </Toast.Root>
     ));
@@ -32,7 +34,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 function Confirms({ children }: { children: ReactNode }) {
     const manager = Toast.useToastManager();
-    const show = useCallback((text: string) => { manager.close(); manager.add({ title: text }); }, [manager]);
+    const show = useCallback<ShowToast>((text, undo) => {
+        manager.close();
+        const id = manager.add({ title: text, ...(undo && { timeout: 10000, actionProps: { children: 'Undo', onClick: () => { manager.close(id); undo(); } } }) });
+    }, [manager]);
     const [ask, setAsk] = useState<{ message: string; answer: (yes: boolean) => void } | null>(null);
     const confirm = useCallback((message: string) => new Promise<boolean>((answer) => setAsk({ message, answer })), []);
     const close = (yes: boolean) => { ask?.answer(yes); setAsk(null); };

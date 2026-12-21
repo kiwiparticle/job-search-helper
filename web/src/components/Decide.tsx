@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ActionDef } from '../actions';
+import type { Company, Posting } from '../model';
 import { ActionModal } from './ActionModal';
 import { Tip } from './ui';
 
@@ -20,15 +21,21 @@ export function decideDef(kind: DecideKind, body: Record<string, unknown>, done:
     };
 }
 
-export function Decide({ kind, body, done, title, className, children }: {
-    kind: DecideKind; body: Record<string, unknown>; done: string; title: string; className?: string; children: string;
+// What Skip's toast says. A second posting of the same role leaves with the first (jobEntry matches by lead key), so say so.
+export function skipDone(company: Company, job: { leadKey: string; role: string }, postings: Posting[]) {
+    const n = postings.filter((p) => p.companyKey === company.key && p.leadKey === job.leadKey && p.posted !== 'no' && (p.wasLead || p.modelSays === '')).length;
+    return `Skipped ${job.role} at ${company.name}${n > 1 ? ` (${n} postings)` : ''}.`;
+}
+
+export function Decide({ kind, body, done, title, className, hotkey, children }: {
+    kind: DecideKind; body: Record<string, unknown>; done: string; title: string; className?: string; hotkey?: string; children: string;
 }) {
     const [open, setOpen] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
     const def = decideDef(kind, body, done, title);
     return (
         <>
-            <Tip text={title}><button ref={trigger} type="button" className={className} onClick={() => setOpen(true)}>{children}</button></Tip>
+            <Tip text={title}><button ref={trigger} type="button" className={className} data-key={hotkey} onClick={() => setOpen(true)}>{children}</button></Tip>
             {open && <ActionModal def={def} ctx={{ company: String(body.company ?? '') }} finalFocus={trigger} onClose={() => setOpen(false)} />}
         </>
     );

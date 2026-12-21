@@ -180,9 +180,10 @@ export function useAct() {
                 return act({ ...body, confirmed: true });
             }
         },
-        onSuccess: (out, { done }) => {
+        onSuccess: (out, { body, done }) => {
             if (out === null) return; // declined: nothing was sent
-            toast(done);
+            const state = body.type === 'skipJob' ? 'skipped' : body.type === 'saveJob' ? 'saved' : null;
+            toast(done, state ? () => mutate({ body: { type: 'undoJob', company: body.company, postingId: body.postingId, state }, done: `Undone. ${body.role} is back.` }) : undefined);
             // A dispatched run can take 10s or more to show on GitHub, and polling stops while the list is empty,
             // so look again a few times. A run that never shows is just not a run (most actions don't start one).
             for (const sec of [4, 10, 20, 40]) window.setTimeout(() => client.invalidateQueries({ queryKey: ['status'] }), sec * 1000);
@@ -198,7 +199,7 @@ export function useAct() {
         // A refused action usually means the page was out of date (404 no such held change, 409 stale): reload so it shows the real state.
         onError: (e) => { toast((e as Error).message); client.invalidateQueries({ queryKey: ['companies'] }); client.invalidateQueries({ queryKey: ['postings'] }); },
     });
-    const { mutateAsync } = mutation;
+    const { mutateAsync, mutate } = mutation;
     // true on success, false on failure or a declined confirm, so callers can close a form only when it worked.
     return useCallback(
         (body: Record<string, unknown>, done: string) => mutateAsync({ body, done }).then((out) => out !== null, () => false),

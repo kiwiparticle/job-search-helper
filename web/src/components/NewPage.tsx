@@ -7,7 +7,7 @@ import { belowFloor, companyLine, dayText, FIT_LABEL, fitIndex, fingerprintScore
 import { rescoreCount } from '../../../lib/newQueue.js';
 import { JUDGE_ROLES, RULE_OUT, type ActionDef, type Ctx } from '../actions';
 import { ActionModal } from './ActionModal';
-import { decideDef } from './Decide';
+import { decideDef, skipDone } from './Decide';
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { OpenAction } from './OpenAction';
 import { useAct, useActiveRuns, useCompanies, useFloor, useMarkRead, useNewQueue, usePostings, useSchedule, useSavedGroups, useSeen, useSeenNew, isUnreadItem } from '../data';
@@ -36,9 +36,14 @@ const GROUPS: [NewItem['kind'], string, string][] = [
     ['proposal', 'Proposals', 'Changes a model proposed when you asked about a company.'],
 ];
 
+// Keys that press the pane's button marked data-key: Apply, saVe, Skip, Open posting.
+const PANE_KEYS = ['a', 'v', 's', 'o'];
+const pickedRow = () => document.querySelector<HTMLElement>('.split-list [aria-current="true"]');
+const focusPicked = () => { const el = pickedRow(); el?.focus({ preventScroll: true }); el?.scrollIntoView?.({ block: 'nearest' }); };
+
 // Below the two-column breakpoint (.split in style.css) the list and the picked item are separate screens:
 // picking pushes `open=1` (the item alone), and Back returns to the list where it was.
-const isNarrow = () => Boolean(window.matchMedia?.('(max-width: 899px)').matches);
+const isNarrow = () => Boolean(window.matchMedia?.('(max-width: 1199px)').matches);
 
 type Found ={ item: NewItem; id: string; company: Company; posting?: Posting };
 
@@ -92,7 +97,7 @@ function SavedBlock({ group, company, byId, selId, select }: { group: SavedGroup
     const line = withVertical(useVertical().of(company), companyLine(company));
     return (
         <section className="saved-co" aria-label={group.company}>
-            <button type="button" className="saved-head" aria-current={head === selId} onClick={() => select(head)}>
+            <button type="button" className="saved-head" tabIndex={head === selId ? 0 : -1} aria-current={head === selId} onClick={() => select(head)}>
                 <span className="q-line"><span className="q-co">{group.company}{isOutstanding(company) && <OutstandingMark />}</span><span className="muted small nowrap">fp {score === null ? '—' : `${score}/5`}</span></span>
                 {company.culture && <span className="saved-line">{company.culture}</span>}
                 {company.domain && <span className="saved-line">{company.domain}</span>}
@@ -104,7 +109,7 @@ function SavedBlock({ group, company, byId, selId, select }: { group: SavedGroup
                     const posting = r.postingRowId ? byId.get(r.postingRowId) : undefined;
                     return (
                         <li key={id}>
-                            <button type="button" aria-current={id === selId} onClick={() => select(id)}>
+                            <button type="button" tabIndex={id === selId ? 0 : -1} aria-current={id === selId} onClick={() => select(id)}>
                                 <span className="q-line">
                                     <span className="q-role">{r.role}{r.flagged && ' ⚑'}</span>
                                     <span className={`small nowrap ${r.move === 'up' ? 'saved-up' : r.move === 'down' ? 'saved-down' : 'saved-fit'}`}>{r.fit == null ? 'fit —' : `fit ${r.fit}`}{r.move === 'up' ? ' ↑' : r.move === 'down' ? ' ↓' : ''}</span>
@@ -220,12 +225,19 @@ export function NewPage() {
     const ids = tabIds(tab);
     // When the picked item leaves the queue (dismissed, saved...), land on the one that took its place in its tab, not the first.
     const lastIds = useRef<string[]>([]);
-    const gone = item ? lastIds.current.indexOf(item) : -1;
-    const selId = item && ids.includes(item) ? item : gone >= 0 && ids.length ? ids[Math.min(gone, ids.length - 1)] : ids[0];
+    const moved = useRef(false); // the pick changed by itself or by key: focus its row once it is drawn
+    const gone = item && !ids.includes(item) ? lastIds.current.indexOf(item) : -1;
+    // A decision can take a second posting of the same role with it, so look for the nearest row still here.
+    const next = gone >= 0 ? lastIds.current.slice(gone + 1).find((id) => ids.includes(id)) ?? lastIds.current.slice(0, gone).findLast((id) => ids.includes(id)) : undefined;
+    // Undo put the last decided item back: pick it again.
+    const decided = useRef('');
+    const back = decided.current && item !== decided.current && ids.includes(decided.current) ? decided.current : undefined;
+    const selId = back ?? (item && ids.includes(item) ? item : next ?? ids[0]);
     const selected = rows.find((r) => r.id === selId);
     useEffect(() => {
-        lastIds.current = ids;
-        lastTab.current = tab;
+        // Keep the last list that held the item until the URL moves on: more renders can land before it does,
+        // and a list without the item would send the pick to the top.
+        if (!item || ids.includes(item)) { lastIds.current = ids; lastTab.current = tab; }
         // On a phone, deciding on the open item (skip, save…) goes back to the list where it was. Once only: renders
         // before the navigation lands would otherwise pick a neighbour and undo it.
         if (open && item && !ids.includes(item) && (leaving.current || gone >= 0)) {
@@ -233,8 +245,11 @@ export function NewPage() {
             return;
         }
         leaving.current = false;
+        if (back) decided.current = '';
+        else if (gone >= 0) decided.current = item!;
         if (item && selId && selId !== item) {
             setParams({ item: selId, ...(open && { open: '1' }) }, { replace: true }); // keep the URL on the new pick
+            if (!isNarrow()) moved.current = true;
         }
     });
     useEffect(() => {
@@ -244,6 +259,35 @@ export function NewPage() {
         seeded.current = true;
         markReadAll('new', all.slice(0, 3000));
     });
+    useEffect(() => {
+        if (!moved.current || item !== selId) return;
+        moved.current = false;
+        focusPicked();
+    });
+    // J/K (or arrows in the list) move the pick; A, V, S and O press the pane's button. Wide only: on a phone a pick opens a screen.
+    const step = useRef<(by: number) => void>(() => {});
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            const el = e.target as HTMLElement;
+            if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isNarrow()) return;
+            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable) return;
+            // An open dialog, popover or menu keeps its keys. Toasts are dialogs too, but non-modal ones.
+            if (document.querySelector('[role="dialog"][data-open]:not([aria-modal="false"]), [role="menu"][data-open], [role="listbox"][data-open]')) return;
+            const key = e.key.toLowerCase();
+            const inRows = el === document.body || Boolean(el.closest('.split-list .queue, .split-list .saved-co'));
+            const by = key === 'j' || (inRows && key === 'arrowdown') ? 1 : key === 'k' || (inRows && key === 'arrowup') ? -1 : 0;
+            if (by) { e.preventDefault(); step.current(by); return; }
+            if (key === 'enter' && inRows && el !== document.body && el.getAttribute('aria-current') === 'true') {
+                e.preventDefault();
+                document.querySelector<HTMLElement>('.split-detail')?.focus();
+                return;
+            }
+            const target = PANE_KEYS.includes(key) && document.querySelector<HTMLElement>(`.split-detail [data-key="${key}"]`);
+            if (target) { e.preventDefault(); target.click(); }
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, []);
     // The dialog a row's right-click menu opened: Skip this role or Rule out its company.
     const [rowAct, setRowAct] = useState<{ def: ActionDef; ctx: Ctx } | null>(null);
     const markRead = (id?: string) => {
@@ -260,6 +304,12 @@ export function NewPage() {
         if (isNarrow()) { pushed.current = true; setParams({ item: id, open: '1' }); }
         else setParams({ item: id }, { replace: true });
     };
+    step.current = (by) => {
+        const id = ids[Math.min(Math.max(ids.indexOf(selId) + by, 0), ids.length - 1)];
+        if (!id || id === selId) return;
+        select(id, rows.find((r) => r.id === id)?.posting?.id);
+        moved.current = true;
+    };
     const markSeen = (found: Found[]) => act({ type: 'markSeen', seen: found.map(goneEntry) }, found.length === 1 ? 'Marked seen.' : `Marked ${found.length} postings seen.`);
     const markUpdatesSeen = (found: Found[]) => act({ type: 'markSeen', seen: found.map(updateEntry) }, found.length === 1 ? 'Marked seen.' : `Marked ${found.length} updates seen.`);
 
@@ -270,7 +320,7 @@ export function NewPage() {
             const note = (notesOf(company, found.item.postingId) as { text: string }[]).at(-1)?.text;
             return (
                 <li key={id}>
-                    <button type="button" aria-current={id === selId} onClick={() => select(id)}>
+                    <button type="button" tabIndex={id === selId ? 0 : -1} aria-current={id === selId} onClick={() => select(id)}>
                         <span className="q-line"><CompanyLink plain className="q-co" company={company} /><span className="muted small nowrap">{dayText((found.item.at ?? '').slice(0, 10))}</span></span>
                         <span className="q-line"><span className="q-role">{found.item.postingId ? company.jobFlags?.[found.item.postingId]?.role : 'Company'}</span></span>
                         {note && <span className="q-line"><span className="q-role flag-note">{note}</span></span>}
@@ -282,7 +332,7 @@ export function NewPage() {
             const role = company.jobs[found.item.postingId ?? '']?.role ?? posting?.role ?? '';
             return (
                 <li key={id}>
-                    <button type="button" aria-current={id === selId} onClick={() => select(id)}>
+                    <button type="button" tabIndex={id === selId ? 0 : -1} aria-current={id === selId} onClick={() => select(id)}>
                         <span className="q-line"><CompanyLink plain className="q-co" company={company} /><span className="muted small nowrap">{dayText((found.item.at ?? '').slice(0, 10))}</span></span>
                         <span className="q-line"><span className="q-role">{role}</span><KitChip company={company.name} role={role} postingId={found.item.postingId ?? ''} kitStartedAt={company.jobs[found.item.postingId ?? '']?.kitStartedAt} /></span>
                     </button>
@@ -290,11 +340,11 @@ export function NewPage() {
             );
         }
         const unread = isUnread(found);
-        const skip = posting && decideDef('skip', { company: company.name, postingId: posting.id, leadKey: posting.leadKey, role: posting.role, url: posting.url }, `Skipped ${posting.role} at ${company.name}.`, 'Hide this one role. The company stays tracked.');
+        const skip = posting && decideDef('skip', { company: company.name, postingId: posting.id, leadKey: posting.leadKey, role: posting.role, url: posting.url }, skipDone(company, posting, postings), 'Hide this one role. The company stays tracked.');
         return (
             <ContextMenu.Root key={id}>
             <ContextMenu.Trigger className={unread ? 'unread ctx-row' : 'ctx-row'} render={<li />}>
-                <button type="button" aria-current={id === selId} onClick={() => select(id, posting?.id)}>
+                <button type="button" tabIndex={id === selId ? 0 : -1} aria-current={id === selId} onClick={() => select(id, posting?.id)}>
                     <span className="q-line"><CompanyLink plain className="q-co" company={company} /><span className="muted small nowrap">{rowStamp(posting?.firstRun)}</span></span>
                     <span className="q-line">
                         {posting?.travel && <span className="tag travel" title={posting.travel}>Travel</span>}
@@ -390,7 +440,7 @@ export function NewPage() {
                         </Tabs.Root>
                     </div>
                     {rowAct && <ActionModal def={rowAct.def} ctx={rowAct.ctx} onClose={() => setRowAct(null)} />}
-                    <div className="split-detail" key={selId}>
+                    <div className="split-detail" key={selId} tabIndex={-1} role="region" aria-label="Picked item">
                         <button type="button" className="link link-action back-to-list" onClick={backToList}>← Back to the list</button>
                         {panel()}
                     </div>

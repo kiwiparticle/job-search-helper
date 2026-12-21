@@ -857,3 +857,99 @@ test('Passed highlights borderline roles without reversing an owner skip', async
     expect(screen.queryByText('Skipped job')).not.toBeInTheDocument();
     expect(posts).toEqual([]);
 });
+
+// Five leads at five companies; a POST answers with the rows it wrote, as the server does.
+const five = (twin = false) => {
+    const names = ['Aa', 'Bb', 'Cc', 'Dd', 'Ee'];
+    companies = names.map((n) => company({ name: `${n} Co`, key: n.toLowerCase() }));
+    postings = names.map((n) => lead({ id: `p-${n}`, companyKey: n.toLowerCase(), leadKey: n, role: `${n} Role`, url: `https://x.example/${n}` }));
+    if (twin) postings.push(lead({ id: 'p-Cc2', companyKey: 'cc', leadKey: 'Cc', role: 'Cc Role', url: 'https://x.example/Cc2' }));
+    const base = fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+        const body = init?.method === 'POST' ? JSON.parse(String(init.body)) : null;
+        if (!['skipJob', 'undoJob'].includes(body?.type)) return base(url, init);
+        posts.push(body);
+        companies = companies.map((c) => c.name !== body.company ? c : { ...c, jobs: body.type === 'undoJob' ? {} : { [body.postingId]: { state: 'skipped', role: body.role, leadKey: body.leadKey, at: '' } } });
+        const record = companies.find((c) => c.name === body.company)!;
+        return new Response(JSON.stringify({ ok: true, written: [{ table: 'companies', id: record.key, record }] }));
+    }));
+};
+const picked = () => document.querySelector('.split-list [aria-current="true"]')?.textContent ?? '';
+const skipPicked = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip this role' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Not remote' }));
+};
+
+test('New: after a skip the next lead is picked and focused, not the first', async () => {
+    five();
+    wrap(<NewPage />, '/new?item=lead:cc:p-Cc');
+    await screen.findByRole('article', { name: 'Cc Role job' });
+    await skipPicked();
+    await waitFor(() => expect(picked()).toMatch(/Dd Role/));
+    await new Promise((r) => setTimeout(r, 100)); // later renders must not move it
+    expect(picked()).toMatch(/Dd Role/);
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Dd Role'));
+});
+
+test('New: skipping the last lead picks the one before it', async () => {
+    five();
+    wrap(<NewPage />, '/new?item=lead:ee:p-Ee');
+    await screen.findByRole('article', { name: 'Ee Role job' });
+    await skipPicked();
+    await waitFor(() => expect(picked()).toMatch(/Dd Role/));
+});
+
+test('New: a skip that takes a second posting with it says so', async () => {
+    five(true);
+    wrap(<NewPage />, '/new?item=lead:cc:p-Cc');
+    await screen.findByRole('article', { name: 'Cc Role job' });
+    await skipPicked();
+    expect(await screen.findByText('Skipped Cc Role at Cc Co (2 postings).')).toBeInTheDocument();
+    await waitFor(() => expect(picked()).toMatch(/Dd Role/));
+});
+
+test('New: Undo on the skip toast brings the lead back and picks it', async () => {
+    five();
+    wrap(<NewPage />, '/new?item=lead:cc:p-Cc');
+    await screen.findByRole('article', { name: 'Cc Role job' });
+    await skipPicked();
+    await waitFor(() => expect(picked()).toMatch(/Dd Role/));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(posts.at(-1)).toEqual({ type: 'undoJob', company: 'Cc Co', postingId: 'p-Cc', state: 'skipped' }));
+    await waitFor(() => expect(picked()).toMatch(/Cc Role/));
+    expect(await screen.findByText('Undone. Cc Role is back.')).toBeInTheDocument();
+});
+
+test('New: J and K move the pick, S, V and A open the pane\'s dialogs, and typing is left alone', async () => {
+    five();
+    wrap(<NewPage />);
+    await screen.findByRole('article', { name: 'Aa Role job' });
+    await userEvent.keyboard('j');
+    await waitFor(() => expect(picked()).toMatch(/Bb Role/));
+    await userEvent.keyboard('{ArrowDown}');
+    await waitFor(() => expect(picked()).toMatch(/Cc Role/));
+    await userEvent.keyboard('k');
+    await waitFor(() => expect(picked()).toMatch(/Bb Role/));
+    expect(document.querySelectorAll('.queue li > button[tabindex="0"]')).toHaveLength(1);
+    await userEvent.keyboard('s');
+    const skip = await screen.findByRole('dialog', { name: 'Skip Bb Role' });
+    await userEvent.type(within(skip).getByLabelText('Why? (optional)'), 'jks');
+    expect(within(skip).getByLabelText('Why? (optional)')).toHaveValue('jks');
+    expect(picked()).toMatch(/Bb Role/);
+    fireEvent.click(within(skip).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Skip Bb Role' })).toBeNull());
+    await userEvent.keyboard('v');
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Save Bb Role' })).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Save Bb Role' })).toBeNull());
+    await userEvent.keyboard('a');
+    expect(await screen.findByRole('dialog', { name: 'Apply' })).toBeInTheDocument();
+});
+
+test('New: Enter on the picked row moves focus to the pane', async () => {
+    five();
+    wrap(<NewPage />);
+    const el = await screen.findByRole('button', { name: /Aa Role/ });
+    el.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(document.activeElement).toHaveClass('split-detail');
+});
