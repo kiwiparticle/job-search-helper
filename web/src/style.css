@@ -1,14 +1,14 @@
 :root {
     color-scheme: dark;
-    --ground: #0B0D0E;
-    --surface: #1B1F21;
-    --ink: #F6F7F5;
-    --ink-2: #DADDDA;
-    --muted: #B3B9B7;
-    --rule: #3A4044;
-    --rule-strong: #596167;
-    --side: #121517; /* the sidebar, a step lighter than the ground */
-    --head-fill: #24292B;
+    --ground: #101213;
+    --surface: #1E2224;
+    --ink: #F0F1EE;
+    --ink-2: #D2D5D2;
+    --muted: #ABB1AF;
+    --rule: #363B3F;
+    --rule-strong: #50575C;
+    --side: #16191B; /* the sidebar, a step lighter than the ground */
+    --head-fill: #262A2D;
     --control: #2B2F32; /* buttons, chips, dropdowns */
     --control-hover: #353A3E;
     --control-edge: #70777D;
@@ -27,7 +27,7 @@
     --sec-setup: #EBA3CB;
     --bad: #E5736B;
     --on-action: #120B2B; /* text on --action and on --ok / --amber-ink fills */
-    --on-ink: #0B0D0E; /* text on --ink fills (pressed chip, toast) */
+    --on-ink: #101213; /* text on --ink fills (pressed chip, toast) */
     --font-head: "IBM Plex Sans Condensed", "IBM Plex Sans Variable", system-ui, sans-serif; /* headings and big figures */
     --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
     --tabbar-h: 0px; /* the phone bottom bar; fixed things sit above it */
