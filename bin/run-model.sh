@@ -11,7 +11,7 @@ reason=$(dirname "$status")/reason.txt
 rm -f "$reason"
 repo=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$out"
-log="$out/log-$model.txt"
+log="$out/log-$model.txt"; usage_from=$log
 info=$(node "$repo/bin/model-info.js" "$model") || { echo "unknown or disabled model $model" >&2; echo failed >"$status"; exit 0; }
 IFS=$'\t' read -r runner mname ctx instr <<<"$info"
 # model-info writes - for an empty field: a tab is IFS whitespace and would collapse empty fields.
@@ -61,13 +61,31 @@ case $runner in
     # Auto-compact at CLAUDE_COMPACT_WINDOW tokens (140k) so a long search stops re-reading 250k+ on every call;
     # candidates are saved one file each as they're screened (merged below), so a compaction loses none.
     # Page fetches run in web-fetch subagents; on Haiku they cost a fraction (they were ~half a Sonnet search's usage).
-    printf '%s' "$prompt" | (cd "$repo" && CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CODE_SUBAGENT_MODEL=${CLAUDE_SUBAGENT_MODEL:-haiku} \
+    # claude_cli <timeout> <log> [extra args]: the prompt comes in on stdin.
+    claude_cli() {
+      local limit=$1 to=$2; shift 2
+      (cd "$repo" && CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CODE_SUBAGENT_MODEL=${CLAUDE_SUBAGENT_MODEL:-haiku} \
       CLAUDE_CODE_AUTO_COMPACT_WINDOW=${CLAUDE_COMPACT_WINDOW:-140000} \
-      timeout 50m claude -p ${mname:+--model "$mname"} --output-format json --effort medium --setting-sources project --strict-mcp-config \
+      timeout "$limit" claude -p ${mname:+--model "$mname"} "$@" --output-format json --effort medium --setting-sources project --strict-mcp-config \
       --allowedTools "${web}Read,Write,Edit,Bash(grep:*),Bash(ls:*),Bash(cat:*),Bash(sed:*),Bash(head:*),Bash(wc:*),Bash(mkdir:*),Bash(cd:*),Bash($repo/bin/page-count.sh:*)" \
       ${NO_WEB:+--disallowedTools "WebSearch,WebFetch"} \
-      --add-dir "$out" "$scratch") >"$log" 2>&1
-    rc=$? ;;
+      --add-dir "$out" "$scratch") >"$to" 2>&1
+    }
+    printf '%s' "$prompt" | claude_cli 50m "$log"
+    rc=$?
+    # One rewrite of thin write-ups, in the same session. Whatever happens to it, the search itself still counts as done.
+    if [ $rc -eq 0 ] && [ "$(basename "$prompt_file")" = search.md ]; then
+      again=$(node "$repo/bin/thin-reviews.js" "$out")
+      sid=$(grep -o '"session_id":"[A-Za-z0-9-]*"' "$log" | tail -n 1 | cut -d'"' -f4)
+      if [ -n "$again" ] && [ -n "$sid" ] && cp -r "$out/candidates" "$scratch/first"; then
+        redone=failed
+        printf '%s' "$again" | claude_cli 15m "$out/log-$model-rewrite.txt" --resume "$sid" && redone=ok
+        node "$repo/bin/thin-reviews.js" "$out" "$scratch/first"
+        # A resumed session reports its totals from the start (checked on claude 2.1.353), so this log covers both.
+        [ $redone = ok ] && usage_from=$out/log-$model-rewrite.txt
+        echo "$model rewrite of thin write-ups: $redone"
+      fi
+    fi ;;
   codex)
     # --search is a top-level flag; it must come before `exec`.
     # ponytail: NO_WEB covers claude and codex only; opencode and agy keep their web tools (local re-check is rare).
@@ -131,7 +149,7 @@ esac
 # opencode's words when a permission rule stops a write: the run "finishes" with nothing saved.
 grep -q "prevents you from using this specific tool call" "$log" 2>/dev/null && [ ! -f "$out/candidates.json" ] && echo "file writes were blocked by its permissions, so it saved nothing" >"$reason"
 # One line of what this run used for the usage page (lib/modelUsage.js); a failure here never fails the run.
-node "$repo/bin/log-usage.js" "$runner" "$model" "$task" "$log" "$(cat "$status")" "$start" 2>/dev/null || true
+node "$repo/bin/log-usage.js" "$runner" "$model" "$task" "$usage_from" "$(cat "$status")" "$start" 2>/dev/null || true
 echo "$model rc=$rc status=$(cat "$status")"
 exit 0
 }

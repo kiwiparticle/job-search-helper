@@ -103,13 +103,13 @@ test('prepare tracked: swept companies leave the model pool', async () => {
     assert.deepEqual(ctx.rotation, ['Classgrove.world', 'Aimwell', 'Brindle Health']);
 });
 
-test('prepare tracked: a company with over 30 roles is queued with 30 assigned and the remainder retained', async () => {
+test('prepare tracked: a company with over 10 roles is queued with 10 assigned and the remainder retained', async () => {
     const r = await withBoard();
     const runDir = join(r, 'runs', '2026-11-13-tracked');
     const jobs = Array.from({ length: 31 }, (_, i) => ({ id: 100 + i, title: `Senior Engineer ${i}`, absolute_url: `https://boards.greenhouse.io/ostrander/jobs/${100 + i}` }));
     await prepareRun(db, r, runDir, 'tracked', '2026-11-13', undefined, { ...sweepNet, fetchImpl: async () => new Response(JSON.stringify({ jobs })) });
     const ctx = JSON.parse(readFileSync(join(runDir, 'context.json'), 'utf8'));
-    assert.equal(ctx.sweep.flatMap(e => e.roles).length,30);
+    assert.equal(ctx.sweep.flatMap(e => e.roles).length,10);
     assert.equal(ctx.queuedRoles,31);
     assert.deepEqual(ctx.skippedLarge, []);
     assert.deepEqual(ctx.swept, ['Ostrander']);

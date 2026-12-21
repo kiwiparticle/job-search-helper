@@ -122,7 +122,7 @@ test('a vertical run may carry a topic; other workflows and bad topics are refus
     const g2 = fakeGithub({});
     await handleAction({ type: 'run', workflow: 'tracked', sweepRoles: 10, chain: true }, deps(g2));
     assert.deepEqual(g2.calls.dispatches, [{ workflow: 'search.yml', inputs: { workflow: 'tracked', sweep_roles: '10', chain: '29' } }]);
-    assert.equal((await handleAction({ type: 'run', workflow: 'tracked', sweepRoles: 31 }, deps(g2))).status, 400);
+    assert.equal((await handleAction({ type: 'run', workflow: 'tracked', sweepRoles: 11 }, deps(g2))).status, 400);
     assert.equal((await handleAction({ type: 'run', workflow: 'daily', sweepRoles: 5 }, deps(g2))).status, 400);
     assert.equal((await handleAction({ type: 'run', workflow: 'daily', topic: 'x' }, deps(gh))).status, 400);
     assert.equal((await handleAction({ type: 'run', workflow: 'vertical', topic: 'x'.repeat(3001) }, deps(gh))).status, 400);

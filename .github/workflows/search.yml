@@ -20,7 +20,7 @@ on:
       job_url:
         required: false
       sweep_roles:
-        description: Tracked run only, how many unjudged board roles to judge (1-30, default 30)
+        description: Tracked run only, how many unjudged board roles to judge (1-10, default 10)
         required: false
       chain:
         description: Tracked run only, how many more batches to start after this one while unjudged roles remain

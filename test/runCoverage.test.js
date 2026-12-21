@@ -24,18 +24,18 @@ const context=dir=>JSON.parse(readFileSync(join(dir,'context.json'),'utf8'));
 test('large board omissions stay unreviewed, get attempt dates, export, and rotate on next run',async t=>{
  const {root,db,dir}=await setup(t);await prepareRun(db,root,dir,'tracked','2026-11-18',at,{...net,executionId:'1'});
  assert.equal((await loadAll(db,'postings')).length,0,'setup is read only');
- assert.equal(context(dir).sweep.flatMap(e=>e.roles).length,30);
+ assert.equal(context(dir).sweep.flatMap(e=>e.roles).length,10);
  output(dir);await finishRun(db,root,dir,at);
  const ps=(await loadAll(db,'postings')).map(r=>r.record);
  assert.equal(ps.length,35);assert.ok(ps.every(p=>p.modelSays===''));
- assert.equal(ps.filter(p=>p.screening?.lastTriedAt===at).length,30);
+ assert.equal(ps.filter(p=>p.screening?.lastTriedAt===at).length,10);
  await exportData(db,root);assert.match(readFileSync(join(root,'data','postings.jsonl'),'utf8'),/lastTriedAt/);
  // Title triage keeps them all, so the next tracked run may judge them (stored swept roles wait for triage).
  await writeRows(db,{postings:(await loadAll(db,'postings')).map(r=>({id:r.id,version:r.version,record:{...r.record,triage:{by:'claude',at,keep:true}}}))});
  const next=join(root,'runs','2026-11-25-tracked-100000');await prepareRun(db,root,next,'tracked','2026-11-25','2026-11-25T10:00:00.000Z',{...net,executionId:'2'});
  const ids=context(next).sweep.flatMap(e=>e.roles).map(r=>r.id);
  const untried=ps.filter(p=>!p.screening).map(p=>p.id);
- assert.deepEqual(ids.slice(0,5).sort(),untried.sort());
+ assert.equal(ids.length,10);assert.ok(ids.every(id=>untried.includes(id)),'roles not tried yet go first');
 });
 test('failed model jobs still record attempts only when finish commits; retries do not repeat writes',async t=>{
  const {root,db,dir}=await setup(t);await prepareRun(db,root,dir,'tracked','2026-11-18',at,{...net,executionId:'1'});output(dir,'failed');
@@ -112,7 +112,7 @@ test('API failure stays visible and due even when a model reports its fallback c
  const c=(await loadAll(db,'companies'))[0].record;assert.equal(c.monitoring.lastBoardVerifiedAt,undefined);assert.equal(c.monitoring.lastBoardReportedAt,at);
 });
 
-test('30 role screens plus 15 manual discoveries preserve every excess role',async t=>{
+test('10 role screens plus 15 manual discoveries preserve every excess role',async t=>{
  const {root,db,dir}=await setup(t);
  const manual={...blankCompany('Manual'),stance:'Watching',careersUrl:'https://manual.example/jobs'};
  await writeRows(db,{companies:[{id:manual.key,version:null,record:manual}]});
@@ -122,7 +122,7 @@ test('30 role screens plus 15 manual discoveries preserve every excess role',asy
  const pending=Array.from({length:15},(_,i)=>({company:'Manual',kind:'role',role:`Software Engineer ${i}`,url:`https://manual.example/jobs/${i}`}));
  for(const m of ['claude','codex']) {writeFileSync(join(dir,m,'candidates.json'),JSON.stringify(candidates));writeFileSync(join(dir,m,'pending.json'),JSON.stringify(pending));}
  const report=await finishRun(db,root,dir,at);const posts=(await loadAll(db,'postings')).map(r=>r.record);
- assert.equal(posts.length,50);assert.equal(posts.filter(p=>p.modelSays==='lead').length,30);assert.equal(posts.filter(p=>p.modelSays==='').length,20);assert.match(report.notes.join(' '),/20 roles remain unreviewed/);
+ assert.equal(posts.length,50);assert.equal(posts.filter(p=>p.modelSays==='lead').length,10);assert.equal(posts.filter(p=>p.modelSays==='').length,40);assert.match(report.notes.join(' '),/40 roles remain unreviewed/);
 });
 test('mixed-class capacity overflow reports missed daily and weekly coverage separately',async t=>{
  const {root,db,dir}=await setup(t,{jobsUrl:''});

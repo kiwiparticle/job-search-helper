@@ -29,7 +29,7 @@ function setup(t, { opencode = 'echo ok', swap = 'exit 0', agy = 'echo ok', clau
     mkdirSync(join(root, 'data'));
     mkdirSync(join(root, 'stubs'));
     cpSync(join(src, 'lib'), join(root, 'lib'), { recursive: true });
-    for (const f of ['run-model.sh', 'merge-candidates.js', 'model-info.js', 'opencode-config.js', 'agy-policy.js', 'agy-run.sh', 'fill-prompt.js', 'log-usage.js']) cpSync(join(src, 'bin', f), join(root, 'bin', f));
+    for (const f of ['run-model.sh', 'merge-candidates.js', 'thin-reviews.js', 'model-info.js', 'opencode-config.js', 'agy-policy.js', 'agy-run.sh', 'fill-prompt.js', 'log-usage.js']) cpSync(join(src, 'bin', f), join(root, 'bin', f));
     writeFileSync(join(root, 'data/models.json'), JSON.stringify(models));
     writeFileSync(join(root, 'data/profile.json'), JSON.stringify({ who: 'a tester' }));
     writeFileSync(join(root, 'prompt.md'), 'hello {{OUT}}');
@@ -42,8 +42,8 @@ function setup(t, { opencode = 'echo ok', swap = 'exit 0', agy = 'echo ok', clau
     stub(st, 'flock', `echo "flock $*" >>"${calls}"; shift 3; exec "$@"`);
     stub(st, 'swap', `echo "swap $*" >>"${calls}"\n${swap}`);
     const out = join(root, 'out');
-    const go = (id, { outDir = out, env = {} } = {}) => {
-        const r = spawnSync(join(root, 'bin/run-model.sh'), [id, join(root, 'prompt.md'), outDir], {
+    const go = (id, { outDir = out, env = {}, prompt = 'prompt.md' } = {}) => {
+        const r = spawnSync(join(root, 'bin/run-model.sh'), [id, join(root, prompt), outDir], {
             cwd: root, encoding: 'utf8',
             env: { PATH: `${st}:${process.env.PATH}`, SWAP_MODEL_BIN: join(st, 'swap'), AGY_POLL: '0.2', JOB_SEARCH_USAGE_LOG: join(root, 'usage.jsonl'), ...env },
         });
@@ -332,4 +332,61 @@ test('every prompt says relative paths are in the repo root', (t) => {
     const s = setup(t, { claude: `cat >"${seen}"` });
     s.go('claude');
     assert.ok(readFileSync(seen, 'utf8').includes(`are in the repo root, ${s.root}, your working directory`));
+});
+
+// A claude stub that saves the given candidate files, then runs `rewrite` when it is resumed.
+const review = (company, text, extra = {}) => ({ company, role: 'Dev', verdict: 'Human review needed', fit: 3, assessment: { for: [text] }, ...extra });
+const LONG = 'A full sentence with its evidence. '.repeat(12);
+function searchSetup(t, files, rewrite, { sid = true } = {}) {
+    const s = setup(t);
+    writeFileSync(join(s.root, 'search.md'), 'search {{OUT}}');
+    const c = join(s.root, 'out/candidates');
+    const save = (o) => Object.entries(o).map(([f, v]) => `cat >"${c}/${f}" <<'EOF'\n${typeof v === 'string' ? v : JSON.stringify(v)}\nEOF`).join('\n');
+    stub(join(s.root, 'stubs'), 'claude', `echo "claude $*" >>"${s.root}/calls.txt"; cat >"${s.root}/stdin-$(grep -c '^claude' "${s.root}/calls.txt").txt"
+case "$*" in *--resume*) ${typeof rewrite === 'string' ? rewrite : `${save(rewrite)}\n`} ;; *) mkdir -p "${c}"
+${save(files)}
+echo '{"type":"result"${sid ? ',"session_id":"abc-123"' : ''},"total_cost_usd":0.5,"modelUsage":{}}' ;; esac`);
+    return { ...s, run: (env = {}) => s.go('claude', { prompt: 'search.md', env: { WORKFLOW: 'tracked', ...env } }), got: () => JSON.parse(readFileSync(join(s.root, 'out/candidates.json'), 'utf8')) };
+}
+const resumes = (x) => x.log.split('\n').filter((l) => l.includes('--resume')).length;
+
+test('a thin write-up goes back to the same claude session once; only that file changes', (t) => {
+    const s = searchSetup(t,
+        { 'thin.json': review('Thin', 'Remote full-stack.'), 'full.json': review('Full', LONG), 'skip.json': review('Skipped', 'On-site.', { verdict: 'Skip' }) },
+        { 'thin.json': review('Thin', LONG), 'full.json': review('Full', 'clobbered') });
+    const sh = join(s.root, 'stubs/claude');
+    writeFileSync(sh, `${readFileSync(sh, 'utf8')}\ncase "$*" in *--resume*) echo '{"type":"result","total_cost_usd":0.7,"modelUsage":{}}' ;; esac\n`);
+    const x = s.run();
+    assert.equal(x.status, 'ok');
+    assert.equal(resumes(x), 1);
+    assert.match(x.log, /--resume abc-123/);
+    const asked = readFileSync(join(s.root, 'stdin-2.txt'), 'utf8');
+    assert.match(asked, /thin\.json/);
+    assert.doesNotMatch(asked, /full\.json|skip\.json/);
+    const by = Object.fromEntries(s.got().map((c) => [c.company, c.assessment.for[0]]));
+    assert.deepEqual(by, { Thin: LONG, Full: LONG, Skipped: 'On-site.' });
+    assert.deepEqual(readFileSync(join(s.root, 'usage.jsonl'), 'utf8').trim().split('\n').map((l) => { const r = JSON.parse(l); return [r.task, r.costUSD]; }), [['search/tracked', 0.7]]); // the resumed total, once
+});
+
+test('a rewrite that breaks, shrinks, deletes or renames a review keeps the first one, and still counts as ok', (t) => {
+    const first = Object.fromEntries(['a', 'b', 'c', 'd'].map((k) => [`${k}.json`, review(k, 'Remote full-stack.')]));
+    const s = searchSetup(t, first, { 'a.json': '{ broken', 'b.json': review('b', 'x'), 'c.json': review('Other Co', LONG) });
+    const sh = join(s.root, 'stubs/claude');
+    writeFileSync(sh, `${readFileSync(sh, 'utf8')}\ncase "$*" in *--resume*) rm "${s.root}/out/candidates/d.json"; echo "hit your usage limit"; exit 1 ;; esac\n`);
+    const x = s.run();
+    assert.equal(x.status, 'ok');
+    assert.equal(existsSync(join(x.out, 'reason.txt')), false);
+    assert.deepEqual(s.got().map((c) => [c.company, c.assessment.for[0]]).sort(), ['a', 'b', 'c', 'd'].map((k) => [k, 'Remote full-stack.']));
+});
+
+test('no rewrite when every review is full, the search failed, no session id was printed, or it is not a search', (t) => {
+    const thin = { 'thin.json': review('Thin', 'Remote.') };
+    assert.equal(resumes(searchSetup(t, { 'full.json': review('Full', LONG) }, 'true').run()), 0);
+    assert.equal(resumes(searchSetup(t, thin, 'true', { sid: false }).run()), 0);
+    const other = searchSetup(t, thin, 'true');
+    assert.equal(resumes(other.go('claude')), 0);
+    const failed = searchSetup(t, thin, 'true');
+    const sh = join(failed.root, 'stubs/claude');
+    writeFileSync(sh, `${readFileSync(sh, 'utf8')}\nexit 1\n`);
+    assert.equal(resumes(failed.run()), 0);
 });

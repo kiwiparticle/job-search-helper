@@ -235,7 +235,7 @@ export const JUDGE_ROLES: ActionDef = {
     title: () => 'Judge board roles',
     submit: 'Start',
     params: [
-        { kind: 'choice', name: 'count', label: 'How many', default: String(JUDGE_BATCH), options: [{ value: '10', label: '10' }, { value: '20', label: '20' }, { value: '30', label: '30' }, { value: 'all', label: `All, in batches of ${JUDGE_BATCH} until none are left` }] },
+        { kind: 'choice', name: 'count', label: 'How many', default: String(JUDGE_BATCH), options: [{ value: String(JUDGE_BATCH), label: String(JUDGE_BATCH) }, { value: 'all', label: `All, in batches of ${JUDGE_BATCH} until none are left` }] },
         { kind: 'searchModels' },
     ],
     body: (_c, v, pick) => ({ type: 'run', workflow: 'tracked', sweepRoles: v.count === 'all' ? JUDGE_BATCH : Number(v.count), ...(v.count === 'all' && { chain: true }), ...pick }),

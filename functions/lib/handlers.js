@@ -8,7 +8,7 @@ import { blankCompany, needsCultureFill } from '../../lib/companies.js';
 import { loadThread } from '../../lib/askThreads.js';
 import { getKit } from '../../lib/kits.js';
 import { postingId } from '../../lib/postingId.js';
-import { CHAIN_BATCHES } from '../../lib/chain.js';
+import { CHAIN_BATCHES, JUDGE_BATCH } from '../../lib/chain.js';
 import { registryText, setEnabled } from '../../lib/modelsText.js';
 import { SETTINGS, applySettings } from '../../lib/settings.js';
 import { markSeen } from './seen.js';
@@ -252,7 +252,7 @@ const actions = {
         if (badModels) return badModels;
         // How many unjudged roles a tracked run judges; chain starts follow-up batches (CHAIN_BATCHES at most) until none are left.
         if ((b.sweepRoles != null || b.chain != null) && b.workflow !== 'tracked') return bad('sweepRoles only fits a tracked run');
-        if (b.sweepRoles != null && !(Number.isInteger(b.sweepRoles) && b.sweepRoles >= 1 && b.sweepRoles <= 30)) return bad('bad sweepRoles');
+        if (b.sweepRoles != null && !(Number.isInteger(b.sweepRoles) && b.sweepRoles >= 1 && b.sweepRoles <= JUDGE_BATCH)) return bad('bad sweepRoles');
         if (b.workflow === SWEEP) { await gh.dispatch('sweep.yml', {}); return json(202, { ok: true }); }
         if (b.workflow === TUNE) { await gh.dispatch('tune.yml', {}); return json(202, { ok: true }); }
         if (b.scope != null && !(b.workflow === RESCORE && b.scope === 'wide')) return bad('bad scope');
