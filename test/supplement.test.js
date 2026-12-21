@@ -110,9 +110,10 @@ test('kitAdd dispatches kit-add.yml, and refuses a bad piece', async () => {
     assert.equal((await call(db, gh, { type: 'kitAdd', company: 'Acme', role: 'Staff', pieces: 'answers', drafter: 'gpt' }))[0], 400);
 });
 
-test('a skipped question is saved dismissed and never sent to a kit run', async () => {
+test('a skipped question is saved dismissed, and sent only to its own kit, as one not to ask again', async () => {
     const db = await fresh(); const gh = fakeGh();
     assert.equal((await call(db, gh, { type: 'addSupplement', text: 'Skipped.', question: 'Redis?', kit: 'acme-staff', skip: true }))[0], 200);
     assert.equal((await loadAll(db, 'supplement'))[0].record.status, 'dismissed');
-    assert.equal(await ownerFacts(db), '');
+    assert.equal(await ownerFacts(db, 'acme-staff'), '- Skipped by the owner, not a fact, never ask it again: "Redis?"');
+    assert.equal(await ownerFacts(db, 'other-kit'), '');
 });
