@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readReview, readQuestion, mergeReviews, askedBlock, priorBlock, addOwnerNote } from '../lib/kitReview.js';
+import { readReview, readQuestion, mergeReviews, askedBlock, suggestedBlock, priorBlock, addOwnerNote } from '../lib/kitReview.js';
 
 test('readReview drops bad states and non-strings, and caps', () => {
     const r = readReview(JSON.stringify({ keywords: [{ term: 'A', state: 'used' }, { term: 'B', state: 'bogus' }, { state: 'used' }], truth: ['x', 5, ''] }));
@@ -77,9 +77,24 @@ test('readQuestion keeps a known kind, options only on a pick, and makes a thin 
     assert.equal(readQuestion({ question: 'x', kind: 'essay' }).kind, undefined);
 });
 
+test('readQuestion keeps pick-several, and keys follow-ups by the exact answer', () => {
+    const several = readQuestion({ question: 'Used?', kind: 'pick-several', options: ['Svelte', 'Mapbox', 'Svelte', 'None of these'], followUps: { any: ' Where? ', mapbox: 'Which maps?', Nope: 'x' } });
+    assert.deepEqual(several, { question: 'Used?', why: '', kind: 'pick-several', options: ['Svelte', 'Mapbox'], followUps: { Svelte: 'Where?', Mapbox: 'Which maps?' } });
+    assert.deepEqual(readQuestion(several), several, 'the page reads it again');
+    assert.deepEqual(readQuestion({ question: 'x', kind: 'yes-no', followUps: { no: 'Anything close?', Yes: 7 } }).followUps, { No: 'Anything close?' });
+    assert.equal(readQuestion({ question: 'x', kind: 'short', followUps: { any: 'y' } }).followUps, undefined);
+    assert.equal(readQuestion({ question: 'x', kind: 'pick-several', options: ['One', 'None'] }).kind, 'short');
+});
+
 test('readReview keeps up to 10 questions, and a merge of two reviews keeps all 20', () => {
     const qs = (p) => Array.from({ length: 12 }, (_, i) => ({ question: `${p}${i}?` }));
     const a = readReview(JSON.stringify({ questions: qs('a') })), b = readReview(JSON.stringify({ questions: qs('b') }));
     assert.equal(a.questions.length, 10);
     assert.equal(mergeReviews({}, [{ model: 'claude', ...a }, { model: 'codex', ...b }], 'T').questions.length, 20);
+});
+
+test('suggestedBlock lists earlier reviewers\' changes for the next one', () => {
+    const r = readReview(JSON.stringify({ changes: [{ change: 'Add  Go', piece: 'resume', blocker: true }, { change: 'Cut the opener', piece: 'cover-letter' }] }));
+    assert.equal(suggestedBlock([r]), '- [resume, blocker] Add Go\n- [cover-letter] Cut the opener');
+    assert.equal(suggestedBlock([]), '');
 });

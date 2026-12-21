@@ -8,6 +8,8 @@ Read `master-resume.md` (facts in the owner-facts block below count as true too)
 
 {{ASKED_BLOCK}}
 
+{{SUGGESTED_BLOCK}}
+
 {{PRIOR_BLOCK}}
 
 **Earlier rounds.** If an earlier round is shown above, this draft has already been reviewed and rewritten. Suggest only blockers (see `ready` below) and anything the rewrite made worse. Never suggest undoing a change the owner said yes to, or again one they said no to. Don't repeat polish from the last review that the writer left out: it was a judgment call.
@@ -32,14 +34,16 @@ Write two files in `{{OUT}}/`:
   {
     "keywords": [{ "term": "PHP", "state": "used" }],
     "truth": ["each unsupported claim, quoted, or empty"],
-    "questions": [{ "question": "one clear question for the owner", "why": "what the answer would change", "kind": "pick", "options": ["Daily", "Some", "Never"] }],
+    "questions": [{ "question": "one clear question for the owner", "why": "what the answer would change", "kind": "yes-no", "followUps": { "Yes": "the second question, if one is needed" } }],
     "changes": [{ "change": "Add .NET Core next to C# in Skills", "piece": "resume", "blocker": false }],
     "ready": false
   }
   ```
-  `questions`: ask every question worth asking now, all at once, so the owner answers in one trip (at most 10). Worth asking means the answer would change the application or the decision to apply: a requirement the master and owner facts are silent on (did they use it?), a claim too thin to count, something the cover letter needs (why this company, a personal link to the product), a side project or past work that might fit, or a preference that matters for this job (contract, travel, level). Don't ask for numbers, scope or examples on something the draft already covers well, or about minor nice-to-haves. Never ask what the master or owner facts already answer, or anything in the already-asked list above. If the already-asked list is not empty, the owner has been through this before: ask only about something still missing entirely. An empty list is a fine answer. Each question has a `kind`, how the owner answers it: `yes-no` (a plain yes or no), `pick` (choose one of 2 to 6 short `options`; the owner can still type another answer), `short` (a sentence or two) or `example` (one short example: what, where, the result). Use `yes-no` or `pick` whenever one fits, and word the question to match; a yes that needs detail can be followed up next review. Leave out `options` unless `kind` is `pick`.
-  `changes`: the changes you recommend in review.md, most important first (at most 8). One change each, under 20 words, plain words, saying what to do, not why. The owner says yes or no to each without opening the draft. `piece` is `resume` or `cover-letter`. `blocker` is `true` only for the blockers listed under `ready`.
+  `questions`: ask every question worth asking now, all at once, so the owner answers in one trip (at most 10). Worth asking means the answer would change the application or the decision to apply: a requirement the master and owner facts are silent on (did they use it?), a claim too thin to count, something the cover letter needs (why this company, a personal link to the product), a side project or past work that might fit, or a preference that matters for this job (contract, travel, level). Don't ask for numbers, scope or examples on something the draft already covers well, or about minor nice-to-haves. Never ask what the master or owner facts already answer, or anything in the already-asked list above. If the already-asked list is not empty, the owner has been through this before: ask only about something still missing entirely. An empty list is a fine answer. Each question has a `kind`, and `options` and `followUps` when they apply: see Question formats below.
+  `changes`: the changes you recommend in review.md, most important first (at most 8). One change each, under 20 words, plain words, saying what to do, not why. The owner says yes or no to each without opening the draft. `piece` is `resume` or `cover-letter`. `blocker` is `true` only for the blockers listed under `ready`. If a list of another reviewer's changes is shown above, the owner sees both lists together: leave out any change that asks for the same thing in other words, and say in review.md if you disagree with one. A blocker on their list still makes `ready` false.
   `ready`: `true` when no change is a blocker. A blocker is one of: a Truth problem, a Format break, the resume not two pages or its second page thin, or a must-have posting term the master supports that the draft doesn't use. Everything else is polish (wording, order, an extra fact or skill, a better example): it may go in `changes`, but it never makes `ready` false. Open questions never make it false either.
   `state` is `used`, `missing` (the master supports it but the draft doesn't use it) or `not-in-master`.
+
+{{QUESTION_FORMATS}}
 
 Write only those two files.

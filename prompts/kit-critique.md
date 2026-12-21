@@ -23,8 +23,10 @@ Write two files:
     "open": [{ "issue": "short description", "drafter": "the drafter's position, from its draft comments", "reviewer": "your position" }],
     "keywords": [{ "term": "PHP", "state": "used" }],
     "truth": ["each unsupported claim, quoted, or empty"],
-    "questions": [{ "question": "one clear question for the owner", "why": "what the answer would change", "kind": "pick", "options": ["Daily", "Some", "Never"] }]
+    "questions": [{ "question": "one clear question for the owner", "why": "what the answer would change", "kind": "yes-no", "followUps": { "Yes": "the second question, if one is needed" } }]
   }
   ```
-  `questions`: at most 5. Ask what could make the application stronger and true, or change the decision to apply: a posting requirement the master is silent on (did they use it?), a thin or unclear item they could expand, something the cover letter needs (why this company), or a preference that matters for this job. Never ask what the master or owner facts already answer. Use an empty list when there's nothing worth asking. Each question has a `kind`, how the owner answers it: `yes-no` (a plain yes or no), `pick` (choose one of 2 to 6 short `options`; the owner can still type another answer), `short` (a sentence or two) or `example` (one short example: what, where, the result). Use `yes-no` or `pick` whenever one fits, and word the question to match; a yes that needs detail can be followed up next review. Leave out `options` unless `kind` is `pick`.
+  `questions`: at most 5. Ask what could make the application stronger and true, or change the decision to apply: a posting requirement the master is silent on (did they use it?), a thin or unclear item they could expand, something the cover letter needs (why this company), or a preference that matters for this job. Never ask what the master or owner facts already answer. Use an empty list when there's nothing worth asking. Each question has a `kind`, and `options` and `followUps` when they apply: see Question formats below.
   `state` is `used`, `missing` (the master supports it but the draft doesn't use it) or `not-in-master`. `open` lists only disagreements still unresolved in this round.
+
+{{QUESTION_FORMATS}}

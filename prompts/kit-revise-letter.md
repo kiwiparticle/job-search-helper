@@ -23,8 +23,10 @@ Where the reviewers disagree, or a recommendation would add something the master
 - `Changed:` a change they'd want to know about
 - `Skipped:` a requested change you didn't make, and why in a few words
 - `Job:` a red flag, or a reason it fits unusually well
-- `Question:` a fact you wished you had, asked as one direct question. Say how the owner answers in brackets when it fits: `Question (yes-no):`, `Question (pick: A / B / C):` with 2 to 6 short choices, `Question (short):` for a sentence or two, `Question (example):` for one short example. Prefer yes-no or pick.
+- `Question:` a fact you wished you had, in the format Question formats below gives it
 Leave out a label with nothing to say. Skip what's obvious. The kit page shows it; the .docx doesn't.
+
+{{QUESTION_FORMATS}}
 
 **Facts and wording.** `master-resume.md` is the main source of facts: what was done, numbers, scope, level of ownership, titles, tools and dates. Facts the owner supplied (the owner-facts block above, and anything the owner's note states as true) count as true too, and are used the same way. The wording is yours. Reword freely, in your own plain sentences. Never re-interpret. Don't make a claim bigger ("helped" to "drove", "led" to "owned"), don't add numbers, tools, outcomes or scope the master doesn't state, and don't join two facts into a third. Don't make a claim smaller either: state true facts at full strength. Never claim a skill the owner lacks, and never deny one the master is only silent on.
 

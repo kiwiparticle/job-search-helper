@@ -48,6 +48,16 @@ test('fill-prompt fills env and profile slots, env wins', () => {
     assert.equal(r.stdout, '/o Ann env |');
 });
 
+test('fill-prompt puts the shared question guide in every prompt that asks the owner questions', () => {
+    const dir = tmp();
+    mkdirSync(join(dir, 'data'));
+    writeFileSync(join(dir, 'data/profile.json'), '{}');
+    for (const f of ['kit-draft', 'kit-revise', 'kit-revise-letter', 'kit-add', 'kit-review', 'kit-critique']) {
+        const r = spawnSync('node', [fill, new URL(`../prompts/${f}.md`, import.meta.url).pathname], { env: { ...process.env, REPO: dir }, encoding: 'utf8' });
+        assert.equal(r.stdout.split('**Question formats.**').length, 2, f);
+    }
+});
+
 test('PROFILE_TIE_BREAK is the owner line when set, else tied to the floor', () => {
     assert.equal(profileSlots(cleanProfile({ tieBreak: 'Own line.' })).PROFILE_TIE_BREAK, 'Own line.');
     assert.match(profileSlots(cleanProfile({ payFloor: 170000 })).PROFILE_TIE_BREAK, /well above \$170,000 rounds it up/);

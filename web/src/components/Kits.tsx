@@ -18,6 +18,7 @@ import { LinkRow } from './Tags';
 import { Button, Check, Choice } from './ui';
 import { Decide } from './Decide';
 import { useModels } from '../models';
+import { NONE, readQuestion } from '../../../lib/kitReview.js';
 
 type Meta = { company?: string; role?: string; url?: string; pieces?: string; drafter?: string; postingId?: string; startedAt?: string };
 type KitResult = {
@@ -30,7 +31,7 @@ type KitResult = {
     changes?: Change[];
 };
 // kind: how the owner answers (lib/kitReview.js readQuestion). A critique's kit.json isn't checked, so the page checks again.
-type Question = { question: string; why?: string; kind?: string; options?: unknown };
+type Question = { question: string; why?: string; kind?: string; options?: unknown; followUps?: unknown };
 type Change = { change: string; piece: 'resume' | 'cover-letter'; model?: string; blocker?: boolean };
 type Decisions = Record<string, 'yes' | 'no'>;
 
@@ -263,51 +264,69 @@ export function KitsPage() {
 const YES_NO = /^(did|do|does|have|has|had|are|is|was|were|can|could|would|will)\b(?!.*\bor\b)/i;
 const kindOf = (q: Question) => q.kind ?? (YES_NO.test(q.question) ? 'yes-no' : undefined);
 const HINT: Record<string, string> = { short: 'A sentence or two', example: 'One short example: what you did, where, the result' };
+type Asked = { question: string; why: string; kind?: string; options?: string[]; followUps?: Record<string, string> };
 function Questions({ kitName, questions }: { kitName: string; questions: Question[] }) {
-    const act = useAct();
     const { data: facts = [] } = useSupplement();
-    const [drafts, setDrafts] = useState<Record<string, string>>({});
-    // Pick and yes-no questions whose text box the owner opened with Other….
-    const [typing, setTyping] = useState<Record<string, boolean>>({});
-    const open = questions.filter((q) => !facts.some((f) => f.kit === kitName && f.question === q.question.trim().slice(0, 400)));
+    // The resume's and the letter's notes can ask the same thing: show it once.
+    const open = [...new Map(questions.map((q): Asked => readQuestion({ ...q, kind: kindOf(q) })).map((q) => [q.question, q])).values()]
+        .filter((q) => !facts.some((f) => f.kit === kitName && f.question === q.question));
     if (!open.length) return null;
-    const save = (q: Question, text: string) => act({ type: 'addSupplement', text, question: q.question, kit: kitName }, 'Saved. Your next review or revision will use it.');
-    const choices = (q: Question) => kindOf(q) === 'yes-no' ? ['Yes', 'No']
-        : q.kind === 'pick' && Array.isArray(q.options) ? q.options.filter((o): o is string => typeof o === 'string' && !!o.trim()).slice(0, 6) : [];
     return (
         <section className="card" aria-label="Questions for you">
             <div className="card-head"><h3>Questions for you</h3><span className="card-hint">Saved answers count as true in every later run.</span></div>
-            {open.map((q) => {
-                const opts = choices(q);
-                const buttons = opts.length >= 2;
-                const box = !buttons || typing[q.question];
-                const skip = <ActionButton title="Hides this question. Later reviews won't ask it again." action={() => act({ type: 'addSupplement', text: 'Skipped.', question: q.question, kit: kitName, skip: true }, 'Skipped.')}>Skip</ActionButton>;
-                return (
-                    <div key={q.question} className="stack">
-                        <p className="prose"><b>{q.question}</b></p>
-                        {q.why && <p className="meta">{q.why}</p>}
-                        {buttons && (
-                            <div className="row" role="group" aria-label={`Answers to: ${q.question}`}>
-                                {opts.map((o) => <ActionButton key={o} className="chip" title="Saves this as your answer." action={() => save(q, o)}>{o}</ActionButton>)}
-                                <button type="button" className="chip" aria-pressed={!!typing[q.question]} onClick={() => setTyping({ ...typing, [q.question]: !typing[q.question] })}>Other…</button>
-                                {!box && skip}
-                            </div>
-                        )}
-                        {box && (
-                            <div className="stack">
-                                <textarea rows={2} aria-label={`Your answer to: ${q.question}`} placeholder={HINT[q.kind ?? '']} value={drafts[q.question] ?? ''} onChange={(e) => setDrafts({ ...drafts, [q.question]: e.target.value })}
-                                    // Ctrl/⌘-Enter presses this question's Save answer (a no-op while it is disabled or busy).
-                                    onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('.row button')?.click(); } }} />
-                                <div className="row">
-                                    <ActionButton disabled={!(drafts[q.question] ?? '').trim()} title="Saved as a fact you supplied. You can merge it into your master resume from the Master page." action={() => save(q, drafts[q.question].trim())}>Save answer</ActionButton>
-                                    {skip}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                );
-            })}
+            {open.map((q) => <QuestionRow key={q.question} q={q} kitName={kitName} />)}
         </section>
+    );
+}
+
+// One question: its answer buttons, then a text box for Other…, a follow-up, or a question with no buttons.
+function QuestionRow({ q, kitName }: { q: Asked; kitName: string }) {
+    const act = useAct();
+    const [chosen, setChosen] = useState<string[]>([]);
+    const [other, setOther] = useState(false);
+    const [text, setText] = useState('');
+    const several = q.kind === 'pick-several';
+    const opts = q.kind === 'yes-no' ? ['Yes', 'No'] : several ? [...q.options!, NONE] : q.kind === 'pick' ? q.options! : [];
+    const followUp = [...new Set(chosen.map((o) => q.followUps?.[o]).filter(Boolean))].join(' ');
+    const box = !opts.length || other || !!followUp;
+    const typed = box ? text.trim() : '';
+    // The follow-up goes in the saved answer: later runs see only the first question and this text.
+    const answer = [chosen.join(', '), typed && (followUp ? `${followUp} ${typed}` : typed)].filter(Boolean).join('. ');
+    const save = (a: string) => act({ type: 'addSupplement', text: a, question: q.question, kit: kitName }, 'Saved. Your next review or revision will use it.');
+    const choose = (o: string) => {
+        if (!several) { setOther(false); setChosen(chosen.includes(o) ? [] : [o]); return; }
+        if (o === NONE) setOther(false);
+        setChosen(chosen.includes(o) ? chosen.filter((c) => c !== o) : o === NONE ? [o] : [...chosen.filter((c) => c !== NONE), o]);
+    };
+    const skip = <ActionButton title="Hides this question. Later reviews won't ask it again." action={() => act({ type: 'addSupplement', text: 'Skipped.', question: q.question, kit: kitName, skip: true }, 'Skipped.')}>Skip</ActionButton>;
+    const saveRow = box || several;
+    return (
+        <div className="stack">
+            <p className="prose"><b>{q.question}</b></p>
+            {q.why && <p className="meta">{q.why}</p>}
+            {opts.length > 0 && (
+                <div className="row" role="group" aria-label={`Answers to: ${q.question}`}>
+                    {several && <span className="meta">Pick all that apply</span>}
+                    {opts.map((o) => several || q.followUps?.[o]
+                        ? <button key={o} type="button" className="chip" aria-pressed={chosen.includes(o)} onClick={() => choose(o)}>{o}</button>
+                        : <ActionButton key={o} className="chip" title="Saves this as your answer." action={() => save(o)}>{o}</ActionButton>)}
+                    <button type="button" className="chip" aria-pressed={other} onClick={() => { setOther(!other); setChosen(several ? chosen.filter((c) => c !== NONE) : []); }}>Other…</button>
+                    {!saveRow && skip}
+                </div>
+            )}
+            {saveRow && (
+                <div className="stack">
+                    {followUp && <p className="prose">{followUp}</p>}
+                    {box && <textarea rows={2} aria-label={`Your answer to: ${followUp || q.question}`} placeholder={followUp ? 'Optional' : HINT[q.kind ?? '']} value={text} onChange={(e) => setText(e.target.value)}
+                        // Ctrl/⌘-Enter presses this question's Save answer (a no-op while it is disabled or busy).
+                        onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('.row button')?.click(); } }} />}
+                    <div className="row">
+                        <ActionButton disabled={!answer} title="Saved as a fact you supplied. You can merge it into your master resume from the Master page." action={() => save(answer)}>Save answer</ActionButton>
+                        {skip}
+                    </div>
+                </div>
+            )}
+        </div>
     );
 }
 
@@ -324,11 +343,19 @@ export const topNotes = (md: string): string => {
     return out.filter(Boolean).join('\n');
 };
 // A `Question:` line in the notes goes to the questions card, where it can be answered.
-// `Question (pick: A / B / C):` gives it a kind, as a reviewer's question has.
+// `Question (pick: A / B / C): … [A: second question]` gives it a kind and follow-ups (prompts/question-formats.md).
 const QUESTION_LINE = /^\s*(?:-\s*)?`?Question(?: for you)?(?:\s*\(\s*([\w-]+)\s*:?\s*([^)]*)\))?:`?\s*/i;
+const FOLLOW_UP = /\s*\[([^:\]]+):\s*([^\]]+)\]\s*$/;
 const noteQuestion = (line: string): Question => {
     const m = QUESTION_LINE.exec(line)!;
-    return { question: line.slice(m[0].length).trim(), ...(m[1] && { kind: m[1].toLowerCase() }), ...(m[2] && { options: m[2].split('/').map((o) => o.trim()) }) };
+    let question = line.slice(m[0].length).trim();
+    const followUps: Record<string, string> = {};
+    for (let f = FOLLOW_UP.exec(question); f; f = FOLLOW_UP.exec(question)) {
+        followUps[f[1].trim()] = f[2].trim();
+        question = question.slice(0, f.index);
+    }
+    // Spaced slashes split first, so an option can be CI/CD.
+    return { question, followUps, ...(m[1] && { kind: m[1].toLowerCase() }), ...(m[2] && { options: m[2].split(/\s\/\s/.test(m[2]) ? /\s+\/\s+/ : '/') }) };
 };
 export const splitNotes = (text: string) => {
     const lines = text.split('\n');

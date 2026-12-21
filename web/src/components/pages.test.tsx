@@ -10,7 +10,7 @@ import { ActivityPage } from './ActivityPage';
 import { ApplicationsPage } from './ApplicationsPage';
 import { CompanyPanel } from './CompanyPage';
 import { JobPage, JobPanel } from './JobPage';
-import { KitPage, KitsPage } from './Kits';
+import { KitPage, KitsPage, splitNotes } from './Kits';
 import { SourcesTable } from './SourcesTable';
 import { StatusBar } from './StatusBar';
 
@@ -22,7 +22,7 @@ let guardPosts = false;
 const posts: Record<string, unknown>[] = [];
 const path = (url: string) => decodeURIComponent(url.split('path=')[1] ?? '');
 let registry: unknown = null;
-let kitQuestions: { question: string; kind?: string; options?: unknown }[] = [];
+let kitQuestions: { question: string; kind?: string; options?: unknown; followUps?: unknown }[] = [];
 let activity: unknown[] = [];
 let intake: unknown = { runs: [] };
 let status: { workflow: string; title: string; status: string; startedAt: string; url: string }[] = [];
@@ -661,6 +661,50 @@ test('a text question hints how much to write; a pick with one option falls back
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     expect(await screen.findByLabelText('Your answer to: A Go project?')).toHaveAttribute('placeholder', 'One short example: what you did, where, the result');
     expect(screen.getByLabelText('Your answer to: Remote?')).toBeInTheDocument();
+});
+
+const openQuestions = () => wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+
+test('a follow-up opens after the answer it belongs to, and is saved with it', async () => {
+    kitQuestions = [{ question: 'Used Kafka?', kind: 'yes-no', followUps: { Yes: 'Where?', No: 'Anything close?' } }];
+    openQuestions();
+    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }));
+    expect(posts).toHaveLength(0);
+    expect(screen.getByLabelText('Your answer to: Where?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'No' }));
+    await userEvent.type(screen.getByLabelText('Your answer to: Anything close?'), 'RabbitMQ{Control>}{Enter}{/Control}');
+    await waitFor(() => expect(posts[0]).toMatchObject({ text: 'No. Anything close? RabbitMQ', question: 'Used Kafka?' }));
+});
+
+test('a follow-up can be left empty, and an answer without one still saves with one click', async () => {
+    kitQuestions = [{ question: 'Used Kafka?', kind: 'yes-no', followUps: { Yes: 'Where?' } }];
+    openQuestions();
+    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save answer' }));
+    await waitFor(() => expect(posts[0]).toMatchObject({ text: 'Yes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'No' }));
+    await waitFor(() => expect(posts[1]).toMatchObject({ text: 'No' }));
+});
+
+test('pick-several saves every pick with Other… and the follow-up; None clears the rest', async () => {
+    kitQuestions = [{ question: 'Used which?', kind: 'pick-several', options: ['Svelte', 'Temporal', 'Mapbox'], followUps: { any: 'Where?' } }];
+    openQuestions();
+    const save = await screen.findByRole('button', { name: 'Save answer' });
+    expect(save).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Svelte' }));
+    await userEvent.click(screen.getByRole('button', { name: 'None' }));
+    expect(screen.getByRole('button', { name: 'Svelte' })).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(screen.getByRole('button', { name: 'Svelte' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mapbox' }));
+    expect(screen.getByRole('button', { name: 'None' })).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.type(screen.getByLabelText('Your answer to: Where?'), 'At Initech');
+    await userEvent.click(save);
+    await waitFor(() => expect(posts[0]).toMatchObject({ text: 'Svelte, Mapbox. Where? At Initech' }));
+});
+
+test("splitNotes reads a writer's follow-ups and keeps a slash inside an option", () => {
+    expect(splitNotes('Question (pick-several: CI/CD / Docker): Which? [any: Where?] [CI/CD: Which tool?]').questions)
+        .toEqual([{ question: 'Which?', kind: 'pick-several', options: ['CI/CD', 'Docker'], followUps: { any: 'Where?', 'CI/CD': 'Which tool?' } }]);
 });
 
 test('Skip on a question saves it as skipped', async () => {
