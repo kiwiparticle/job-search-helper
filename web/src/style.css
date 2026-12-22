@@ -382,7 +382,7 @@ main.shell { flex: 1; padding-block: var(--s5) 64px; padding-left: max(32px, env
 }
 /* The keys New listens for, shown on the buttons they press. The empty string after the slash keeps them out of the button's name. */
 @media (min-width: 1200px) and (hover: hover) {
-    .split.fill [data-key]::after { content: attr(data-key) / ""; margin-left: 6px; font-size: 12px; font-weight: 500; text-transform: uppercase; opacity: .7; }
+    .split.fill button[data-key]::after { content: attr(data-key) / ""; margin-left: 6px; font-size: 12px; font-weight: 500; text-transform: uppercase; opacity: .7; }
 }
 .split-detail:focus-visible { outline-offset: -3px; }
 @media (min-width: 1200px) { .back-to-list { display: none; } }
