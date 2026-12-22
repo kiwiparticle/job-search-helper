@@ -156,6 +156,7 @@ export function NewPage() {
     const { data: companies = [] } = useCompanies();
     const { data: postings = [] } = usePostings();
     const byId = useMemo(() => new Map(postings.map((p) => [p.id, p])), [postings]);
+    const vertical = useVertical();
     // Each saved group with its company record; a group whose company isn't loaded is left out of the list and the ids alike.
     const shown = useMemo(() => {
         const byKey = new Map(companies.map((c) => [c.key, c]));
@@ -352,6 +353,7 @@ export function NewPage() {
                         {posting && <span className={`q-pay small num${belowFloor(posting, floor) ? ' low' : /\d/.test(shortPay(posting)) ? '' : ' none'}`}><Pay posting={posting} suffix /></span>}
                     </span>
                     {posting && company.domain && <span className="saved-line">{company.domain}</span>}
+                    {posting && withVertical(vertical.of(company), companyLine(company)) && <span className="saved-line">{withVertical(vertical.of(company), companyLine(company))}</span>}
                     {!posting && <span className="q-note">{company.domain || company.facts.match(/^.*?[.!?](?=\s|$)/)?.[0] || company.facts || 'New company'}</span>}
                     {posting?.recovery?.state === 'recovered' && <span className="q-note">{posting.recovery.reason}</span>}
                     {found.item.watched && <span className="q-note">New at a flagged company{posting?.modelSays === 'lead' ? ': lead' : posting?.modelSays === 'pass' ? ': passed' : ': not judged yet'}</span>}

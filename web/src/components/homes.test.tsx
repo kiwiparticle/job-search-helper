@@ -617,12 +617,12 @@ test('New leads sort into open fit buckets across runs, low fit before not score
     localStorage.removeItem('new-closed-fit');
 });
 
-test('a lead row reads title, company, pay, then what the company does', async () => {
+test('a lead row reads title, company, pay, what the company does, then its size', async () => {
     companies = [company({ domain: 'Payroll software', size: '200' })];
     postings = [lead({ role: 'Lead Role', pay: '$180k - $200k' }), lead({ id: 'p2', leadKey: 'k2', role: 'Quiet Role', pay: '' })];
     wrap(<NewPage />);
     const li = await row(/Lead Role/);
-    expect([...li.querySelectorAll('.q-role, .q-co, .q-pay, .saved-line')].map((e) => e.textContent)).toEqual(['Lead Role', companies[0].name, '$180k - $200k', 'Payroll software']);
+    expect([...li.querySelectorAll('.q-role, .q-co, .q-pay, .saved-line')].map((e) => e.textContent)).toEqual(['Lead Role', companies[0].name, '$180k - $200k', 'Payroll software', '~200 ppl']);
     expect((await row(/Quiet Role/)).querySelector('.q-pay')).toHaveClass('none');
 });
 
