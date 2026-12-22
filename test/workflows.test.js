@@ -57,7 +57,7 @@ for (const f of d1Runs) {
 for (const f of readdirSync(dir).filter(f => f.endsWith('.yml'))) {
     test(`${f}: no job that runs a model holds a Cloudflare secret`, () => {
         for (const [id, block] of Object.entries(jobBlocks(readFileSync(new URL(f, dir), 'utf8')))) {
-            if (/run-model\.sh/.test(block)) assert.ok(!/CLOUDFLARE|D1_DATABASE_ID/.test(block), `${f} ${id}`);
+            if (/run-model\.sh/.test(block)) assert.ok(!/CLOUDFLARE|D1_DATABASE_ID|R2_/.test(block), `${f} ${id}`);
         }
     });
 }

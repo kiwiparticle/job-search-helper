@@ -24,6 +24,8 @@ jobs:
       model: ${{ steps.p.outputs.model }}
       count: ${{ steps.p.outputs.count }}
       at: ${{ steps.p.outputs.at }}
+      ctx_link: ${{ steps.files.outputs.ctx }}
+      out_link: ${{ steps.files.outputs.out }}
     env:
       GIT_CONFIG_COUNT: '2'
       GIT_CONFIG_KEY_0: core.hooksPath
@@ -60,8 +62,17 @@ jobs:
           MODEL: ${{ steps.p.outputs.model }}
         run: |
           node bin/model-info.js "$MODEL" > /dev/null || { echo "unknown or disabled model"; exit 1; }
-      - uses: actions/upload-artifact@v7
-        with: { name: triage-ctx, path: '${{ runner.temp }}/ctx', include-hidden-files: true, if-no-files-found: error, retention-days: 1 }
+      - id: files
+        name: Store context
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          node bin/run-files.js put triage-ctx "$RUNNER_TEMP/ctx"
+          ctx=$(node bin/run-files.js link GET triage-ctx); out=$(node bin/run-files.js link PUT triage-out)
+          echo "ctx=$ctx" >> "$GITHUB_OUTPUT"; echo "out=$out" >> "$GITHUB_OUTPUT"
 
   model:
     # The page's Status bar reads `run (<ids>)` to say which model is working (StatusBar.tsx).
@@ -80,8 +91,12 @@ jobs:
           find "$GITHUB_WORKSPACE" -mindepth 1 -delete
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        with: { name: triage-ctx, path: '${{ runner.temp }}/ctx' }
+      - name: Get context
+        env: { LINK: '${{ needs.prepare.outputs.ctx_link }}' }
+        run: |
+          mkdir -p "$RUNNER_TEMP/ctx"
+          curl -fsS --retry 3 -o "$RUNNER_TEMP/ctx.tgz" "$LINK"
+          tar -xzf "$RUNNER_TEMP/ctx.tgz" -C "$RUNNER_TEMP/ctx"
       - name: Triage roles
         env:
           MODEL: ${{ needs.prepare.outputs.model }}
@@ -93,8 +108,13 @@ jobs:
           /usr/bin/env -i /bin/bash "$RUNNER_TEMP/collect-output.sh" "$RUNNER_TEMP/ctx" "$RUNNER_TEMP/out" triage.json status.txt || true
           }
           triage_main; exit
-      - uses: actions/upload-artifact@v7
-        with: { name: triage-out, path: '${{ runner.temp }}/out', include-hidden-files: true, if-no-files-found: error, retention-days: 1 }
+      # Plain tar and curl: the model could have changed anything in the checkout.
+      - name: Store output
+        env: { LINK: '${{ needs.prepare.outputs.out_link }}' }
+        run: |
+          [ -n "$(ls -A "$RUNNER_TEMP/out")" ] || { echo "the model left no output"; exit 1; }
+          tar -czf "$RUNNER_TEMP/out.tgz" -C "$RUNNER_TEMP/out" .
+          curl -fsS --retry 3 -T "$RUNNER_TEMP/out.tgz" "$LINK"
 
   finish:
     needs: [prepare, model]
@@ -119,11 +139,16 @@ jobs:
           find "$GITHUB_WORKSPACE" -mindepth 1 -delete
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      # context.json comes only from prepare's artifact; the model's artifact goes to raw/ and is filtered below.
-      - uses: actions/download-artifact@v8
-        with: { name: triage-ctx, path: '${{ runner.temp }}/ctx' }
-      - uses: actions/download-artifact@v8
-        with: { name: triage-out, path: '${{ runner.temp }}/raw' }
+      # context.json comes only from prepare's upload; the model's goes to raw/ and is filtered below.
+      - name: Get context and output
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          node bin/run-files.js get triage-ctx "$RUNNER_TEMP/ctx"
+          node bin/run-files.js get triage-out "$RUNNER_TEMP/raw"
       - name: Save verdicts
         env:
           TRIAGE_AT: ${{ needs.prepare.outputs.at }}
