@@ -59,6 +59,21 @@ const UNREAD_KINDS: string[] = ['lead'];
 const goneEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, goneAt: posting!.goneAt });
 const updateEntry = ({ company, posting }: Found) => ({ company: company.name, postingId: posting!.id, leadKey: posting!.leadKey, update: posting!.update!.run });
 
+// A job's row. A real link, so a middle or Ctrl click opens the job's own page in a new tab; a plain click picks it
+// for the pane, which is why it stays a button to screen readers.
+function JobRow({ jobId, current, onPick, onOpenTab, children }: { jobId?: string; current: boolean; onPick: () => void; onOpenTab?: () => void; children: React.ReactNode }) {
+    const row = { tabIndex: current ? 0 : -1, 'aria-current': current };
+    if (!jobId) return <button type="button" {...row} onClick={onPick}>{children}</button>; // a company, not a job
+    return (
+        <a
+            href={`#/jobs/${jobId}`} role="button" draggable={false} {...row}
+            onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) { onOpenTab?.(); return; } e.preventDefault(); onPick(); }}
+            onAuxClick={(e) => { if (e.button === 1) onOpenTab?.(); }}
+            onKeyDown={(e) => { if (e.key === ' ') { e.preventDefault(); onPick(); } }}
+        >{children}</a>
+    );
+}
+
 function LeadBuckets({ group, row, closed, setOpen, isUnread }: { group: Found[]; row: (found: Found) => React.ReactNode; closed: Set<string>; setOpen: (name: string, open: boolean) => void; isUnread: (found: Found) => boolean }) {
     if (group.every((f) => f.posting?.fit == null)) return <ul className="queue">{group.map(row)}</ul>;
     return FIT_LABEL.map((name, i) => {
@@ -109,13 +124,13 @@ function SavedBlock({ group, company, byId, selId, select }: { group: SavedGroup
                     const posting = r.postingRowId ? byId.get(r.postingRowId) : undefined;
                     return (
                         <li key={id}>
-                            <button type="button" tabIndex={id === selId ? 0 : -1} aria-current={id === selId} onClick={() => select(id)}>
+                            <JobRow jobId={r.postingRowId ?? r.postingId} current={id === selId} onPick={() => select(id)}>
                                 <span className="q-line">
                                     <span className="q-role">{r.role}{r.flagged && ' ⚑'}</span>
                                     <span className={`small nowrap ${r.move === 'up' ? 'saved-up' : r.move === 'down' ? 'saved-down' : 'saved-fit'}`}>{r.fit == null ? 'fit —' : `fit ${r.fit}`}{r.move === 'up' ? ' ↑' : r.move === 'down' ? ' ↓' : ''}</span>
                                     <span className={posting && belowFloor(posting, floor) ? 'small num nowrap low' : 'muted small num nowrap'}>{r.gone ? 'taken down' : posting ? <Pay posting={posting} suffix /> : '—'}</span>
                                 </span>
-                            </button>
+                            </JobRow>
                         </li>
                     );
                 })}
@@ -304,6 +319,11 @@ export function NewPage() {
         if (isNarrow()) { pushed.current = true; setParams({ item: id, open: '1' }); }
         else setParams({ item: id }, { replace: true });
     };
+    // Opened in a new tab: read, but the pick here stays put.
+    const openedInTab = (id: string, postingId?: string) => {
+        markRead(postingId);
+        if (unreadOnly) setKept((prev) => new Set(prev).add(id));
+    };
     step.current = (by) => {
         const id = ids[Math.min(Math.max(ids.indexOf(selId) + by, 0), ids.length - 1)];
         if (!id || id === selId) return;
@@ -320,11 +340,11 @@ export function NewPage() {
             const note = (notesOf(company, found.item.postingId) as { text: string }[]).at(-1)?.text;
             return (
                 <li key={id}>
-                    <button type="button" tabIndex={id === selId ? 0 : -1} aria-current={id === selId} onClick={() => select(id)}>
+                    <JobRow jobId={posting?.id} current={id === selId} onPick={() => select(id)}>
                         {found.item.postingId && <span className="q-role">{company.jobFlags?.[found.item.postingId]?.role}</span>}
                         <span className="q-line"><CompanyLink plain className={found.item.postingId ? 'q-co' : 'q-role'} company={company} /><span className="muted small nowrap">{dayText((found.item.at ?? '').slice(0, 10))}</span></span>
                         {note && <span className="q-note">{note}</span>}
-                    </button>
+                    </JobRow>
                 </li>
             );
         }
@@ -332,10 +352,10 @@ export function NewPage() {
             const role = company.jobs[found.item.postingId ?? '']?.role ?? posting?.role ?? '';
             return (
                 <li key={id}>
-                    <button type="button" tabIndex={id === selId ? 0 : -1} aria-current={id === selId} onClick={() => select(id)}>
+                    <JobRow jobId={found.item.postingId} current={id === selId} onPick={() => select(id)}>
                         <span className="q-role">{role}</span>
                         <span className="q-line"><CompanyLink plain className="q-co" company={company} /><KitChip company={company.name} role={role} postingId={found.item.postingId ?? ''} kitStartedAt={company.jobs[found.item.postingId ?? '']?.kitStartedAt} /></span>
-                    </button>
+                    </JobRow>
                 </li>
             );
         }
@@ -344,7 +364,7 @@ export function NewPage() {
         return (
             <ContextMenu.Root key={id}>
             <ContextMenu.Trigger className={unread ? 'unread ctx-row' : 'ctx-row'} render={<li />}>
-                <button type="button" tabIndex={id === selId ? 0 : -1} aria-current={id === selId} onClick={() => select(id, posting?.id)}>
+                <JobRow jobId={posting?.id} current={id === selId} onPick={() => select(id, posting?.id)} onOpenTab={() => openedInTab(id, posting?.id)}>
                     {posting && <span className="q-role">{posting.role}</span>}
                     <span className="q-line">
                         <CompanyLink plain className={posting ? 'q-co' : 'q-role'} company={company} />
@@ -360,7 +380,7 @@ export function NewPage() {
                     {found.item.kind === 'updated' && posting?.update && <span className="q-note">Saved · {posting.update.what.join(', ')}</span>}
                     {found.item.kind === 'updated' && posting?.update?.why && <span className="q-note">{posting.update.why}</span>}
                     {found.item.kind === 'unjudged' && posting?.triage?.keep && <span className="q-note">{posting.feed ? `via ${posting.feed} · ` : ''}Triage: fit {posting.triage.fit ?? '?'}{posting.triage.reason ? `, ${posting.triage.reason}` : ''}</span>}
-                </button>
+                </JobRow>
             </ContextMenu.Trigger>
             <ContextMenu.Portal>
                 <ContextMenu.Positioner className="pop-pos">

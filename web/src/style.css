@@ -388,17 +388,17 @@ main.shell { flex: 1; padding-block: var(--s5) 64px; padding-left: max(32px, env
 @media (min-width: 1200px) { .back-to-list { display: none; } }
 .queue { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .queue li { border-bottom: 1px solid var(--rule); }
-.queue li > button { display: flex; flex-direction: column; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: var(--s2) var(--s3) var(--s2) var(--s4); font-weight: 400; min-height: 0; gap: 2px; }
+.queue li > :is(a, button) { color: var(--ink); font-size: 14px; text-decoration: none; display: flex; flex-direction: column; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: var(--s2) var(--s3) var(--s2) var(--s4); font-weight: 400; min-height: 0; gap: 2px; }
 .queue li:hover { background: var(--hover); }
-.queue li > button:hover:not(:disabled) { background: none; }
+.queue li > :is(a, button):hover:not(:disabled) { background: none; }
 .queue li { position: relative; cursor: pointer; }
-.queue li:has(> button[aria-current='true']), .queue li:has(> button[aria-current='true']):hover { background: var(--picked); border-radius: var(--r); }
-.queue li > button:focus-visible { outline-offset: -3px; }
+.queue li:has(> :is(a, button)[aria-current='true']), .queue li:has(> :is(a, button)[aria-current='true']):hover { background: var(--picked); border-radius: var(--r); }
+.queue li > :is(a, button):focus-visible { outline-offset: -3px; }
 /* A row: the job title (two lines at most), then company and pay, then what the company does. Unread rows: bold title, a dot. */
 .q-role { min-width: 0; font-size: var(--fs); font-weight: 500; line-height: 1.35; color: var(--ink-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .q-line > .tag { flex: none; margin: 0; }
 .queue li.unread .q-role { font-weight: 700; color: var(--ink); }
-.queue li:has(> button[aria-current='true']) .q-role { color: var(--ink); }
+.queue li:has(> :is(a, button)[aria-current='true']) .q-role { color: var(--ink); }
 .queue li.unread::before { content: ""; position: absolute; left: 4px; top: 15px; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
 .q-line { display: flex; justify-content: space-between; gap: var(--s3); align-items: baseline; min-width: 0; }
 .q-co { min-width: 0; font-size: 14px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -836,9 +836,9 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 .saved-line { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saved-co .queue { border-top: 1px solid var(--rule); }
 .saved-co .queue li:last-child { border-bottom: 0; }
-.saved-co .queue li > button { padding: 6px var(--s3) 6px var(--s4); font-size: 14px; }
+.saved-co .queue li > :is(a, button) { padding: 6px var(--s3) 6px var(--s4); font-size: 14px; }
 .saved-co .q-role { flex: 1; font-size: 14px; }
-.saved-co .queue li:has(> button[aria-current='true']) { border-radius: 0; }
+.saved-co .queue li:has(> :is(a, button)[aria-current='true']) { border-radius: 0; }
 .saved-fit { color: var(--ink-2); }
 .saved-up { color: var(--ok); }
 .saved-down { color: var(--amber); }

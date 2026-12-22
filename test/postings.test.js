@@ -202,6 +202,35 @@ test('a feed role is judged when the model links the company posting instead of 
     assert.equal(r.postings.length, 1);
 });
 
+const HIMALAYAS = 'https://himalayas.app/companies/acme/jobs/staff-engineer-remote-usa';
+test('a judged job found again under another link stays one posting and takes the better link', () => {
+    for (const first of [HIMALAYAS, 'https://acme.com/careers']) {
+        const r = go(go(empty, '2026-12-20-tracked-015823', [lead({ url: first })]), '2026-12-20-tracked-100521', [lead()]);
+        assert.equal(r.postings.length, 1, first);
+        assert.equal(r.postings[0].url, gh(1));
+        const back = go(r, '2026-12-21-tracked-100521', [lead({ url: 'https://acme.com/careers' })]);
+        assert.equal(back.postings.length, 1);
+        assert.equal(back.postings[0].url, gh(1));
+    }
+});
+
+test('two openings with one title stay two postings: another board id, or the first taken down', () => {
+    const r = go(go(empty, '2026-12-20-tracked-1000', [lead()]), '2026-12-21-tracked-1000', [lead({ url: gh(2) })]);
+    assert.deepEqual(r.postings.map((p) => p.url), [gh(1), gh(2)]);
+    const gone = go(empty, '2026-12-20-tracked-1000', [lead({ url: HIMALAYAS })]);
+    gone.postings[0].posted = 'no';
+    assert.equal(go(gone, '2026-12-21-tracked-1000', [lead()]).postings.length, 2);
+});
+
+test('an unjudged second opening is not judged by the verdict on the first', () => {
+    const start = go(empty, 'r0', [lead()]);
+    start.postings = [{ id: 'greenhouse:2', companyKey: start.companies[0].key, leadKey: 'acme::staffengineer', role: 'Staff Engineer', url: gh(2), source: 'sweep', modelSays: '', verdicts: {}, lastRun: '2026-12-01-sweep-0640' }];
+    const r = go(start, '2026-12-02-tracked-1000', [lead()]);
+    assert.equal(r.postings.find((p) => p.id === 'greenhouse:2').modelSays, '');
+    assert.equal(r.postings.find((p) => p.id === 'greenhouse:2').url, gh(2));
+    assert.equal(r.postings.length, 2);
+});
+
 test('a search that changes a saved job records the update; rewording and unsaved jobs do not', () => {
     const saved = { ...blankCompany('Acme'), stance: 'Watching', jobs: { 'greenhouse:1': { state: 'saved', role: 'Staff Engineer', leadKey: 'acme::staffengineer', at: '2026-11-19' } } };
     let s = go({ companies: [saved], postings: [] }, '2026-12-01-daily', [lead({ pay: 'Not posted', fit: 3 })]);

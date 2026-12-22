@@ -125,6 +125,18 @@ test('New shows Saved grouped by company after the other groups, not counted in 
     expect(rows[1]).not.toMatch(/[↑↓]/);
 });
 
+test('A job row links to the job page: a middle click marks it read and keeps the pick', async () => {
+    fixture();
+    wrap(<NewPage />);
+    const link = (await row(/^Lead Role$/)).querySelector('a')!;
+    expect(link).toHaveAttribute('href', '#/jobs/l1');
+    const before = picked();
+    fireEvent(link, new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
+    await waitFor(() => expect(reads).toContainEqual(['l1']));
+    expect(picked()).toBe(before);
+    expect(fireEvent.click(link)).toBe(false); // a plain click never follows the link
+});
+
 test('Clicking a saved role opens its job pane; clicking the header opens the company pane', async () => {
     savedFixture();
     wrap(<NewPage />);
@@ -950,7 +962,7 @@ test('New: J and K move the pick, S, V and A open the pane\'s dialogs, and typin
     await waitFor(() => expect(picked()).toMatch(/Cc Role/));
     await userEvent.keyboard('k');
     await waitFor(() => expect(picked()).toMatch(/Bb Role/));
-    expect(document.querySelectorAll('.queue li > button[tabindex="0"]')).toHaveLength(1);
+    expect(document.querySelectorAll('.queue li > :is(a, button)[tabindex="0"]')).toHaveLength(1);
     await userEvent.keyboard('s');
     const skip = await screen.findByRole('dialog', { name: 'Skip Bb Role' });
     await userEvent.type(within(skip).getByLabelText('Why? (optional)'), 'jks');

@@ -335,6 +335,30 @@ describe('tags', () => {
         expect(screen.queryByText('Models now say pass')).toBeNull();
     });
 
+    test('JobTags on an applied job drops the steps before it: Saved, Applying, Kit started', () => {
+        const app = { id: 'a1', postingId: 'p1', role: 'Staff', appliedOn: '2026-12-22', outcome: 'applied' };
+        for (const state of ['saved', 'applying']) {
+            const c = company({ applications: [app], jobs: { p1: { state, role: 'Staff', leadKey: 'k', at: '' } } } as never);
+            const { unmount } = wrap(<JobTags company={c} posting={p} kits={[{ name: 'k1', meta: { postingId: 'p1' } }]} />);
+            expect(screen.getByText('Applied')).toBeInTheDocument();
+            for (const t of ['Saved', 'Applying', 'Kit started']) expect(screen.queryByText(t)).toBeNull();
+            unmount();
+        }
+    });
+
+    test('JobTags on a rejected job shows Rejected alone; another job at the company keeps its own state', () => {
+        const app = { id: 'a1', postingId: 'p1', role: 'Staff', appliedOn: '2026-11-09', outcome: 'rejected', outcomeOn: '2026-12-15' };
+        const jobs = { p1: { state: 'applying', role: 'Staff', leadKey: 'k', at: '' }, p2: { state: 'saved', role: 'Lead', leadKey: 'k2', at: '' } };
+        const c = company({ applications: [app], jobs } as never);
+        const { container, unmount } = wrap(<JobTags company={c} posting={p} kits={[{ name: 'k1', meta: { postingId: 'p1' } }]} />);
+        expect(container).toHaveTextContent('Rejected 2026-12-15');
+        for (const t of ['Applied', 'Applying', 'Kit started']) expect(screen.queryByText(t)).toBeNull();
+        unmount();
+        wrap(<JobTags company={c} posting={{ ...p, id: 'p2', leadKey: 'k2' }} kits={[]} />);
+        expect(screen.getByText('Saved')).toBeInTheDocument();
+        expect(screen.queryByText(/Rejected/)).toBeNull();
+    });
+
     test('JobTags at a ruled-out company: no Saved or Applying, Kit started is plain; CompanyTags Ruled out is red', () => {
         const out = { ...ox, stance: 'Ruled out' as const, jobs: { p1: { state: 'applying' as const, role: 'R', leadKey: 'k', at: '' } } };
         wrap(<><JobTags company={out} posting={p} kits={[{ name: 'k1', meta: { postingId: 'p1' } }]} /><CompanyTags company={out} postings={[]} /></>);

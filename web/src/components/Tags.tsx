@@ -2,7 +2,7 @@ import { Toggle } from '@base-ui/react/toggle';
 import { Link, useNavigate } from 'react-router';
 import { safeHref } from '../../../lib/safe.js';
 import { nowPass } from '../../../lib/newQueue.js';
-import { activeApplication, applicationFor, hasActiveLead, jobEntry, pastOutcomes } from '../../../lib/tags.js';
+import { appliedTo, activeApplication, applicationFor, hasActiveLead, jobEntry, pastOutcomes } from '../../../lib/tags.js';
 import type { Company, KitMeta, Posting } from '../model';
 import { ExtLink, RichText } from '../text';
 import { fingerprintScore } from '../format';
@@ -77,14 +77,16 @@ export function CompanyTags({ company, postings }: { company: Company; postings:
 export function JobTags({ company, posting, kits }: { company: Company; posting: Posting; kits: { name: string; meta: KitMeta }[] }) {
     const kit = kits.findLast((k) => k.meta.postingId === posting.id);
     const out = company.stance === 'Ruled out'; // a saved or applying state left from before the rule-out is moot
+    const sent = appliedTo(company, posting); // open or closed: the steps before Applied are over: Saved, Applying, Kit started
     return (
         <>
             {posting.travel && <TravelTag evidence={posting.travel} />}
             {posting.solo && <SoloTag evidence={posting.solo} />}
             {applicationFor(company, posting)?.outcome === 'applied' && <ActiveApplication />}
-            {!out && jobEntry(company, posting)?.state === 'saved' && <Tag tone="saved">Saved</Tag>}
-            {!out && jobEntry(company, posting)?.state === 'applying' && <Tag tone="saved">Applying</Tag>}
-            {kit && <Tag tone={out ? 'plain' : 'saved'}><Link to={`/kits/${kit.name}`}>Kit started</Link></Tag>}
+            {sent && pastOutcomes({ applications: [sent] }).map((o: string) => <Tag key={o}>{o}</Tag>)}
+            {!out && !sent && jobEntry(company, posting)?.state === 'saved' && <Tag tone="saved">Saved</Tag>}
+            {!out && !sent && jobEntry(company, posting)?.state === 'applying' && <Tag tone="saved">Applying</Tag>}
+            {kit && !sent && <Tag tone={out ? 'plain' : 'saved'}><Link to={`/kits/${kit.name}`}>Kit started</Link></Tag>}
             {nowPass(posting) && <Tag tone="warn">Models now say pass</Tag>}
         </>
     );
