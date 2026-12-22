@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 10
     permissions: { contents: read }
     outputs:
+      ctx_link: ${{ steps.files.outputs.ctx }}
+      out_link: ${{ steps.files.outputs.out }}
       models: ${{ steps.p.outputs.models }}
     env:
       GIT_CONFIG_COUNT: '2'
@@ -60,8 +62,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ctx"
           # Each model gets its own folder and never sees the other's answer.
           for m in $models; do node bin/ask-prepare.js "$RUNNER_TEMP/ctx/$m"; done
-      - uses: actions/upload-artifact@v7
-        with: { name: ask-ctx, path: '${{ runner.temp }}/ctx', include-hidden-files: true, if-no-files-found: error, retention-days: 1 }
+      - id: files
+        name: Store input
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          node bin/run-files.js put ask-ctx "$RUNNER_TEMP/ctx"
+          ctx=$(node bin/run-files.js link GET ask-ctx); out=$(node bin/run-files.js link PUT ask-out)
+          echo "ctx=$ctx" >> "$GITHUB_OUTPUT"; echo "out=$out" >> "$GITHUB_OUTPUT"
 
   model:
     # The page's Status bar reads `run (<ids>)` to say which model is working (StatusBar.tsx).
@@ -80,8 +91,13 @@ jobs:
           find "$GITHUB_WORKSPACE" -mindepth 1 -delete
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        with: { name: ask-ctx, path: '${{ runner.temp }}/ctx' }
+      - name: Get input
+        env:
+          LINK: ${{ needs.prepare.outputs.ctx_link }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ctx"
+          curl -fsS --retry 3 -o "$RUNNER_TEMP/in.tgz" "$LINK"
+          tar -xzf "$RUNNER_TEMP/in.tgz" -C "$RUNNER_TEMP/ctx"
       - name: Answer
         env:
           MODELS: ${{ needs.prepare.outputs.models }}
@@ -100,8 +116,13 @@ jobs:
           done
           }
           answer_main; exit
-      - uses: actions/upload-artifact@v7
-        with: { name: ask-out, path: '${{ runner.temp }}/out', include-hidden-files: true, if-no-files-found: error, retention-days: 1 }
+      # Plain tar and curl: the model could have changed anything in the checkout.
+      - name: Store output
+        env: { LINK: '${{ needs.prepare.outputs.out_link }}' }
+        run: |
+          [ -n "$(ls -A "$RUNNER_TEMP/out")" ] || { echo "no output to store"; exit 1; }
+          tar -czf "$RUNNER_TEMP/out.tgz" -C "$RUNNER_TEMP/out" .
+          curl -fsS --retry 3 -T "$RUNNER_TEMP/out.tgz" "$LINK"
 
   finish:
     needs: [prepare, model]
@@ -127,10 +148,20 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       # context.json comes only from prepare's artifact; the model's artifact goes to raw/ and is filtered below.
-      - uses: actions/download-artifact@v8
-        with: { name: ask-ctx, path: '${{ runner.temp }}/ctx' }
-      - uses: actions/download-artifact@v8
-        with: { name: ask-out, path: '${{ runner.temp }}/raw' }
+      - name: Get ask-ctx
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node bin/run-files.js get ask-ctx "$RUNNER_TEMP/ctx"
+      - name: Get ask-out
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node bin/run-files.js get ask-out "$RUNNER_TEMP/raw"
       - name: Save to the thread
         env:
           COMPANY: ${{ inputs.company }}

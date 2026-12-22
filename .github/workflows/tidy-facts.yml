@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 10
     permissions: { contents: read, actions: read }
     outputs:
+      ctx_link: ${{ steps.files.outputs.ctx }}
+      out_link: ${{ steps.files.outputs.out }}
       model: ${{ steps.p.outputs.model }}
       count: ${{ steps.p.outputs.count }}
       at: ${{ steps.p.outputs.at }}
@@ -54,8 +56,17 @@ jobs:
           MODEL: ${{ steps.p.outputs.model }}
         run: |
           node bin/model-info.js "$MODEL" > /dev/null || { echo "unknown or disabled model"; exit 1; }
-      - uses: actions/upload-artifact@v7
-        with: { name: tidy-ctx, path: '${{ runner.temp }}/ctx', include-hidden-files: true, if-no-files-found: error, retention-days: 1 }
+      - id: files
+        name: Store input
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          node bin/run-files.js put tidy-ctx "$RUNNER_TEMP/ctx"
+          ctx=$(node bin/run-files.js link GET tidy-ctx); out=$(node bin/run-files.js link PUT tidy-out)
+          echo "ctx=$ctx" >> "$GITHUB_OUTPUT"; echo "out=$out" >> "$GITHUB_OUTPUT"
 
   model:
     # The page's Status bar reads `run (<ids>)` to say which model is working (StatusBar.tsx).
@@ -74,8 +85,13 @@ jobs:
           find "$GITHUB_WORKSPACE" -mindepth 1 -delete
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        with: { name: tidy-ctx, path: '${{ runner.temp }}/ctx' }
+      - name: Get input
+        env:
+          LINK: ${{ needs.prepare.outputs.ctx_link }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ctx"
+          curl -fsS --retry 3 -o "$RUNNER_TEMP/in.tgz" "$LINK"
+          tar -xzf "$RUNNER_TEMP/in.tgz" -C "$RUNNER_TEMP/ctx"
       - name: Propose tidy-ups
         env:
           MODEL: ${{ needs.prepare.outputs.model }}
@@ -87,8 +103,13 @@ jobs:
           /usr/bin/env -i /bin/bash "$RUNNER_TEMP/collect-output.sh" "$RUNNER_TEMP/ctx" "$RUNNER_TEMP/out" tidy.json status.txt || true
           }
           tidy_main; exit
-      - uses: actions/upload-artifact@v7
-        with: { name: tidy-out, path: '${{ runner.temp }}/out', include-hidden-files: true, if-no-files-found: error, retention-days: 1 }
+      # Plain tar and curl: the model could have changed anything in the checkout.
+      - name: Store output
+        env: { LINK: '${{ needs.prepare.outputs.out_link }}' }
+        run: |
+          [ -n "$(ls -A "$RUNNER_TEMP/out")" ] || { echo "no output to store"; exit 1; }
+          tar -czf "$RUNNER_TEMP/out.tgz" -C "$RUNNER_TEMP/out" .
+          curl -fsS --retry 3 -T "$RUNNER_TEMP/out.tgz" "$LINK"
 
   finish:
     needs: [prepare, model]
@@ -113,8 +134,13 @@ jobs:
           find "$GITHUB_WORKSPACE" -mindepth 1 -delete
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        with: { name: tidy-out, path: '${{ runner.temp }}/raw' }
+      - name: Get tidy-out
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node bin/run-files.js get tidy-out "$RUNNER_TEMP/raw"
       - name: Save proposals
         env:
           TIDY_AT: ${{ needs.prepare.outputs.at }}

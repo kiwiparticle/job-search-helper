@@ -38,7 +38,7 @@ Then type `/setup`. Claude walks you through all of it:
 5. Gives you links for the few things you click yourself on GitHub and Cloudflare
 6. Starts your first search
 
-You paste the two access tokens yourself, so Claude never sees them. Until setup is done, the page tells you what's still missing.
+You paste the access tokens and storage key yourself, so Claude never sees them. Until setup is done, the page tells you what's still missing.
 
 **No Claude Code?** Run `node bin/setup.js --private-copy <repo name>`, fill in the files it copies from `examples/`, then keep running `node bin/setup.js` until every step says `ok`. Add `--check` to see what it would do without changing anything.
 

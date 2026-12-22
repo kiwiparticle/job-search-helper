@@ -37,10 +37,10 @@ Go one step at a time. Say what's next before you do it, and keep your messages 
    - `wrangler.toml`: names for the page and the database (`name`, `database_name`). The default `job-search` is fine unless they already used it on Cloudflare. Setup refuses a taken name.
 4. **Run setup.** `node bin/setup.js --check`, show them the result, then `node bin/setup.js`. It builds everything it can. Each `skip:` line is something for them to do. Help with each one, then run it again.
    - The runner step prints a `sudo ./svc.sh` line per runner. They run it with `!`.
-5. **Click-through steps.** Step 7 prints the dashboard steps with links already filled in: the Access app, the Cloudflare token and the GitHub token. Walk them through one at a time.
+5. **Click-through steps.** Step 7 prints the dashboard steps with links already filled in: the Access app, the Cloudflare token, the GitHub token and the R2 bucket and key. Walk them through one at a time.
 6. **Settings and tokens.**
    - Ask for the email they log in with, the team domain and the AUD tag. None of these is a secret. Run `node bin/setup.js --email <email> --team-domain <team>.cloudflareaccess.com --aud <AUD>`.
-   - Step 7 then prints the two token commands. They run each with `!`, and each one asks for the token.
+   - Step 7 then prints the commands for the tokens and the R2 key. They run each with `!`, and each one asks for its value.
    - Run `node bin/setup.js` again until step 7 says `ok`.
 7. **Extras**, only if they ask: local models (`opencode`, then `node bin/sync-models.js`), Gemini (`agy`), more runners.
 8. **First search.** Commit and push their files, then run `node bin/setup.js` once more. When every step is `ok`, it starts the first daily search.

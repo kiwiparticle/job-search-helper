@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 
 // Exercise the actual setup shell, replacing only GitHub metadata and the D1 CLI boundary.
 const workflow=readFileSync(new URL('../.github/workflows/search.yml',import.meta.url),'utf8');
-const section=workflow.split('      - id: s\n')[1].split("      - uses: actions/upload-artifact")[0];
+const section=workflow.split('      - id: s\n')[1].split("      # test/searchSetup")[0];
 const script=section.split('        run: |\n')[1].split('\n').map(l=>l.replace(/^          /,'')).join('\n');
 const run='2026-11-18-tracked-100005';
 function setup(t, attempt='1') {

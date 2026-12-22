@@ -91,6 +91,7 @@ test('dashboardSteps fills the token links for this repo and account', () => {
     assert.match(text, /target_name=me&expires_in=365&actions=write&contents=write/);
     assert.match(text, /pick Only select repositories, then me\/my-search/);
     assert.match(text, /hostname, enter my-search\.pages\.dev/);
+    assert.match(text, /repos\/me\/my-search\/actions\/variables -f name=R2_BUCKET -f value=my-search-runs/);
 });
 test('withTickCron appends the tick once, keeping other lines', () => {
     const line = '5 * * * * gh workflow run schedule.yml -R acme/js >/dev/null 2>&1\n';

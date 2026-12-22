@@ -1,9 +1,11 @@
 // Passes folders between the jobs of one workflow run through a private R2 bucket (GitHub's artifact quota is too small).
-//   put <name> <dir>    upload a folder        get <name> <dir>    download it
-//   link GET|PUT <name>  a link to one file, for model jobs: they never hold the key
+//   put <name> <dir> [file]   upload a folder, or one file of it
+//   get <name> <dir>          download it; get-if does nothing when it was never uploaded
+//   link GET|PUT <name>       a link to one file, for model jobs: they never hold the key
+//   run-links <searchers> <reviewers>   search.yml's links as JSON; a job with them in LINKS can `get` without the key
 import { execFileSync } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -25,6 +27,11 @@ export function presign({ method, host, path, keyId, secret, expires, region = '
 }
 
 export function linkFor(method, name, env = process.env, now) {
+    if (env.LINKS) {
+        const link = JSON.parse(env.LINKS)[`${method} ${name}`];
+        if (!link) throw new Error(`no link for ${method} ${name}`);
+        return link;
+    }
     const names = ['CLOUDFLARE_ACCOUNT_ID', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'GITHUB_RUN_ID'];
     const missing = names.filter((n) => !env[n]);
     if (missing.length) throw new Error(`Missing environment variable(s): ${missing.join(', ')}`);
@@ -36,9 +43,15 @@ export function linkFor(method, name, env = process.env, now) {
     });
 }
 
-export function pack(dir, file) {
+export function runLinks(searchers, reviewers, env = process.env) {
+    const outs = searchers.map((m) => `out-${m}`);
+    const wanted = [['GET', 'in'], ...outs.map((n) => ['PUT', n]), ...(reviewers.length ? outs.map((n) => ['GET', n]) : []), ...reviewers.map((m) => ['PUT', `review-${m}`])];
+    return Object.fromEntries(wanted.map(([method, name]) => [`${method} ${name}`, linkFor(method, name, env)]));
+}
+
+export function pack(dir, file, only = '.') {
     if (!readdirSync(dir).length) throw new Error(`nothing to upload in ${dir}`);
-    execFileSync('tar', ['-czf', file, '-C', dir, '.']);
+    execFileSync('tar', ['-czf', file, '-C', dir, only]);
 }
 
 // A model job can upload any archive it likes, so only plain files and folders are unpacked.
@@ -49,28 +62,35 @@ export function unpack(file, dir) {
     execFileSync('tar', ['-xzf', file, '-C', dir, '--no-same-owner']);
 }
 
-async function send(url, options) {
-    const res = await fetch(url, { ...options, signal: AbortSignal.timeout(120_000) });
-    if (!res.ok) throw new Error(`R2 answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
-    return res;
+export async function send(url, options, { fetchImpl = fetch, wait = 2000 } = {}) {
+    for (let left = 2; ; left--) {
+        let res, error;
+        try { res = await fetchImpl(url, { ...options, signal: AbortSignal.timeout(120_000) }); } catch (e) { error = e; }
+        if (res?.ok || res?.status === 404) return res;
+        if (!left || (res && res.status < 500 && res.status !== 429)) throw error ?? new Error(`R2 answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
+        await new Promise((r) => setTimeout(r, wait));
+    }
 }
 
-async function main([cmd, a, b]) {
+async function main([cmd, a, b, only]) {
     if (cmd === 'link') return console.log(linkFor(a, b));
-    if (!['put', 'get'].includes(cmd) || !b) throw new Error('usage: run-files.js put|get <name> <dir> | link GET|PUT <name>');
+    if (cmd === 'run-links') return console.log(JSON.stringify(runLinks(JSON.parse(a), JSON.parse(b))));
+    if (!['put', 'get', 'get-if'].includes(cmd) || !b) throw new Error('usage: run-files.js put|get|get-if <name> <dir> | link GET|PUT <name> | run-links <searchers> <reviewers>');
     const tmp = mkdtempSync(join(tmpdir(), 'run-files-'));
     const file = join(tmp, 'f.tgz');
     try {
-        if (cmd === 'put') {
-            pack(b, file);
-            await send(linkFor('PUT', a), { method: 'PUT', body: readFileSync(file) });
-        } else {
-            writeFileSync(file, Buffer.from(await (await send(linkFor('GET', a))).arrayBuffer()));
-            unpack(file, b);
+        if (cmd === 'put') pack(b, file, only);
+        const res = await (cmd === 'put' ? send(linkFor('PUT', a), { method: 'PUT', body: readFileSync(file) }) : send(linkFor('GET', a)));
+        if (res.status === 404) {
+            if (cmd === 'get-if') return console.log(`${a}: not there`);
+            throw new Error(`R2 has no ${cmd === 'put' ? 'such bucket' : `${a} for this run (files last a day)`}`);
         }
+        if (cmd === 'put') return;
+        writeFileSync(file, new Uint8Array(await res.arrayBuffer()));
+        unpack(file, b);
     } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
     main(process.argv.slice(2)).catch((e) => { console.error(e.message); process.exit(1); });
 }

@@ -70,3 +70,9 @@ for (const f of ['kit.yml', 'kit-revise.yml', 'kit-add.yml']) {
         for (const l of calls) assert.match(l, /env -u CLOUDFLARE_API_TOKEN bin\/render-kit\.sh/, `${f}: ${l.trim()}`);
     });
 }
+
+for (const f of readdirSync(dir).filter(f => f.endsWith('.yml'))) {
+    test(`${f}: no GitHub artifacts (the storage quota is too small)`, () => {
+        assert.ok(!/(upload|download)-artifact@/.test(readFileSync(new URL(f, dir), 'utf8')));
+    });
+}

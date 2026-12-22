@@ -64,6 +64,7 @@ jobs:
       shard: ${{ steps.s.outputs.shard }}
       searchers: ${{ steps.route.outputs.searchers }}
       reviewers: ${{ steps.route.outputs.reviewers }}
+      links: ${{ steps.files.outputs.links }}
     steps:
       - name: Clean workspace
         run: |
@@ -74,8 +75,12 @@ jobs:
         with: { persist-credentials: false }
       - name: Restore original preparation on retry
         if: github.run_attempt > 1
-        uses: actions/download-artifact@v8
-        with: { pattern: 'prep-*', path: '.preparation' }
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node bin/run-files.js get-if prep .preparation
       # Parallel judge-all: with JUDGE_PARALLEL above 1, the first run starts parts 2..N and keeps part 1 (lib/chain.js).
       - name: Fan out judge-all
         if: github.run_attempt == 1 && inputs.workflow == 'tracked' && inputs.chain != '' && inputs.shard == '' && vars.JUDGE_PARALLEL != ''
@@ -129,44 +134,24 @@ jobs:
           echo "shard=$(node -p "require('./runs/$run/context.json').shard ?? ''")" >> "$GITHUB_OUTPUT"
           echo "workflow=$wf" >> "$GITHUB_OUTPUT"
           echo "run_date=$run_date" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
-        with:
-          retention-days: 1
-          name: context
-          overwrite: true
-          path: |
-            runs/${{ steps.s.outputs.run }}/context.json
-      - uses: actions/upload-artifact@v7
-        with:
-          retention-days: 1
-          name: run-base
-          overwrite: true
-          path: runs/${{ steps.s.outputs.run }}/base.jsonl
-      - uses: actions/upload-artifact@v7
-        with:
-          retention-days: 1
-          name: company-state
-          overwrite: true
-          path: runs/${{ steps.s.outputs.run }}/company-state.jsonl
-      - if: github.run_attempt == 1
-        uses: actions/upload-artifact@v7
-        with:
-          retention-days: 1
-          name: prep-context.json
-          path: runs/${{ steps.s.outputs.run }}/context.json
-      - if: github.run_attempt == 1
-        uses: actions/upload-artifact@v7
-        with:
-          retention-days: 1
-          name: prep-base.jsonl
-          path: runs/${{ steps.s.outputs.run }}/base.jsonl
-      - if: github.run_attempt == 1
-        uses: actions/upload-artifact@v7
-        with:
-          retention-days: 1
-          name: prep-company-state.jsonl
-          path: runs/${{ steps.s.outputs.run }}/company-state.jsonl
-      # Last on purpose: test/searchSetup.test.js cuts step s out by the text before the first upload step.
+      # test/searchSetup.test.js cuts step s out by the text before this step.
+      - name: Store preparation
+        env:
+          RUN_DIR: runs/${{ steps.s.outputs.run }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          p=$RUNNER_TEMP/prep; in=$RUNNER_TEMP/in; rm -rf "$p" "$in"
+          mkdir -p "$in/context" "$in/company-state"
+          cp "$RUN_DIR/context.json" "$in/context/"
+          cp "$RUN_DIR/company-state.jsonl" "$in/company-state/"
+          node bin/run-files.js put run-base "$RUN_DIR" base.jsonl
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            for f in context.json base.jsonl company-state.jsonl; do mkdir -p "$p/prep-$f"; cp "$RUN_DIR/$f" "$p/prep-$f/"; done
+            node bin/run-files.js put prep "$p"
+          fi
       - id: route
         env:
           RUN_DIR: runs/${{ steps.s.outputs.run }}
@@ -175,15 +160,23 @@ jobs:
           REVIEWER: ${{ inputs.reviewer }}
         run: |
           node bin/route.js "$RUN_DIR" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
-        with:
-          retention-days: 1
-          name: route
-          overwrite: true
-          path: |
-            runs/${{ steps.s.outputs.run }}/route.json
-            runs/${{ steps.s.outputs.run }}/context-*.json
-          if-no-files-found: ignore
+      # Searchers and reviewers run models, so they get links to single files, never the key. base.jsonl is not among them.
+      - id: files
+        name: Store input
+        env:
+          RUN_DIR: runs/${{ steps.s.outputs.run }}
+          SEARCHERS: ${{ steps.route.outputs.searchers }}
+          REVIEWERS: ${{ steps.route.outputs.reviewers }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/in/route"
+          for f in "$RUN_DIR"/route.json "$RUN_DIR"/context-*.json; do [ ! -f "$f" ] || cp "$f" "$RUNNER_TEMP/in/route/"; done
+          node bin/run-files.js put in "$RUNNER_TEMP/in"
+          links=$(node bin/run-files.js run-links "$SEARCHERS" "$REVIEWERS")
+          echo "links=$links" >> "$GITHUB_OUTPUT"
 
   search:
     if: >-
@@ -204,13 +197,12 @@ jobs:
       # Models read the workspace; keep the job token out of .git/config.
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        with: { name: context, path: 'runs/${{ needs.setup.outputs.run }}' }
-      - uses: actions/download-artifact@v8
-        with: { name: company-state, path: 'runs/${{ needs.setup.outputs.run }}' }
       # A local model's trimmed context-<id>.json arrives next to context.json; run-model.sh prefers it.
-      - uses: actions/download-artifact@v8
-        with: { pattern: route, merge-multiple: true, path: 'runs/${{ needs.setup.outputs.run }}' }
+      - name: Get input
+        env: { LINKS: '${{ needs.setup.outputs.links }}', RUN_DIR: 'runs/${{ needs.setup.outputs.run }}' }
+        run: |
+          node bin/run-files.js get in "$RUNNER_TEMP/in"
+          mkdir -p "$RUN_DIR"; cp "$RUNNER_TEMP"/in/*/* "$RUN_DIR/"
       - name: Search
         env:
           RUN_DIR: runs/${{ needs.setup.outputs.run }}
@@ -220,9 +212,16 @@ jobs:
         # `; exit` on the same line: the step script is writable by the model, so nothing may be read after it returns.
         run: |
           bin/run-model.sh ${{ matrix.model }} prompts/search.md "$PWD/$RUN_DIR/${{ matrix.model }}"; exit
-      - uses: actions/upload-artifact@v7
+      # Plain files only, no hidden ones: finish refuses an archive with links. No checkout script: the model could have changed it.
+      - name: Store output
         if: always()
-        with: { name: 'out-${{ matrix.model }}', path: 'runs/${{ needs.setup.outputs.run }}/${{ matrix.model }}', retention-days: 1 }
+        env:
+          LINK: ${{ fromJson(needs.setup.outputs.links)[format('PUT out-{0}', matrix.model)] }}
+          DIR: runs/${{ needs.setup.outputs.run }}/${{ matrix.model }}
+        run: |
+          [ -d "$DIR" ] || { echo "no output to store"; exit 0; }
+          (cd "$DIR" && find . -type f ! -path '*/.*' -print0) | tar -C "$DIR" --hard-dereference --null -T - -czf "$RUNNER_TEMP/out.tgz"
+          curl -fsS --retry 3 -T "$RUNNER_TEMP/out.tgz" "$LINK"
 
   review:
     needs: [setup, search]
@@ -242,19 +241,15 @@ jobs:
           find "$GITHUB_WORKSPACE" -mindepth 1 -delete
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        with: { name: company-state, path: 'runs/${{ needs.setup.outputs.run }}' }
-      # Pattern mode: with no route artifact, review-input falls back to the legacy route.
-      - uses: actions/download-artifact@v8
-        with: { pattern: route, merge-multiple: true, path: 'runs/${{ needs.setup.outputs.run }}' }
-      # All artifacts, like finish: a pattern matching one artifact (one searcher) unpacks it without its out-<id> folder.
-      - uses: actions/download-artifact@v8
-        with: { path: '${{ runner.temp }}/a' }
       - name: Lay out outputs
-        env: { RUN_DIR: 'runs/${{ needs.setup.outputs.run }}', A: '${{ runner.temp }}/a' }
+        env:
+          LINKS: ${{ needs.setup.outputs.links }}
+          SEARCHERS: ${{ needs.setup.outputs.searchers }}
+          RUN_DIR: runs/${{ needs.setup.outputs.run }}
         run: |
-          for d in "$A"/out-*; do [ -d "$d" ] && mv "$d" "$RUN_DIR/${d##*/out-}"; done
-          rm -rf "$A"
+          node bin/run-files.js get in "$RUNNER_TEMP/in"
+          mkdir -p "$RUN_DIR"; cp "$RUNNER_TEMP"/in/company-state/* "$RUNNER_TEMP"/in/route/* "$RUN_DIR/"
+          for m in $(jq -r '.[]' <<< "$SEARCHERS"); do node bin/run-files.js get-if "out-$m" "$RUN_DIR/$m"; done
           ls "$RUN_DIR"
       - id: input
         env:
@@ -277,10 +272,16 @@ jobs:
           bin/run-model.sh ${{ matrix.model }} prompts/review.md "$PWD/.review" "$PWD/.review/status-${{ matrix.model }}.txt"
           }
           review_main; exit
-      - uses: actions/upload-artifact@v7
+      - name: Store review
         if: always() && steps.input.outputs.count > 0
-        # .review is a hidden folder; upload-artifact skips those unless told otherwise.
-        with: { name: 'review-${{ matrix.model }}', path: '.review/*${{ matrix.model }}*', include-hidden-files: true, if-no-files-found: error, retention-days: 1 }
+        env:
+          LINK: ${{ fromJson(needs.setup.outputs.links)[format('PUT review-{0}', matrix.model)] }}
+          M: ${{ matrix.model }}
+        run: |
+          (cd .review && find . -maxdepth 1 -type f -name "*$M*" -print0) > "$RUNNER_TEMP/names"
+          [ -s "$RUNNER_TEMP/names" ] || { echo "the review left no files"; exit 1; }
+          tar -C .review --hard-dereference --null -T "$RUNNER_TEMP/names" -czf "$RUNNER_TEMP/review.tgz"
+          curl -fsS --retry 3 -T "$RUNNER_TEMP/review.tgz" "$LINK"
 
   finish:
     needs: [setup, search, review]
@@ -305,8 +306,21 @@ jobs:
           find "$GITHUB_WORKSPACE" -mindepth 1 -delete
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        with: { path: '${{ runner.temp }}/a' }
+      # A searcher or reviewer that died before uploading has no file; finish-push.sh records it as failed.
+      - name: Get outputs
+        env:
+          SEARCHERS: ${{ needs.setup.outputs.searchers }}
+          REVIEWERS: ${{ needs.setup.outputs.reviewers }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          a=$RUNNER_TEMP/a
+          node bin/run-files.js get in "$a"
+          node bin/run-files.js get run-base "$a/run-base"
+          for m in $(jq -r '.[]' <<< "$SEARCHERS"); do node bin/run-files.js get-if "out-$m" "$a/out-$m"; done
+          for m in $(jq -r '.[]' <<< "$REVIEWERS"); do node bin/run-files.js get-if "review-$m" "$a/review-$m"; done
       - name: Finish and push
         env:
           GH_TOKEN: ${{ github.token }}

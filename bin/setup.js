@@ -146,7 +146,7 @@ else {
     let have = {};
     try { for (const v of JSON.parse(sh('gh', ['api', api]).out).variables || []) have[v.name] = v.value; } catch {}
     const acct = sh('npx', ['wrangler', 'whoami']).out.match(/\b[0-9a-f]{32}\b/)?.[0];
-    const want = { JOB_SEARCH_ENABLED: 'true', CLOUDFLARE_ACCOUNT_ID: acct, D1_DATABASE_ID: d1Id };
+    const want = { JOB_SEARCH_ENABLED: 'true', CLOUDFLARE_ACCOUNT_ID: acct, D1_DATABASE_ID: d1Id, R2_BUCKET: have.R2_BUCKET, R2_ACCESS_KEY_ID: have.R2_ACCESS_KEY_ID };
     const notes = [];
     let attention = false;
     for (const [k, v] of Object.entries(want)) {
@@ -219,7 +219,7 @@ async function installRunner(dir, name) {
 }
 
 // 7. page settings and secrets. Only names are listed, never values. Settings that are not secret come from
-// this repo or the flags and are set here; the two tokens are typed by the person.
+// this repo or the flags and are set here; the tokens and the R2 key are typed by the person.
 {
     const project = pagesName(existsSync(tomlPath) ? readFileSync(tomlPath, 'utf8') : '');
     const listed = project ? sh('npx', ['wrangler', 'pages', 'secret', 'list', '--project-name', project]) : { ok: false };
@@ -245,6 +245,7 @@ async function installRunner(dir, name) {
         if (!have.has('GITHUB_TOKEN')) type.push(`npx wrangler pages secret put GITHUB_TOKEN --project-name ${project}`);
         if (!ghHave) { attention = true; notes.push(`could not list repo secrets (gh api repos/${repo}/actions/secrets)`); }
         else if (!ghHave.includes('CLOUDFLARE_API_TOKEN')) type.push(`gh secret set CLOUDFLARE_API_TOKEN -R ${repo}`);
+        if (ghHave && !ghHave.includes('R2_SECRET_ACCESS_KEY')) type.push(`gh secret set R2_SECRET_ACCESS_KEY -R ${repo}`);
         // the page reads its settings at deploy time
         if (set) notes.push(sh('pnpm', ['run', 'deploy']).ok ? 'deployed' : 'deploy failed, run `pnpm run deploy`');
         if (attention || type.length) todo++;
