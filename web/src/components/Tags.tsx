@@ -5,7 +5,7 @@ import { nowPass } from '../../../lib/newQueue.js';
 import { appliedTo, activeApplication, applicationFor, hasActiveLead, jobEntry, pastOutcomes } from '../../../lib/tags.js';
 import type { Company, KitMeta, Posting } from '../model';
 import { ExtLink, RichText } from '../text';
-import { fingerprintConfidence, fingerprintScore } from '../format';
+import { fingerprintLabel, fingerprintText } from '../format';
 import { Tip } from './ui';
 
 const LABEL = { job: 'Job', company: 'Company', both: 'Job + company' };
@@ -23,8 +23,7 @@ export function FactText({ text }: { text: string }) {
 // The company's fingerprint score in the header facts line; the tip holds the full write-up.
 export function FingerprintFact({ company }: { company: Company }) {
     if (!company.fingerprint) return null;
-    const score = fingerprintScore(company.fingerprint);
-    return <Tip text={company.fingerprint}><span className="unverified" tabIndex={0}>{score === null ? 'unscored' : [`${score}/5`, fingerprintConfidence(company.fingerprint)].filter(Boolean).join(' ')}</span></Tip>;
+    return <Tip text={fingerprintText(company.fingerprint)}><span className="unverified" tabIndex={0}>{fingerprintLabel(company.fingerprint) ?? 'unscored'}</span></Tip>;
 }
 
 export function SiteLink({ company, text = 'Website' }: { company: Company; text?: string }) {

@@ -6,7 +6,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { safeHref } from '../../../lib/safe.js';
 import { applicationFor, jobEntry } from '../../../lib/tags.js';
-import { belowFloor, companyAge, isOutstanding, hasRecentAwards } from '../format';
+import { belowFloor, companyAge, isOutstanding, hasRecentAwards, fingerprintText } from '../format';
 import { useAct, useChecking, useCompanies, useFloor, useHistory, useKits, usePostings, useWorking } from '../data';
 import type { Company, Posting, Stance } from '../model';
 import { ExtLink, PostingLink, RichText, Pay } from '../text';
@@ -180,7 +180,7 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
 
     // Culture, stability and facts: in the left column on the page, after the pane's own size and links rows.
     const factRows = <>
-        {company.fingerprint && <div className="wide"><dt>Fingerprint</dt><dd><RichText text={company.fingerprint} />{isOutstanding(company) && <> <span className="tag">Outstanding</span></>}</dd></div>}
+        {company.fingerprint && <div className="wide"><dt>Fingerprint</dt><dd><RichText text={fingerprintText(company.fingerprint)} />{isOutstanding(company) && <> <span className="tag">Outstanding</span></>}</dd></div>}
         <div className="wide"><dt>Culture</dt><dd>{company.culture && <><RichText text={company.culture} /> </>}{!company.culture && <span className="muted">not recorded {fill('Look up culture')}</span>}{' '}<Button type="button" title="Type in what you found, like a Glassdoor rating. Models can't always read Glassdoor." onClick={() => toggle('culture')}>{company.culture ? 'Edit' : 'Enter it yourself'}</Button></dd></div>
         <div className="wide"><dt>Stability</dt><dd>{company.stability ? <RichText text={company.stability} /> : <span className="muted">not recorded {fill('Look up stability')}</span>}</dd></div>
         {company.facts && <div className="wide"><dt>Facts</dt><dd><RichText text={company.facts} /></dd></div>}

@@ -101,6 +101,14 @@ export function companyLine(c: { size?: string; founded?: string; funding?: stri
 export { fingerprintConfidence, fingerprintScore } from '../../lib/companies.js';
 import { fingerprintConfidence, fingerprintScore } from '../../lib/companies.js';
 
+// The stored text says "4/5 solid; why"; on the page a bare "solid" doesn't say what is solid.
+const withEvidence = (score: string, confidence: string | null) => (confidence ? `${score} (${confidence} evidence)` : score);
+export const fingerprintText = (fingerprint = '') => fingerprint.replace(/^\s*([1-5]\s*\/\s*5)\s+(solid|some)\b/i, (_, score, word) => withEvidence(score, word.toLowerCase()));
+export function fingerprintLabel(fingerprint?: string): string | null {
+    const score = fingerprintScore(fingerprint);
+    return score === null ? null : withEvidence(`${score}/5`, fingerprintConfidence(fingerprint));
+}
+
 // An outstanding company: a fingerprint of 4 or more backed by independent evidence.
 export const isOutstanding = (c: { fingerprint?: string }) => (fingerprintScore(c.fingerprint) ?? 0) >= 4 && fingerprintConfidence(c.fingerprint) === 'solid';
 

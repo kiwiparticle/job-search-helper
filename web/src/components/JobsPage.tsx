@@ -1,7 +1,7 @@
 import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useFloor, useJobs, useKits } from '../data';
-import { belowFloor, companyLine, fingerprintConfidence, fingerprintScore, payRange, rowStamp, FIT_LABEL, fitIndex } from '../format';
+import { belowFloor, companyLine, fingerprintConfidence, fingerprintScore, fingerprintText, payRange, rowStamp, FIT_LABEL, fitIndex } from '../format';
 import { Tip } from './ui';
 import { PostingLink, Pay } from '../text';
 import { Chip, JobTags, LinkRow, PostedNote } from './Tags';
@@ -23,7 +23,7 @@ export const Score = ({ score, square, word }: { score: number | null | undefine
 export function Fingerprint({ text }: { text?: string }) {
     if (!text) return <span className="muted">—</span>;
     const score = fingerprintScore(text);
-    return <Tip text={text}><span tabIndex={0}><Score score={score} square />{score !== null && fingerprintConfidence(text) !== 'solid' && <span className="muted" aria-label="not solid evidence">*</span>}</span></Tip>;
+    return <Tip text={fingerprintText(text)}><span tabIndex={0}><Score score={score} square />{score !== null && fingerprintConfidence(text) !== 'solid' && <span className="muted" aria-label="not solid evidence">*</span>}</span></Tip>;
 }
 
 const isSaved = (entry?: { state: string }) => entry?.state === 'saved' || entry?.state === 'applying';

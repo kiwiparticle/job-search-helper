@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { glassdoorRating, hasNotes, lastActivity, sizeCount, sizeBand, belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintConfidence, fingerprintScore, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
+import { glassdoorRating, hasNotes, lastActivity, sizeCount, sizeBand, belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintConfidence, fingerprintLabel, fingerprintScore, fingerprintText, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
 
 const now = new Date('2026-11-18');
 
@@ -48,6 +48,12 @@ test('a time zone far from UTC can move a run to another weekday', () => {
     } finally {
         vi.stubEnv('TZ', 'America/New_York');
     }
+});
+
+test('the page spells out what the confidence word is about', () => {
+    expect(fingerprintText('4/5 solid; 4.5 on Glassdoor')).toBe('4/5 (solid evidence); 4.5 on Glassdoor');
+    expect(['4/5; solid team', 'Pace fail; some reviews', undefined].map(fingerprintText)).toEqual(['4/5; solid team', 'Pace fail; some reviews', '']);
+    expect(['4/5 some; x', '4/5; old', 'Unscored — thin evidence', undefined].map(fingerprintLabel)).toEqual(['4/5 (some evidence)', '4/5', null, null]);
 });
 
 test('fingerprintScore and isOutstanding', () => {

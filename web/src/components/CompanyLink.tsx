@@ -1,7 +1,7 @@
 import { PreviewCard } from '@base-ui/react/preview-card';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { companyAge, fingerprintScore, isOutstanding, hasRecentAwards } from '../format';
+import { companyAge, fingerprintLabel, isOutstanding, hasRecentAwards } from '../format';
 import type { Company } from '../model';
 import { RichText } from '../text';
 
@@ -13,7 +13,7 @@ export const OutstandingMark = () => <span className="co-star" role="img" aria-l
 // text, for places already inside a button (New's rows), where a link can't nest.
 export function CompanyLink({ company, className, children, plain }: { company: Company; className?: string; children?: ReactNode; plain?: boolean }) {
     const age = companyAge(company.founded);
-    const score = fingerprintScore(company.fingerprint);
+    const fingerprint = fingerprintLabel(company.fingerprint);
     const facts = [age, company.size].filter(Boolean).join(' · ');
     return (
         <PreviewCard.Root>
@@ -25,7 +25,7 @@ export function CompanyLink({ company, className, children, plain }: { company: 
                         <span className="muted small">{company.stance || 'No stance'}{company.verdict && ` · ${company.verdict}`}</span>
                         {company.domain && <span><RichText text={company.domain} /></span>}
                         {facts && <span className="small">{facts}</span>}
-                        {score !== null && <span className="small"><b>Fingerprint</b> {score}/5</span>}
+                        {fingerprint && <span className="small"><b>Fingerprint</b> {fingerprint}</span>}
                         {company.awards && <span className="small clamp"><b>Awards</b> <RichText text={company.awards} /></span>}
                         {company.stability && <span className="small clamp"><b>Stability</b> <RichText text={company.stability} /></span>}
                         {company.culture && <span className="small clamp"><b>Culture</b> <RichText text={company.culture} /></span>}

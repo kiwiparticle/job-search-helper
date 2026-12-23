@@ -5,7 +5,7 @@ import { recoveredWriteUp } from '../../../lib/recoveredWriteUp.js';
 import { ASSESSMENT_LISTS } from '../../../lib/assessment.js';
 import { applicationFor, appliedTo, companyOf, jobEntry } from '../../../lib/tags.js';
 import { NextStep, StageControls } from './ApplicationsPage';
-import { companyAge } from '../format';
+import { companyAge, fingerprintText } from '../format';
 import { mergedChecks, Scorecard } from './Scorecard';
 import { isSweepRun, useAct, useCompanies, useKits, usePassReasons, usePostings, useReport } from '../data';
 import { nowPass } from '../../../lib/newQueue.js';
@@ -238,7 +238,7 @@ function CompanyFacts({ company }: { company: Company }) {
     // Age, size and funding keep their "unverified" marking (FactText), joined by dots.
     const size = [companyAge(company.founded), company.size, company.funding].filter(Boolean);
     const rows: [string, ReactNode][] = [
-        ['Fingerprint', company.fingerprint && <RichText text={company.fingerprint} />],
+        ['Fingerprint', company.fingerprint && <RichText text={fingerprintText(company.fingerprint)} />],
         ['Culture', company.culture && <RichText text={company.culture} />],
         ['What they do', company.domain && <RichText text={company.domain} />],
         ['Size', size.length > 0 && size.map((f, i) => <span key={i}>{i > 0 && ' · '}<Fact text={f} /></span>)],
