@@ -7,6 +7,7 @@ import { Button, Choice } from './ui';
 import { Fingerprint, Score } from './JobsPage';
 import { RichText } from '../text';
 import { monitoringStatuses } from '../../../lib/monitoringStatus.js';
+import { nowPass } from '../../../lib/newQueue.js';
 import { activeApplication } from '../../../lib/tags.js';
 import type { Company, Posting } from '../model';
 import { fingerprintScore, foundedYear, glassdoorRating, dayText, isOutstanding, lastActivity, shortOwnership, shortSize, sizeCount } from '../format';
@@ -38,19 +39,18 @@ export function CompaniesPage() {
     // Per-company numbers, worked out once per data change, not on every keystroke or filter pick.
     const { stats, postingsOf, monitoring } = useMemo(() => {
         const stats = new Map<string, { fit: number; jobs: number }>();
-        for (const { company, posting } of jobs) {
+        for (const { company, posting, entry } of jobs) {
             const s = stats.get(company.key) ?? { fit: -1, jobs: 0 };
-            stats.set(company.key, { fit: Math.max(s.fit, posting.fit ?? -1), jobs: s.jobs + 1 });
+            stats.set(company.key, { fit: Math.max(s.fit, posting.fit ?? -1), jobs: s.jobs + (nowPass(posting) && !entry ? 0 : 1) }); // a lead a later search passed on isn't current, unless saved
         }
         const postingsOf = new Map<string, Posting[]>();
         for (const p of postings) { const l = postingsOf.get(p.companyKey); if (l) l.push(p); else postingsOf.set(p.companyKey, [p]); }
         return { stats, postingsOf, monitoring: monitoringStatuses(data ?? [], postings, new Date().toISOString()) };
     }, [data, postings, jobs]);
-    // Best fit and count across the company's open jobs (the Jobs page's list).
+    // Best fit and posting count across the company's open jobs (the Jobs page's list).
     const fitOf = (c: Company) => stats.get(c.key)?.fit ?? -1;
-    const openJobs = (c: Company) => stats.get(c.key)?.jobs ?? 0;
-    const filters = useCompanyFilters(openJobs);
-    const postingCount = (c: Company) => postingsOf.get(c.key)?.length ?? 0;
+    const currentPostings = (c: Company) => stats.get(c.key)?.jobs ?? 0;
+    const filters = useCompanyFilters(currentPostings);
     // Text sorts A→Z, numbers highest first, a blank last either way.
     const columns: Column<Company>[] = [
         { id: 'name', label: 'Company', fixed: true, asc: true, sort: (c) => c.name, cell: (c) => <td><CompanyLink company={c}><strong>{c.name}</strong></CompanyLink> <CompanyTags company={c} postings={postingsOf.get(c.key) ?? NONE} /></td> },
@@ -58,8 +58,7 @@ export function CompaniesPage() {
         { id: 'domain', label: 'What they do', asc: true, sort: (c) => c.domain || null, cell: (c) => <td className="small clamp1 clamp1-cell"><RichText text={c.domain} /></td> },
         { id: 'fit', label: 'Best fit', sort: (c) => fitOf(c) < 0 ? null : fitOf(c), cell: (c) => <td className="small"><Score score={fitOf(c) < 0 ? null : fitOf(c)} /></td> },
         { id: 'fingerprint', label: 'Fingerprint', sort: (c) => fingerprintScore(c.fingerprint) ?? null, cell: (c) => <td className="small"><Fingerprint text={c.fingerprint} /></td> },
-        { id: 'jobs', label: 'Open jobs', sort: (c) => openJobs(c) || null, cell: (c) => <td className="num">{openJobs(c) || ''}</td> },
-        { id: 'postings', label: 'Postings', sort: (c) => postingCount(c) || null, cell: (c) => <td className="num">{postingCount(c) || ''}</td> },
+        { id: 'postings', label: 'Postings', sort: (c) => currentPostings(c) || null, cell: (c) => <td className="num">{currentPostings(c) || ''}</td> },
         { id: 'vertical', label: 'Vertical', hide: true, asc: true, sort: (c) => shortVertical(vertical.of(c)) || null, cell: (c) => <td className="small">{shortVertical(vertical.of(c))}</td> },
         { id: 'size', label: 'Size', hide: true, sort: (c) => sizeCount(c.size), cell: (c) => <td className="small nowrap">{shortSize(c.size)}</td> },
         { id: 'founded', label: 'Founded', hide: true, sort: (c) => foundedYear(c.founded), cell: (c) => <td className="num">{foundedYear(c.founded) ?? ''}</td> },
