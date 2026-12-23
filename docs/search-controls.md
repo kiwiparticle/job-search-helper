@@ -2,7 +2,7 @@
 
 Settings → Searches edits `data/search.json`. The defaults are 20 queries and 20 screened candidates per searcher, three source ecosystems per culture run, and one industry per vertical run. Missing settings use those defaults. The scheduled board sweep and monitoring cadence are unchanged.
 
-Preparation assigns specific discovery work and divides the query budget across it. Searchers report progress in `coverage.json`; reports display completed, partial and unfinished assignments plus a continuation. Interrupted or incomplete assignments remain due. Completion and usage are model-reported, not a physical tool-call limit. A source visit is not a claim to have searched the whole internet.
+Preparation assigns specific discovery work and divides the query budget across it. Searchers report progress in `coverage.json`; reports display completed, partial and unfinished assignments plus a continuation. Interrupted or incomplete assignments remain due. Every model's leftover note reaches the next run of that assignment, even when another model completed it; completion still decides which assignment is due. Completion and usage are model-reported, not a physical tool-call limit. A source visit is not a claim to have searched the whole internet.
 
 Profile settings supply base salary, location, exclusions, fit and pay tie-breaks to a shared decision-rules section in search, triage, review and re-scoring. Owner instructions retain the nuanced culture and work preferences. Company-only discoveries stay in company records and run reports, outside New. An owner decision always wins.
 

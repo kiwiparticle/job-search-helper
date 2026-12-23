@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prepareDiscovery, collectDiscovery, discoveryHistory, cleanAiBoards } from '../lib/discovery.js';
+import { prepareDiscovery, collectDiscovery, discoveryHistory, discoveryMarkdown, cleanAiBoards } from '../lib/discovery.js';
 import { loadFeedConfig } from '../lib/feeds.js';
 import { SEARCH_DEFAULTS, normalizeSearchSettings } from '../lib/searchSettings.js';
 import { checkedSources } from '../lib/sources.js';
@@ -70,4 +70,33 @@ test('loadFeedConfig cleans aiBoards the same way', () => {
     mkdirSync(join(dir, 'data'));
     writeFileSync(join(dir, 'data/feeds.json'), JSON.stringify({ aiBoards: [{ name: 'Bad', url: 'ftp://x' }, { name: 'Ok', url: 'https://ok.test' }] }));
     assert.deepEqual(loadFeedConfig(dir).aiBoards, [{ name: 'Ok', url: 'https://ok.test' }]);
+});
+
+test("every model's leftovers carry over, even when another model completed the assignment", t => {
+    const root = mkdtempSync(join(tmpdir(), 'discovery-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const plan = prepareDiscovery({ workflow: 'vertical', topic: 'Energy' });
+    const row = (status, continuation) => ({ status: 'ok', coverage: [{ assignment: 'vertical:Energy', status, continuation }] });
+    const discovery = collectDiscovery(plan, { codex: row('partial', 'x'.repeat(600)), gemini: row('completed', 'ignored'), claude: row('partial', 'Open Acme') });
+    const expected = `codex: ${'x'.repeat(600)}\nclaude: Open Acme`;
+    assert.equal(discovery.coverage[0].status, 'completed');
+    assert.equal(discovery.coverage[0].continuation, expected);
+    assert.match(discoveryMarkdown(discovery), /- Energy: completed\. Next: codex: x+ claude: Open Acme\n/);
+
+    // Reports saved before leftovers were merged keep them only in `reports`.
+    delete discovery.coverage[0].continuation;
+    const dir = join(root, 'runs/2026-12-10-vertical-010000');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'context.json'), JSON.stringify({ workflow: 'vertical', discovery: plan }));
+    writeFileSync(join(dir, 'report.json'), JSON.stringify({ discovery }));
+    const history = discoveryHistory(root, 'vertical');
+    assert.equal(history[0].status, 'completed');
+    assert.equal(prepareDiscovery({ workflow: 'vertical', topic: 'Energy', history }).assignments[0].continuation, expected);
+});
+
+test('finished work clears the old continuation', () => {
+    const plan = prepareDiscovery({ workflow: 'vertical', topic: 'Energy', history: [{ id: 'vertical:Energy', status: 'partial', continuation: 'Old note' }] });
+    assert.equal(plan.assignments[0].continuation, 'Old note');
+    const done = collectDiscovery(plan, { m: { status: 'ok', coverage: [{ assignment: 'vertical:Energy', status: 'completed' }] } });
+    assert.equal(done.coverage[0].continuation, undefined);
 });
