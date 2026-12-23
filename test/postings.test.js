@@ -120,6 +120,13 @@ test('a company already refused for the limit is not created by a find, and not 
     assert.deepEqual([r.companies.length, r.postings.length, r.notes.length], [0, 0, 0]);
 });
 
+test('a stored posting with no verdicts field still takes a new verdict', () => {
+    const first = go(empty, 'r1', [lead()]);
+    delete first.postings[0].verdicts;
+    const r = go(first, 'r2', [lead()]);
+    assert.deepEqual(r.postings[0].verdicts, { claude: 'Strong apply' });
+});
+
 test('verdicts come from the models the run names', () => {
     const r = go(empty, 'r1', [lead({ claude: null, gemini: { verdict: 'Strong apply' } })], [], { models: ['claude', 'gemini'] });
     assert.deepEqual(r.postings[0].verdicts, { gemini: 'Strong apply' });
