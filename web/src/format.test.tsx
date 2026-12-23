@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { glassdoorRating, hasNotes, lastActivity, sizeCount, sizeBand, belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintScore, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
+import { glassdoorRating, hasNotes, lastActivity, sizeCount, sizeBand, belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintConfidence, fingerprintScore, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
 
 const now = new Date('2026-11-18');
 
@@ -55,12 +55,11 @@ test('fingerprintScore and isOutstanding', () => {
     expect(fingerprintScore('3')).toBe(3);
     expect(fingerprintScore('Unscored — thin evidence')).toBeNull();
     expect(fingerprintScore('Technical fit 4.5/5')).toBeNull();
-    expect(isOutstanding({ fingerprint: '5/5' })).toBe(true);
-    expect(isOutstanding({ fingerprint: '4/5; medium confidence' })).toBe(true);
-    expect(isOutstanding({ fingerprint: '3/5' })).toBe(false);
-    expect(isOutstanding({ fingerprint: 'Pace fail' })).toBe(false);
-    for (const weak of ['4/5 provisional', '4/5; medium-low confidence', '4/5 company claims; thin independent evidence', '4/5; pace concern; medium confidence', '4; open salaries (company); unverified independently'])
-        expect(isOutstanding({ fingerprint: weak }), weak).toBe(false);
+    expect(fingerprintScore('0/5; bad')).toBeNull();
+    expect(['4/5 solid; x', '4/5 some; x', '4/5; some confidence', 'Pace fail; solid evidence', undefined].map(fingerprintConfidence)).toEqual(['solid', 'some', null, null, null]);
+    expect(['5/5 solid', '4/5 solid; mixed on pay'].map((fingerprint) => isOutstanding({ fingerprint }))).toEqual([true, true]);
+    for (const no of ['5/5', '4/5 some; company claims', '3/5 solid', 'Pace fail'])
+        expect(isOutstanding({ fingerprint: no }), no).toBe(false);
     expect(hasRecentAwards('Inc. Best Workplaces 2021, 2023–2026', 2026)).toBe(true);
     expect(hasRecentAwards('Fortune Best Small Workplaces 2024, 2025', 2026)).toBe(true);
     expect(hasRecentAwards('Inc. Best Workplaces 2026', 2026)).toBe(false);

@@ -5,7 +5,7 @@ run-name: rescore
 on:
   workflow_dispatch:
     inputs:
-      scope: { type: string, default: 'saved', description: 'saved, wide (Re-check all: also open leads and near misses, in batches) or list (the ids in data/rescore-list.json, in batches)' }
+      scope: { type: string, default: 'saved', description: 'saved, wide (Re-check all: also open leads and near misses, in batches) list (the ids in data/rescore-list.json, in batches) or companies (fingerprints only, in batches)' }
       since: { type: string, default: '', description: 'Re-check all: when the first batch started (set by the chain)' }
       batches: { type: string, default: '9', description: 'Re-check all: how many more batches may follow' }
 
@@ -173,7 +173,7 @@ jobs:
           /usr/bin/env -i /bin/bash bin/collect-output.sh "$RUNNER_TEMP/raw" "$RUNNER_TEMP/fin" rescore.json status.txt || true
           node bin/rescore-finish.js "$RUNNER_TEMP/fin" "$RUNNER_TEMP/ctx" >> "$GITHUB_OUTPUT"
       - name: Next batch
-        if: (inputs.scope == 'wide' || inputs.scope == 'list') && steps.s.outputs.next == '1' && inputs.batches != '0'
+        if: (inputs.scope == 'wide' || inputs.scope == 'list' || inputs.scope == 'companies') && steps.s.outputs.next == '1' && inputs.batches != '0'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

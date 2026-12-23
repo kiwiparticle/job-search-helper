@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pickJobs, cleanRescore, applyRescore, applyFingerprint, finishRescore, prepareRescore } from '../lib/rescore.js';
+import { pickCompanies, pickJobs, cleanRescore, applyRescore, applyFingerprint, finishRescore, prepareRescore } from '../lib/rescore.js';
 import { handleAction } from '../functions/lib/handlers.js';
 import { sqliteD1, applySchema } from './sqliteD1.js';
 import { writeRows, loadSome, loadAll, finishedResult } from '../lib/store.js';
@@ -61,13 +61,13 @@ test('cleanRescore keeps known ids and valid scores', () => {
     const ctx = { jobs: [{ postingId: 'p1', companyKey: 'a' }, { postingId: 'p2', companyKey: 'a' }], companies: [{ key: 'a' }, { key: 'b' }] };
     const out = cleanRescore({
         jobs: [{ postingId: 'p1', fit: 4, why: ' ' + 'w'.repeat(500) }, { postingId: 'zz', fit: 3 }, { postingId: 'p2', fit: 7 }],
-        companies: [{ key: 'a', fingerprint: 4, fingerprintText: '4/5; async' }, { key: 'b', fingerprint: 9 }, { key: 'nope', fingerprint: 1 }],
+        companies: [{ key: 'a', fingerprint: 4, fingerprintText: '4/5 solid; async' }, { key: 'b', fingerprint: 9 }, { key: 'nope', fingerprint: 1 }],
     }, ctx);
     assert.deepEqual([...out.jobs.keys()], ['p1']);
     assert.equal(out.jobs.get('p1').why.length, 400);
-    assert.deepEqual([...out.companies], [['a', { fingerprint: 4, text: '4/5; async' }]]);
+    assert.deepEqual([...out.companies], [['a', { fingerprint: 4, text: '4/5 solid; async' }]]);
     assert.equal(out.dropped, 4);
-    const mismatch = cleanRescore({ jobs: [], companies: [{ key: 'a', fingerprint: 4, fingerprintText: '5/5; great' }, { key: 'b', fingerprint: null, fingerprintText: 'Unscored — thin evidence' }] }, ctx);
+    const mismatch = cleanRescore({ jobs: [], companies: [{ key: 'a', fingerprint: 4, fingerprintText: '5/5 solid; great' }, { key: 'b', fingerprint: null, fingerprintText: 'Unscored — thin evidence' }] }, ctx);
     assert.equal(cleanRescore({ jobs: [], companies: [{ key: 'a', fingerprint: 4, fingerprintText: '4 great' }] }, ctx).companies.get('a').text, null);
     assert.deepEqual([...mismatch.companies], [['a', { fingerprint: 4, text: null }], ['b', { fingerprint: null, text: 'Unscored — thin evidence' }]]);
 });
@@ -99,11 +99,11 @@ test('applyRescore writes fit, rescore and an event naming what moved', () => {
 
 test('applyFingerprint rewrites the text with its guards', () => {
     const c = co('a', { fingerprint: '2/5; thin' });
-    const r = applyFingerprint(c, { fingerprint: 4, text: '4/5; async' }, '2/5; thin', { at: '2026-11-23T05:00:00Z' });
-    assert.equal(r.company.fingerprint, '4/5; async');
+    const r = applyFingerprint(c, { fingerprint: 4, text: '4/5 solid; async' }, '2/5; thin', { at: '2026-11-23T05:00:00Z' });
+    assert.equal(r.company.fingerprint, '4/5 solid; async');
     assert.equal(r.event, 'Re-check: fingerprint 2→4 (was: 2/5; thin)');
     assert.deepEqual(r.company.events.at(-1), { date: '2026-11-23', at: r.company.events.at(-1).at, by: 'run', text: r.event });
-    const co4 = { fingerprint: 4, text: '4/5; async' };
+    const co4 = { fingerprint: 4, text: '4/5 solid; async' };
     assert.equal(applyFingerprint({ ...c, applications: [{ outcome: 'applied' }] }, co4, '2/5; thin', { at: 'T' }), null);
     assert.equal(applyFingerprint({ ...c, stance: 'Ruled out' }, co4, '2/5; thin', { at: 'T' }), null);
     assert.equal(applyFingerprint(c, co4, 'older text', { at: 'T' }), null);
@@ -128,7 +128,7 @@ test('finishRescore writes once per run and syncs the fingerprint text', async (
     writeFileSync(join(dir, 'status.txt'), 'ok\n');
     writeFileSync(join(dir, 'rescore.json'), JSON.stringify({
         jobs: [{ postingId: 'p1', fit: 4, why: 'async' }, { postingId: 'p2', fit: 2, why: 'meh' }, { postingId: 'bad', fit: 9 }],
-        companies: [{ key: 'a', fingerprint: 4, fingerprintText: '4/5; async team' }],
+        companies: [{ key: 'a', fingerprint: 4, fingerprintText: '4/5 solid; async team' }],
     }));
     const r = await finishRescore(db, dir, dir, { at: 'T1', model: 'claude' });
     assert.deepEqual(r, { changed: 2, unchanged: 0, rewritten: 1, skipped: 0, dropped: 1, promoted: 0, summary: '2 jobs · 2 changed' });
@@ -138,7 +138,7 @@ test('finishRescore writes once per run and syncs the fingerprint text', async (
     assert.equal(p1.version, 2);
     assert.deepEqual([p1.record.fit, p1.record.rescore.fingerprintFrom, p1.record.rescore.fingerprintTo], [4, 2, 4]);
     const a = (await loadSome(db, 'companies', ['a'])).get('a');
-    assert.equal(a.record.fingerprint, '4/5; async team');
+    assert.equal(a.record.fingerprint, '4/5 solid; async team');
     assert.equal(a.record.events.filter((e) => e.text.startsWith('Re-check: fingerprint')).length, 1);
     assert.equal(a.record.events.filter((e) => e.text.startsWith('Re-check: Senior')).length, 2);
     assert.ok((await db.prepare("SELECT run FROM finished_runs WHERE run = 'rescore:T1'").first()));
@@ -151,7 +151,7 @@ test('finishRescore skips the text when the company changed since prepare', asyn
     const a = (await loadSome(db, 'companies', ['a'])).get('a');
     await writeRows(db, { companies: [{ id: 'a', version: a.version, record: { ...a.record, fingerprint: '3/5; owner edit' } }] });
     writeFileSync(join(dir, 'status.txt'), 'ok\n');
-    writeFileSync(join(dir, 'rescore.json'), JSON.stringify({ jobs: [{ postingId: 'p1', fit: 4, why: 'x' }], companies: [{ key: 'a', fingerprint: 4, fingerprintText: '4/5; async team' }] }));
+    writeFileSync(join(dir, 'rescore.json'), JSON.stringify({ jobs: [{ postingId: 'p1', fit: 4, why: 'x' }], companies: [{ key: 'a', fingerprint: 4, fingerprintText: '4/5 solid; async team' }] }));
     const r = await finishRescore(db, dir, dir, { at: 'T2', model: 'claude' });
     assert.deepEqual([r.rewritten, r.skipped], [0, 1]);
     assert.equal((await loadSome(db, 'companies', ['a'])).get('a').record.fingerprint, '3/5; owner edit');
@@ -183,4 +183,49 @@ test('runSearch dispatches rescore.yml with no inputs', async () => {
     const deps = { gh: { dispatch: async (w, i) => calls.push([w, i]) }, db: sqliteD1() };
     assert.equal((await handleAction({ type: 'run', workflow: 'rescore' }, deps)).status, 202);
     assert.deepEqual(calls, [['rescore.yml', {}]]);
+});
+
+test('cleanRescore refuses 0 and a score with no confidence word', () => {
+    const ctx = { jobs: [], companies: [{ key: 'a' }, { key: 'b' }, { key: 'c' }] };
+    const { companies, dropped } = cleanRescore({ companies: [
+        { key: 'a', fingerprint: 0, fingerprintText: '0/5 solid; bad' },
+        { key: 'b', fingerprint: 4, fingerprintText: '4/5; good reviews' },
+        { key: 'c', fingerprint: 4, fingerprintText: '4/5 some; good reviews' },
+    ] }, ctx);
+    assert.equal(dropped, 1);
+    assert.deepEqual([companies.get('b').text, companies.get('c').text], [null, '4/5 some; good reviews']);
+});
+
+test('pickCompanies takes evidence or a score, skips protected and already handled ones', () => {
+    const cs = [
+        co('score', { fingerprint: '3/5; old' }), co('culture', { culture: 'Glassdoor 4.5' }), co('pace', { fingerprint: 'Pace fail; crunch' }),
+        co('empty'), co('thin', { fingerprint: 'Unscored — thin evidence' }),
+        co('out', { stance: 'Ruled out', culture: 'x' }), co('applied', { culture: 'x', applications: [{ outcome: 'applied' }] }),
+        co('done', { culture: 'x', fingerprintCheckedAt: 'T2' }), co('older', { culture: 'x', fingerprintCheckedAt: 'T0' }),
+    ];
+    const out = pickCompanies(cs, 'T1');
+    assert.deepEqual(out.companies.map((c) => c.key), ['score', 'culture', 'pace', 'older']);
+    assert.deepEqual([out.jobs, out.left], [[], 0]);
+    assert.equal(pickCompanies(Array.from({ length: 130 }, (_, i) => co('c' + i, { culture: 'x' }))).left, 30);
+});
+
+test('a companies-only batch writes fingerprints, stamps unchanged ones and leaves postings alone', async () => {
+    const { db, dir, repo } = await seed();
+    await writeRows(db, { companies: [
+        { id: 'same', version: null, record: co('same', { fingerprint: '3/5 some; ordinary' }) },
+        { id: 'missed', version: null, record: co('missed', { culture: 'x' }) }] });
+    const out = await prepareRescore(db, dir, repo, { companiesOnly: true, since: 'T1' });
+    assert.equal(out.count, 3);
+    writeFileSync(join(dir, 'status.txt'), 'ok\n');
+    writeFileSync(join(dir, 'rescore.json'), JSON.stringify({ jobs: [], companies: [] }));
+    await assert.rejects(finishRescore(db, dir, dir, { at: 'T1', model: 'claude' }), /no usable rescore\.json/);
+    writeFileSync(join(dir, 'rescore.json'), JSON.stringify({ jobs: [], companies: [
+        { key: 'a', fingerprint: 4, fingerprintText: '4/5 solid; good reviews' }, { key: 'same', fingerprint: 3, fingerprintText: '3/5 some; ordinary' }] }));
+    const r = await finishRescore(db, dir, dir, { at: 'T1', model: 'claude' });
+    assert.deepEqual([r.changed, r.unchanged, r.skipped, r.left], [1, 1, 0, 0]);
+    const rows = await loadSome(db, 'companies', ['a', 'same', 'missed']);
+    assert.equal(rows.get('a').record.fingerprint, '4/5 solid; good reviews');
+    assert.deepEqual(['a', 'same', 'missed'].map((k) => rows.get(k).record.fingerprintCheckedAt), ['T1', 'T1', undefined]);
+    for (const p of (await loadSome(db, 'postings', ['p1', 'p2'])).values()) assert.equal(p.version, 1);
+    assert.deepEqual(await finishRescore(db, dir, dir, { at: 'T1', model: 'claude' }), r);
 });

@@ -1,7 +1,7 @@
 import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useFloor, useJobs, useKits } from '../data';
-import { belowFloor, companyLine, fingerprintScore, payRange, rowStamp, weakEvidence, FIT_LABEL, fitIndex } from '../format';
+import { belowFloor, companyLine, fingerprintConfidence, fingerprintScore, payRange, rowStamp, FIT_LABEL, fitIndex } from '../format';
 import { Tip } from './ui';
 import { PostingLink, Pay } from '../text';
 import { Chip, JobTags, LinkRow, PostedNote } from './Tags';
@@ -19,10 +19,11 @@ export const Score = ({ score, square, word }: { score: number | null | undefine
     </span>
 );
 
-// The company's fingerprint score; * when the model hedged it (thin, mixed, unverified…). The tip has the write-up.
+// The company's fingerprint score; * when it isn't backed by solid evidence. The tip has the write-up.
 export function Fingerprint({ text }: { text?: string }) {
     if (!text) return <span className="muted">—</span>;
-    return <Tip text={text}><span tabIndex={0}><Score score={fingerprintScore(text)} square />{weakEvidence(text) && <span className="muted" aria-label="thin evidence">*</span>}</span></Tip>;
+    const score = fingerprintScore(text);
+    return <Tip text={text}><span tabIndex={0}><Score score={score} square />{score !== null && fingerprintConfidence(text) !== 'solid' && <span className="muted" aria-label="not solid evidence">*</span>}</span></Tip>;
 }
 
 const isSaved = (entry?: { state: string }) => entry?.state === 'saved' || entry?.state === 'applying';

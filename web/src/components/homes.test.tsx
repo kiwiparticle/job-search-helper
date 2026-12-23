@@ -339,7 +339,7 @@ test('Jobs lists rows with the company under the role, and the Saved chips filte
     expect(openRow.getByRole('img', { name: '4 of 5' }).querySelectorAll('.on')).toHaveLength(4); // fit as bars, with its bucket word
     expect(openRow.getByText('Good')).toBeInTheDocument();
     expect(openRow.getByRole('img', { name: '2 of 5' })).toHaveClass('sq'); // fingerprint as squares
-    expect(openRow.getByLabelText('thin evidence')).toHaveTextContent('*');
+    expect(openRow.getByLabelText('not solid evidence')).toHaveTextContent('*');
     const jobCell = screen.getByText('Open Role').closest('td')!;
     expect(within(jobCell).getByText('Open Co')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Co' })).toHaveAttribute('href', '/companies/open'); // company page with the hover card, not the website
@@ -729,7 +729,7 @@ test('Dropped from Saved shows only the reason of the skip that dropped it', asy
 
 test('Jobs: headers sort by pay, fit, fingerprint, status and added, blanks last', async () => {
     companies = [
-        company({ name: 'A Co', key: 'a', fingerprint: '5/5' }),
+        company({ name: 'A Co', key: 'a', fingerprint: '5/5 solid' }),
         company({ name: 'B Co', key: 'b', fingerprint: '', jobs: { pb: { state: 'saved', role: 'B Role', leadKey: 'kb', at: '' } } }),
         company({ name: 'C Co', key: 'c', fingerprint: '3/5' }),
     ];

@@ -98,15 +98,11 @@ export function companyLine(c: { size?: string; founded?: string; funding?: stri
     return [shortSize(c.size), /^\d+ yrs? \(/.test(age) ? age.replace(/ \(\d{4}\)$/, '') : '', shortOwnership(c.funding)].filter(Boolean).join(' · ');
 }
 
-export { fingerprintScore } from '../../lib/companies.js';
-import { fingerprintScore } from '../../lib/companies.js';
+export { fingerprintConfidence, fingerprintScore } from '../../lib/companies.js';
+import { fingerprintConfidence, fingerprintScore } from '../../lib/companies.js';
 
-// An outstanding company: a fingerprint of 4 or more that the model didn't hedge. Weak evidence words (thin,
-// low or medium-low confidence, provisional, mostly company claims, unverified, mixed, limited) or a pace
-// concern rule it out. A bare score ("4/5") counts.
-const WEAK_EVIDENCE = /thin|\blow\b|provisional|company claims?|company evidence|company-written|mostly company|\(company\)|unverified|mixed|limited|pace concern/i;
-export const weakEvidence = (fingerprint?: string) => WEAK_EVIDENCE.test(fingerprint ?? '');
-export const isOutstanding = (c: { fingerprint?: string }) => (fingerprintScore(c.fingerprint) ?? 0) >= 4 && !weakEvidence(c.fingerprint);
+// An outstanding company: a fingerprint of 4 or more backed by independent evidence.
+export const isOutstanding = (c: { fingerprint?: string }) => (fingerprintScore(c.fingerprint) ?? 0) >= 4 && fingerprintConfidence(c.fingerprint) === 'solid';
 
 // Awards in two or more of the last three years ("2021, 2023–2026" counts ranges). Free text, so years only.
 export function hasRecentAwards(awards?: string, year = new Date().getFullYear()): boolean {

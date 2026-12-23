@@ -5,7 +5,7 @@ import { nowPass } from '../../../lib/newQueue.js';
 import { appliedTo, activeApplication, applicationFor, hasActiveLead, jobEntry, pastOutcomes } from '../../../lib/tags.js';
 import type { Company, KitMeta, Posting } from '../model';
 import { ExtLink, RichText } from '../text';
-import { fingerprintScore } from '../format';
+import { fingerprintConfidence, fingerprintScore } from '../format';
 import { Tip } from './ui';
 
 const LABEL = { job: 'Job', company: 'Company', both: 'Job + company' };
@@ -24,7 +24,7 @@ export function FactText({ text }: { text: string }) {
 export function FingerprintFact({ company }: { company: Company }) {
     if (!company.fingerprint) return null;
     const score = fingerprintScore(company.fingerprint);
-    return <Tip text={company.fingerprint}><span className="unverified" tabIndex={0}>{score === null ? 'unscored' : `${score}/5`}</span></Tip>;
+    return <Tip text={company.fingerprint}><span className="unverified" tabIndex={0}>{score === null ? 'unscored' : [`${score}/5`, fingerprintConfidence(company.fingerprint)].filter(Boolean).join(' ')}</span></Tip>;
 }
 
 export function SiteLink({ company, text = 'Website' }: { company: Company; text?: string }) {

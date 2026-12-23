@@ -77,7 +77,14 @@ A missing fact (pay, on-call, size) goes to Human review with a question for the
 - Verify the employer and the live role before reporting.
 
 ## The culture fingerprint
-Score 0 to 5 from evidence, with links: published pay, clear remote policy, calm pace, small autonomous teams, long tenure. Say "unscored" when the evidence is thin.
+Score 1 to 5: would this be a good place to work for years? Judge the whole picture from evidence, with links. Don't count signals.
+- 5: great, and people clearly love it. Needs solid evidence.
+- 4: good. Good reviews and sane hours are enough. So are specific, credible company policies.
+- 3: ordinary, or good and bad evidence that balance out.
+- 2: real concerns outweigh the good.
+- 1: bad, with consistent evidence.
+
+Add one confidence word after the score, like `4/5 solid`: "solid" for independent evidence (plenty of recent reviews, a staff survey, detailed employee accounts), "some" for a small sample or company claims only. Say "unscored" when the evidence is thin. Missing evidence never lowers a score.
 
 ## Culture evidence
 - Prefer the company's own words (handbook, careers page) over review sites. Label each source and keep confidence separate from the score.
