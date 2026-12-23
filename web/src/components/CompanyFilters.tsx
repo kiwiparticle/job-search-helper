@@ -14,7 +14,7 @@ const MINS = [any, ...[2, 3, 4, 5].map((n) => ({ value: String(n), label: n === 
 const SIZES = [any, ...SIZE_BANDS.map((b) => ({ value: b, label: b })), unknown];
 const GLASSDOOR = [any, ...['3', '3.5', '4', '4.5'].map((n) => ({ value: n, label: `${n}+` }))];
 const NOTES = [any, { value: 'yes', label: 'Has notes' }, { value: 'no', label: 'No notes' }];
-const POSTINGS = [any, { value: 'yes', label: '1+' }, { value: 'no', label: '0' }];
+const POSTINGS = [any, { value: 'current', label: 'Current' }, { value: 'past', label: 'Past only' }, { value: 'none', label: 'None' }];
 const OWNERS = [any, ...OWNERSHIP_LABELS.map((l) => ({ value: l, label: l })), unknown];
 
 // "Digital fabrication and CNC (CAD/CAM, …)" → "Digital fabrication and CNC".
@@ -28,8 +28,8 @@ export function useVertical() {
 // The filter row Companies and Jobs share, kept in the URL: text, vertical, size band, ownership, minimum fit, fingerprint
 // and Glassdoor rating, and whether the owner wrote notes.
 // `test` takes the row's fit (best fit on Companies, the job's on Jobs) and any extra text to search, like the role.
-// `currentPostings` counts a company's live leads and saved jobs (not passed, skipped or gone); only Companies passes it, since every row on Jobs has one.
-export function useCompanyFilters(currentPostings?: (c: Company) => number) {
+// `postingsState` says whether a company has a relevant job now, only had one before, or never did; only Companies passes it.
+export function useCompanyFilters(postingsState?: (c: Company) => 'current' | 'past' | 'none') {
     const [params, setParams] = useSearchParams();
     const set = (name: string, value: string | null) => setParams((p) => { if (value) p.set(name, value); else p.delete(name); return p; }, { replace: true });
     // The box keeps its own text: the router applies URL changes in a transition, so a box fed from the URL drops
@@ -44,7 +44,7 @@ export function useCompanyFilters(currentPostings?: (c: Company) => number) {
     const minFp = Number(params.get('fp') ?? 0);
     const minGd = Number(params.get('gd') ?? 0);
     const notes = params.get('notes') ?? '';
-    const jobs = currentPostings ? params.get('postings') ?? '' : '';
+    const jobs = postingsState ? params.get('postings') ?? '' : '';
     // Filters show only once added (or set in the URL): [URL key, chip word, picker label, options].
     const [added, setAdded] = useState<string[]>([]);
     const defs: [string, string, string, { value: string; label: string }[]][] = [
@@ -55,7 +55,7 @@ export function useCompanyFilters(currentPostings?: (c: Company) => number) {
         ['fp', 'Fingerprint', 'Minimum fingerprint', MINS],
         ['gd', 'Glassdoor', 'Minimum Glassdoor rating', GLASSDOOR],
         ['notes', 'Notes', 'Notes', NOTES],
-        ...(currentPostings ? [['postings', 'Postings', 'Postings', POSTINGS] as [string, string, string, typeof POSTINGS]] : []),
+        ...(postingsState ? [['postings', 'Postings', 'Postings', POSTINGS] as [string, string, string, typeof POSTINGS]] : []),
     ];
     const shown = defs.filter(([k]) => params.get(k) || added.includes(k));
     const left = defs.filter(([k]) => !shown.some(([s]) => s === k));
@@ -69,7 +69,7 @@ export function useCompanyFilters(currentPostings?: (c: Company) => number) {
         && (!minFp || (fingerprintScore(c.fingerprint) ?? -1) >= minFp)
         && (!minGd || (glassdoorRating(c.culture) ?? 0) >= minGd)
         && (!notes || hasNotes(c) === (notes === 'yes'))
-        && (!jobs || !currentPostings || currentPostings(c) > 0 === (jobs === 'yes'));
+        && (!jobs || postingsState?.(c) === jobs);
 
     const bar = (
         <>

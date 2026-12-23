@@ -446,8 +446,11 @@ test('Companies: filters on a minimum Glassdoor rating and on notes', async () =
     expect(names()).toEqual(['A Co']);
 });
 
-test('Companies: Postings filter keeps companies with or without a relevant job; passed, skipped and gone ones do not count', async () => {
-    companies = ['a', 'b', 'c', 'd', 'e'].map((key) => company({ name: `${key.toUpperCase()} Co`, key, ...(key === 'e' && { jobs: { pe: { state: 'skipped', role: 'x', leadKey: 'ke', at: '' } } }) }));
+test('Companies: Postings filter tells a relevant job now from one in the past and none ever', async () => {
+    companies = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((key) => company({ name: `${key.toUpperCase()} Co`, key,
+        ...(key === 'e' && { jobs: { pe: { state: 'skipped', role: 'x', leadKey: 'ke', at: '' } } }),
+        ...(key === 'f' && { jobs: { old: { state: 'saved', role: 'x', leadKey: 'kf', at: '' } } }), // saved, posting row no longer stored
+        ...(key === 'g' && { jobs: { never: { state: 'skipped', role: 'x', leadKey: 'kg', at: '' } } }) })); // skipped without ever being a lead
     postings = [lead({ id: 'pa', companyKey: 'a', leadKey: 'ka' }), lead({ id: 'pb', companyKey: 'b', leadKey: 'kb', modelSays: 'pass', wasLead: false }), lead({ id: 'pc', companyKey: 'c', leadKey: 'kc', posted: 'no' }),
         lead({ id: 'pd', companyKey: 'd', leadKey: 'kd', modelSays: 'pass', wasLead: true }), lead({ id: 'pe', companyKey: 'e', leadKey: 'ke' })];
     wrap(<CompaniesPage />);
@@ -455,12 +458,15 @@ test('Companies: Postings filter keeps companies with or without a relevant job;
     expect(await screen.findByText('D Co')).toBeInTheDocument();
     await addFilter('Postings');
     await userEvent.click(await screen.findByRole('combobox', { name: 'Postings' }));
-    await userEvent.click(await screen.findByRole('option', { name: '1+' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Current' }));
     expect(names()).toEqual(['A Co']);
     expect(screen.getAllByRole('row')[1].querySelector('[data-label="Postings"]')).toHaveTextContent('1');
     await userEvent.click(screen.getByRole('combobox', { name: 'Postings' }));
-    await userEvent.click(await screen.findByRole('option', { name: '0' }));
-    expect(names()).toEqual(['B Co', 'C Co', 'D Co', 'E Co']);
+    await userEvent.click(await screen.findByRole('option', { name: 'Past only' }));
+    expect(names()).toEqual(['C Co', 'D Co', 'E Co', 'F Co']);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Postings' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'None' }));
+    expect(names()).toEqual(['B Co', 'G Co']);
 });
 
 test('Companies: sorts by a number column and filters on a minimum fingerprint', async () => {

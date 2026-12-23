@@ -8,7 +8,7 @@ import { Fingerprint, Score } from './JobsPage';
 import { RichText } from '../text';
 import { monitoringStatuses } from '../../../lib/monitoringStatus.js';
 import { nowPass } from '../../../lib/newQueue.js';
-import { activeApplication } from '../../../lib/tags.js';
+import { activeApplication, companyFinder } from '../../../lib/tags.js';
 import type { Company, Posting } from '../model';
 import { fingerprintScore, foundedYear, glassdoorRating, dayText, isOutstanding, lastActivity, shortOwnership, shortSize, sizeCount } from '../format';
 import { InlineForm } from './CompanyPage';
@@ -37,20 +37,24 @@ export function CompaniesPage() {
     const [showAll, setShowAll] = useState(false);
     const vertical = useVertical();
     // Per-company numbers, worked out once per data change, not on every keystroke or filter pick.
-    const { stats, postingsOf, monitoring } = useMemo(() => {
+    const { stats, hadOne, postingsOf, monitoring } = useMemo(() => {
         const stats = new Map<string, { fit: number; jobs: number }>();
         for (const { company, posting, entry } of jobs) {
             const s = stats.get(company.key) ?? { fit: -1, jobs: 0 };
             stats.set(company.key, { fit: Math.max(s.fit, posting.fit ?? -1), jobs: s.jobs + (nowPass(posting) && !entry ? 0 : 1) }); // a lead a later search passed on isn't current, unless saved
         }
+        // Companies that ever had a relevant job: a lead, or one the owner saved or applied to. Roles passed from the start don't count.
+        const ownerOf = companyFinder(data ?? []);
+        const hadOne = new Set<string | undefined>(postings.filter((p) => p.wasLead).map((p) => (ownerOf(p) as Company | undefined)?.key));
+        for (const c of data ?? []) if (c.applications.length || Object.values(c.jobs).some((e) => e.state !== 'skipped' || e.fromSaved)) hadOne.add(c.key);
         const postingsOf = new Map<string, Posting[]>();
         for (const p of postings) { const l = postingsOf.get(p.companyKey); if (l) l.push(p); else postingsOf.set(p.companyKey, [p]); }
-        return { stats, postingsOf, monitoring: monitoringStatuses(data ?? [], postings, new Date().toISOString()) };
+        return { stats, hadOne, postingsOf, monitoring: monitoringStatuses(data ?? [], postings, new Date().toISOString()) };
     }, [data, postings, jobs]);
     // Best fit and posting count across the company's open jobs (the Jobs page's list).
     const fitOf = (c: Company) => stats.get(c.key)?.fit ?? -1;
     const currentPostings = (c: Company) => stats.get(c.key)?.jobs ?? 0;
-    const filters = useCompanyFilters(currentPostings);
+    const filters = useCompanyFilters((c) => currentPostings(c) ? 'current' : hadOne.has(c.key) ? 'past' : 'none');
     // Text sorts A→Z, numbers highest first, a blank last either way.
     const columns: Column<Company>[] = [
         { id: 'name', label: 'Company', fixed: true, asc: true, sort: (c) => c.name, cell: (c) => <td><CompanyLink company={c}><strong>{c.name}</strong></CompanyLink> <CompanyTags company={c} postings={postingsOf.get(c.key) ?? NONE} /></td> },
