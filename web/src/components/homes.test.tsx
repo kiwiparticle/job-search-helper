@@ -317,6 +317,22 @@ test('New: the selected item lives in ?item=and clicking another row changes it'
     expect(await screen.findByRole('article', { name: 'Staff Engineer job' })).toBeInTheDocument();
 });
 
+test('Jobs keeps ended applications and taken-down listings under the Closed chip', async () => {
+    const app = (postingId: string, outcome: string) => ({ id: postingId, postingId, role: 'R', appliedOn: '2026-11-09', outcome });
+    companies = [company({ name: 'Co', key: 'co', applications: [app('r', 'rejected'), app('n', 'no response'), app('p', 'passed'), app('o', 'applied')] as never })];
+    postings = [
+        ...['r', 'n', 'p', 'o'].map((id) => lead({ id, companyKey: 'co', role: `Role ${id}`, leadKey: id })),
+        lead({ id: 'g', companyKey: 'co', role: 'Role g', leadKey: 'g', goneAt: '2026-12-01' }),
+        lead({ id: 'r2', companyKey: 'co', role: 'Repost', leadKey: 'r' }),
+    ];
+    wrap(<JobsPage />);
+    expect(await screen.findByText('Repost')).toBeInTheDocument();
+    const roles = () => screen.getAllByRole('row').slice(1).map((r) => r.querySelector('strong')!.textContent).sort();
+    expect(roles()).toEqual(['Repost', 'Role o']);
+    await userEvent.click(screen.getByRole('button', { name: /^Closed\s*4$/ }));
+    expect(roles()).toEqual(['Role g', 'Role n', 'Role p', 'Role r']);
+});
+
 test('Jobs lists rows with the company under the role, and the Saved chips filter', async () => {
     companies = [
         company({ name: 'Open Co', key: 'open', website: 'https://open.example', fingerprint: '2/5; thin evidence' }),

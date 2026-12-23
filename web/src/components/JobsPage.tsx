@@ -9,7 +9,7 @@ import { applicationFor } from '../../../lib/tags.js';
 import { useCompanyFilters } from './CompanyFilters';
 import { useTable, type Column } from './Columns';
 
-const FILTERS = [['all', 'All'], ['saved', 'Saved'], ['unsaved', 'Not saved']] as const;
+const FILTERS = [['all', 'All'], ['saved', 'Saved'], ['unsaved', 'Not saved'], ['closed', 'Closed']] as const;
 
 // A 1-5 score as five marks: bars for fit (with its bucket word when `word`), squares for a fingerprint.
 export const Score = ({ score, square, word }: { score: number | null | undefined; square?: boolean; word?: boolean }) => score == null ? <span className="muted">—</span> : (
@@ -57,12 +57,14 @@ export function JobsPage() {
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;
 
     const matching = open.filter(({ company, posting }) => filters.test(company, posting.fit, posting.role));
-    const shown = table.sort(matching.filter(({ entry }) => filter === 'all' || (filter === 'saved') === isSaved(entry)));
+    // Closed jobs show only under their own chip.
+    const inFilter = (id: string, { entry, closed }: Row) => id === 'closed' ? closed : !closed && (id === 'all' || (id === 'saved') === isSaved(entry));
+    const shown = table.sort(matching.filter((r) => inFilter(filter, r)));
 
     return (
         <>
             <div className="chips">
-                {FILTERS.map(([id, label]) => <Chip key={id} on={filter === id} onClick={() => set('show', id === 'all' ? null : id)}>{label}<span className="n">{matching.filter(({ entry }) => id === 'all' || (id === 'saved') === isSaved(entry)).length}</span></Chip>)}
+                {FILTERS.map(([id, label]) => <Chip key={id} on={filter === id} onClick={() => set('show', id === 'all' ? null : id)}>{label}<span className="n">{matching.filter((r) => inFilter(id, r)).length}</span></Chip>)}
                 {filters.bar}
                 <span className="chips-gap" />
                 <span className="col-picker">{table.picker}</span>

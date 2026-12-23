@@ -39,7 +39,8 @@ export function CompaniesPage() {
     // Per-company numbers, worked out once per data change, not on every keystroke or filter pick.
     const { stats, hadOne, postingsOf, monitoring } = useMemo(() => {
         const stats = new Map<string, { fit: number; jobs: number }>();
-        for (const { company, posting, entry } of jobs) {
+        for (const { company, posting, entry, closed } of jobs) {
+            if (closed) continue;
             const s = stats.get(company.key) ?? { fit: -1, jobs: 0 };
             stats.set(company.key, { fit: Math.max(s.fit, posting.fit ?? -1), jobs: s.jobs + (nowPass(posting) && !entry ? 0 : 1) }); // a lead a later search passed on isn't current, unless saved
         }

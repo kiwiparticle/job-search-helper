@@ -165,7 +165,7 @@ export function AppShell() {
     const { data: kits = [] } = useKits();
     const { data: facts = [] } = useSupplement();
     const counts = {
-        jobs: jobRows.length,
+        jobs: jobRows.filter((r) => !r.closed).length,
         applications: companies.filter((c) => c.applications.length).length,
         companies: companies.filter((c) => c.stance).length,
         // What waits on the Master page: tidy proposals, and open answers none of them covers. None shows no count.

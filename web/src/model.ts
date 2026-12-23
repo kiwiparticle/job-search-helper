@@ -136,7 +136,7 @@ export type Company = {
 };
 
 // A row of the Jobs list (lib/newQueue.js jobsList).
-export type Job = { posting: Posting; company: Company; entry?: JobEntry };
+export type Job = { posting: Posting; company: Company; entry?: JobEntry; closed: boolean };
 
 export type NewItem = {
     kind: 'flagged' | 'applying' | 'lead' | 'recovered' | 'updated' | 'unjudged' | 'gone' | 'proposal';
