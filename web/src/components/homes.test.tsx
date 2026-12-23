@@ -446,6 +446,21 @@ test('Companies: filters on a minimum Glassdoor rating and on notes', async () =
     expect(names()).toEqual(['A Co']);
 });
 
+test('Companies: Open jobs filter keeps companies with or without a relevant job; passed and gone ones do not count', async () => {
+    companies = ['a', 'b', 'c', 'd'].map((key) => company({ name: `${key.toUpperCase()} Co`, key }));
+    postings = [lead({ id: 'pa', companyKey: 'a', leadKey: 'ka' }), lead({ id: 'pb', companyKey: 'b', leadKey: 'kb', modelSays: 'pass', wasLead: false }), lead({ id: 'pc', companyKey: 'c', leadKey: 'kc', posted: 'no' })];
+    wrap(<CompaniesPage />);
+    const names = () => screen.getAllByRole('row').slice(1).map((r) => r.querySelector('strong')?.textContent);
+    expect(await screen.findByText('D Co')).toBeInTheDocument();
+    await addFilter('Open jobs');
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Open jobs' }));
+    await userEvent.click(await screen.findByRole('option', { name: '1+' }));
+    expect(names()).toEqual(['A Co']);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Open jobs' }));
+    await userEvent.click(await screen.findByRole('option', { name: '0' }));
+    expect(names()).toEqual(['B Co', 'C Co', 'D Co']);
+});
+
 test('Companies: sorts by a number column and filters on a minimum fingerprint', async () => {
     companies = [company({ name: 'A Co', key: 'a', fingerprint: '2/5' }), company({ name: 'B Co', key: 'b', fingerprint: '4/5' }), company({ name: 'C Co', key: 'c' })];
     postings = [lead({ id: 'pa', companyKey: 'a', fit: 3 }), lead({ id: 'pb', companyKey: 'b', fit: 5 })];
