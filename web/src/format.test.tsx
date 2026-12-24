@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { glassdoorRating, hasNotes, lastActivity, sizeCount, sizeBand, belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintConfidence, fingerprintLabel, fingerprintScore, fingerprintText, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
+import { eventDay, glassdoorRating, hasNotes, lastActivity, sizeCount, sizeBand, belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintConfidence, fingerprintLabel, fingerprintScore, fingerprintText, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
 
 const now = new Date('2026-11-18');
 
@@ -194,4 +194,11 @@ test('sizeCount, hasNotes, lastActivity', () => {
     expect(hasNotes({ jobNotes: { p: 'x' } })).toBe(true);
     expect(lastActivity([{ date: '2026-11-01' }, { date: '2026-11-02', at: '2026-11-02T10:00:00Z' }, { date: '2026-10-01' }])).toBe('2026-11-02T10:00:00Z');
     expect(lastActivity(undefined)).toBe('');
+});
+
+test('eventDay: a timed event falls on the reader\'s day, not the UTC one', () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    expect(eventDay({ date: '2026-12-24', at: '2026-12-24T04:51:00Z' })).toBe('2026-12-23');
+    expect(eventDay({ date: '2026-12-24' })).toBe('2026-12-24');
+    vi.unstubAllEnvs();
 });

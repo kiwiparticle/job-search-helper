@@ -10,7 +10,7 @@ import { monitoringStatuses } from '../../../lib/monitoringStatus.js';
 import { nowPass } from '../../../lib/newQueue.js';
 import { activeApplication, companyFinder } from '../../../lib/tags.js';
 import type { Company, Posting } from '../model';
-import { fingerprintScore, foundedYear, glassdoorRating, dayText, isOutstanding, lastActivity, shortOwnership, shortSize, sizeCount } from '../format';
+import { fingerprintScore, foundedYear, glassdoorRating, dayText, isOutstanding, lastActivity, shortOwnership, shortSize, sizeCount, eventDay } from '../format';
 import { InlineForm } from './CompanyPage';
 import { shortVertical, useCompanyFilters, useVertical } from './CompanyFilters';
 import { useTable, type Column } from './Columns';
@@ -26,6 +26,9 @@ const matches = (c: Company, f: string) => f === 'All' ? Boolean(c.stance) || Bo
 // Drawing every row of ~2,700 takes ~300 ms a render; the first FIRST rows of the sorted, filtered list cover the use.
 const FIRST = 200;
 const NONE: Posting[] = []; // a stable empty list keeps the useMemo below from rerunning while postings load
+
+// lastActivity gives a timestamp when the event had one, else a bare date.
+const activityDay = (t: string) => eventDay({ date: t.slice(0, 10), at: t.length > 10 ? t : undefined });
 
 export function CompaniesPage() {
     const { data, isPending, isError } = useCompanies();
@@ -69,7 +72,7 @@ export function CompaniesPage() {
         { id: 'founded', label: 'Founded', hide: true, sort: (c) => foundedYear(c.founded), cell: (c) => <td className="num">{foundedYear(c.founded) ?? ''}</td> },
         { id: 'ownership', label: 'Ownership', hide: true, asc: true, sort: (c) => shortOwnership(c.funding) || null, cell: (c) => <td className="small nowrap">{shortOwnership(c.funding)}</td> },
         { id: 'glassdoor', label: 'Glassdoor', hide: true, sort: (c) => glassdoorRating(c.culture), cell: (c) => <td className="num">{glassdoorRating(c.culture)?.toFixed(1) ?? ''}</td> },
-        { id: 'activity', label: 'Last activity', hide: true, sort: (c) => lastActivity(c.events) || null, cell: (c) => <td className="small nowrap muted">{dayText(lastActivity(c.events).slice(0, 10))}</td> },
+        { id: 'activity', label: 'Last activity', hide: true, sort: (c) => lastActivity(c.events) || null, cell: (c) => <td className="small nowrap muted">{dayText(activityDay(lastActivity(c.events)))}</td> },
         { id: 'monitoring', label: 'Board monitoring', asc: true, sort: (c) => monitoring.get(c.key)?.text || null, cell: (c) => <td className="small">{monitoring.get(c.key)?.text}</td> },
     ];
     const table = useTable('companies', columns, 'name');

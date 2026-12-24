@@ -6,7 +6,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { safeHref } from '../../../lib/safe.js';
 import { applicationFor, jobEntry } from '../../../lib/tags.js';
-import { belowFloor, companyAge, isOutstanding, hasRecentAwards, fingerprintText } from '../format';
+import { belowFloor, companyAge, isOutstanding, hasRecentAwards, fingerprintText, eventDay } from '../format';
 import { useAct, useChecking, useCompanies, useFloor, useHistory, useKits, usePostings, useWorking } from '../data';
 import type { Company, Posting, Stance } from '../model';
 import { ExtLink, PostingLink, RichText, Pay } from '../text';
@@ -130,7 +130,7 @@ export const dateOf = (s?: string) => s?.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? '';
 export function useTimelineRows(company: Company, postings: Posting[]) {
     const { data: history = [] } = useHistory(company.key);
     return [
-        ...company.events.map((e) => ({ date: e.date, text: e.text })),
+        ...company.events.map((e) => ({ date: eventDay(e), text: e.text })),
         ...postings.flatMap((p) => [
             { date: dateOf(p.firstRun), text: `First seen: ${p.role}` },
             ...(p.lastRun && p.lastRun !== p.firstRun ? [{ date: dateOf(p.lastRun), text: `Last seen: ${p.role}` }] : []),

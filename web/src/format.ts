@@ -99,6 +99,7 @@ export function companyLine(c: { size?: string; founded?: string; funding?: stri
 }
 
 export { fingerprintConfidence, fingerprintScore } from '../../lib/companies.js';
+import { localToday } from './pipeline';
 import { fingerprintConfidence, fingerprintScore } from '../../lib/companies.js';
 
 // The stored text says "4/5 solid; why"; on the page a bare "solid" doesn't say what is solid.
@@ -175,6 +176,9 @@ export function dayText(date: string): string {
     const m = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : date;
 }
+
+// An event's day where the reader is. Stored `date` is the UTC day, which is tomorrow by evening in the Americas.
+export const eventDay = (e: { date: string; at?: string }): string => e.at ? localToday(new Date(e.at)) : e.date;
 
 // "9am", "2:30pm" in the browser's time zone.
 export const clockText = (t: Date): string => {

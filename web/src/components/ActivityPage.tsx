@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { postingsOf } from '../../../lib/tags.js';
 import { useCompanies, usePostings } from '../data';
-import { clockText, dayText } from '../format';
+import { clockText, dayText, eventDay } from '../format';
 import type { Company, Posting } from '../model';
 import { CompanyLink } from './CompanyLink';
 import { Button, Choice } from './ui';
@@ -39,7 +39,7 @@ function activityRows(companies: Company[], postings: Posting[]): Row[] {
         if (!c.events?.length) return [];
         const find = jobFinder(c, of(c));
         return c.events.map((e, i) => ({
-        key: `${c.key}:${i}`, date: e.date, at: e.at, mine: e.by ? e.by === 'owner' : !e.run && !RUN_TEXT.test(e.text),
+        key: `${c.key}:${i}`, date: eventDay(e), at: e.at, mine: e.by ? e.by === 'owner' : !e.run && !RUN_TEXT.test(e.text),
         text: e.text, why: e.why, postingId: e.postingId ?? find(e.text), company: c, lower: `${c.name} ${e.text} ${e.why ?? ''}`.toLowerCase(), i,
         }));
     });
