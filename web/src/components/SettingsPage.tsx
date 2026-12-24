@@ -11,6 +11,7 @@ import { SEARCH_DEFAULTS, SEARCH_LIMITS } from '../../../lib/searchSettings.js';
 type Tab = keyof typeof SETTINGS;
 type Lists = Record<string, string[]>;
 type Raw = Record<string, unknown> | null;
+type Titles = Record<'roleWords' | 'roleNotWords' | 'titleDrop' | 'titleMustNot' | 'levels' | 'locations', string[]> & { dropHybrid: boolean };
 
 // One owner file as the page last read it (null when it doesn't exist yet), and the person's unsaved edits.
 // Drafts live on the page, not the tab, so switching tabs keeps them. Saving sends what was shown as `before`:
@@ -97,7 +98,7 @@ const KINDS = [
 // What the sweep would do with one title, in the order it checks (lib/boardSweep.js, then lib/sweepPostings.js),
 // naming the word that decided it.
 const which = (title: string, list: string[]) => list.find((w) => hasWord(title, [w]));
-export function tryTitle(title: string, v: Lists, raw: Raw): { ok: boolean; text: string } {
+export function tryTitle(title: string, v: Lists | Omit<Titles, 'dropHybrid'>, raw: Raw): { ok: boolean; text: string } {
     const never = which(title, v.roleNotWords);
     if (never) return { ok: false, text: `Not saved: it has “${never}” from “But never titles with”.` };
     if (!which(title, v.roleWords)) return { ok: false, text: 'Not saved: it has none of the words in “Keep titles with any of”.' };
@@ -109,7 +110,7 @@ export function tryTitle(title: string, v: Lists, raw: Raw): { ok: boolean; text
     return why ? { ok: false, text: `Saved, but passed: ${why}.` } : { ok: true, text: 'Kept. It goes to triage for a quick look.' };
 }
 
-function TitlesTab({ d }: { d: ReturnType<typeof useDraft<Lists>> }) {
+function TitlesTab({ d }: { d: ReturnType<typeof useDraft<Titles>> }) {
     const [title, setTitle] = useState('');
     const v = d.value;
     const result = title.trim() ? tryTitle(title, v, d.data) : null;
@@ -133,6 +134,7 @@ function TitlesTab({ d }: { d: ReturnType<typeof useDraft<Lists>> }) {
                 <WordList label="Pass on titles with" hint="Saved, but marked passed. They show under Passed › Filtered." words={v.titleMustNot} onChange={(titleMustNot) => d.set({ titleMustNot })} />
                 <WordList label="Levels (optional)" hint="Empty keeps every level." words={v.levels} onChange={(levels) => d.set({ levels })} />
                 <WordList label="Locations (optional)" hint="Empty keeps every location." words={v.locations} onChange={(locations) => d.set({ locations })} />
+                <label className="settings-flag"><input type="checkbox" checked={v.dropHybrid} onChange={(e) => d.set({ dropHybrid: e.target.checked })} /> Pass on hybrid roles</label>
             </section>
             <section className="card">
                 <label className="settings-h" htmlFor="try-title">Try a title</label>
@@ -219,7 +221,7 @@ function SearchTab({ d }: { d: ReturnType<typeof useDraft<SearchValue>> }) {
 // Settings: the owner files a person tunes most, edited here instead of in the repo. Each tab saves as one commit.
 export function SettingsPage() {
     const reasons = useDraft<ReasonsValue>('reasons');
-    const titles = useDraft<Lists>('titles');
+    const titles = useDraft<Titles>('titles');
     const profile = useDraft<ProfileValue>('profile');
     const search = useDraft<SearchValue>('search');
     if (reasons.isPending || titles.isPending || profile.isPending || search.isPending) return <p className="empty">Loading…</p>;

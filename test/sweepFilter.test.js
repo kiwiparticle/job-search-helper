@@ -116,3 +116,9 @@ test('role intake uses owner words while non-software exclusions stay in the con
     }
     assert.equal(rejectReason(customized, { title: 'Software Engineer, Mechanical Modeling' }), null);
 });
+
+test('rejectReason: hybrid roles are passed only when the owner asks', () => {
+    const role = { title: 'Software Engineer', location: 'Bay Area, Remote, Hybrid' };
+    assert.equal(rejectReason(f({ locations: ['remote'] }), role), null);
+    assert.equal(rejectReason(f({ locations: ['remote'], dropHybrid: true }), role), 'role is hybrid');
+});
