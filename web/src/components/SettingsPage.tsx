@@ -199,8 +199,8 @@ function ProfileTab({ d }: { d: ReturnType<typeof useDraft<ProfileValue>> }) {
     );
 }
 
-type SearchValue = Record<keyof typeof SEARCH_DEFAULTS, number>;
-const SEARCH_FIELDS: [keyof SearchValue, string, string][] = [
+type SearchValue = Record<keyof typeof SEARCH_DEFAULTS | 'autoFillFit', number>;
+const SEARCH_FIELDS: [keyof typeof SEARCH_DEFAULTS, string, string][] = [
     ['maxQueries', 'Queries per searcher', 'Search requests per run. The model reports usage; this is an instructed limit.'],
     ['maxCandidates', 'Candidates per searcher', 'Stop screening at this limit and record where to continue.'],
     ['sourcesPerRun', 'Culture sources per run', 'Assign a small number of source ecosystems. Unfinished work stays due.'],
@@ -213,7 +213,13 @@ function SearchTab({ d }: { d: ReturnType<typeof useDraft<SearchValue>> }) {
         <section className="card settings-grid">{SEARCH_FIELDS.map(([key, label, hint]) => <label className="settings-field" key={key}>{label}
             <span className="muted small">{hint} Range: 1–{SEARCH_LIMITS[key]}.</span>
             <input type="number" min={1} max={SEARCH_LIMITS[key]} value={d.value[key]} onChange={(e) => d.set({ [key]: Number(e.target.value) })} />
-        </label>)}</section>
+        </label>)}
+            <span className="settings-field">Auto-fill company info
+                <span className="muted small">After a search or triage, looks up companies behind New jobs at this fit that are missing info. Once per company. Each lookup uses a model.</span>
+                <Choice label="Auto-fill company info" value={String(d.value.autoFillFit)} onChange={(v) => d.set({ autoFillFit: Number(v) })}
+                    options={[{ value: '0', label: 'Off' }, { value: '5', label: 'Fit 5' }, { value: '4', label: 'Fit 4 and up' }, { value: '3', label: 'Fit 3 and up' }]} />
+            </span>
+        </section>
         <SaveBar dirty={d.dirty} label="Save search limits" save={d.save} discard={d.discard} problem={problem} />
     </>;
 }

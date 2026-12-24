@@ -330,6 +330,15 @@ jobs:
           D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
         run: |
           bin/finish-push.sh "runs/$RUN" "$RUNNER_TEMP/a" "run: $RUN"
+      - name: Fill in company facts
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+        run: node bin/auto-fill.js
       - name: Chain next batch
         if: inputs.chain != ''
         env:

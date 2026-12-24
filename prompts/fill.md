@@ -9,6 +9,8 @@ Look up the company's own website first, then one reputable outside source (fund
 Write one JSON object to `{{OUT}}/facts.json`:
 - `company`: the exact name from context.json
 - `website`: the company's home page, an http(s) URL
+- `domain`: what the company does, one short line, e.g. "Permit software for city governments"
+- `vertical`: the one entry of `verticals` in context.json that fits best, copied exactly. Leave it out when the context has no list.
 - `size`: headcount or range, with the year if known
 - `founded`: the year the company was founded, e.g. "2009"
 - `funding`: who owns it and what that means, no round names or raise amounts: "Bootstrapped", "Employee-owned", "Private equity-owned", "Owned by a bigger company", "Public", or "Venture-backed, growing fast". Leave it out when ownership tells the owner nothing.

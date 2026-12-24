@@ -45,6 +45,18 @@ test('good facts without company land on the context company', async () => {
     assert.equal(r.factsSource, 'fill');
 });
 
+test('domain and a listed vertical fill in; an unlisted one does not', async () => {
+    for (const [vertical, want] of [['Gov', 'Gov'], ['Made up', '']]) {
+        const t = await setup();
+        await prepareFill(t.db, t.dir, 'Quillfeather', ['Gov']);
+        writeFileSync(join(t.dir, 'facts.json'), JSON.stringify({ domain: 'Permit software', vertical }));
+        await finishFill(t.db, t.dir, run);
+        const r = await t.read();
+        assert.equal(r.domain, 'Permit software');
+        assert.equal(r.vertical ?? '', want);
+    }
+});
+
 test('a different company is rejected and nothing is written', async () => {
     const t = await setup({ ...good, company: 'Other Co' });
     await assert.rejects(finishFill(t.db, t.dir, run), /Other Co/);
