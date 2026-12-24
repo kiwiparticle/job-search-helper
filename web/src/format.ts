@@ -99,6 +99,7 @@ export function companyLine(c: { size?: string; founded?: string; funding?: stri
 }
 
 export { fingerprintConfidence, fingerprintScore } from '../../lib/companies.js';
+import type { Application } from './model';
 import { localToday } from './pipeline';
 import { fingerprintConfidence, fingerprintScore } from '../../lib/companies.js';
 
@@ -179,6 +180,17 @@ export function dayText(date: string): string {
 
 // An event's day where the reader is. Stored `date` is the UTC day, which is tomorrow by evening in the Americas.
 export const eventDay = (e: { date: string; at?: string }): string => e.at ? localToday(new Date(e.at)) : e.date;
+
+// A company with its application days moved to the reader's time zone. Records without a time keep the stored day.
+export const localDays = <T extends { applications?: Application[] }>(c: T): T => ({
+    ...c,
+    applications: (c.applications ?? []).map((a) => ({
+        ...a,
+        appliedOn: eventDay({ date: a.appliedOn, at: a.appliedAt }),
+        ...(a.outcomeAt && { outcomeOn: localToday(new Date(a.outcomeAt)) }),
+        ...(a.stageAt && { stageOn: localToday(new Date(a.stageAt)) }),
+    })),
+});
 
 // "9am", "2:30pm" in the browser's time zone.
 export const clockText = (t: Date): string => {

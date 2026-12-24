@@ -1,3 +1,4 @@
+import { localDays } from './format';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { activeApplication, companyFinder, jobEntry } from '../../lib/tags.js';
@@ -62,12 +63,14 @@ function rowsOf<T>(t: Table<T>): T[] {
     return t.rows;
 }
 
-function useTable<T>(table: string, idField: string) {
+function useTable<T>(table: string, idField: string, select: (t: Table<T>) => T[] = rowsOf<T>) {
     const client = useQueryClient();
-    return useQuery({ queryKey: [table], queryFn: () => loadTable<T>(table, idField, client.getQueryData<Table<T>>([table])), select: rowsOf<T> });
+    return useQuery({ queryKey: [table], queryFn: () => loadTable<T>(table, idField, client.getQueryData<Table<T>>([table])), select });
 }
 
-export const useCompanies = () => useTable<Company>('companies', 'key');
+// Module level, so TanStack Query reuses the result until the data changes.
+const companyRows = (table: Table<Company>) => rowsOf<Company>(table).map(localDays);
+export const useCompanies = () => useTable<Company>('companies', 'key', companyRows);
 
 export const usePostings = () => useTable<Posting>('postings', 'id');
 

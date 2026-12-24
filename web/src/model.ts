@@ -21,6 +21,10 @@ export type Application = {
     role: string;
     url?: string;
     appliedOn: string;
+    // UTC moments behind the On days; absent on older records. useCompanies turns them into the reader's day.
+    appliedAt?: string;
+    outcomeAt?: string;
+    stageAt?: string;
     approx?: boolean;
     outcome: Outcome;
     outcomeOn?: string;

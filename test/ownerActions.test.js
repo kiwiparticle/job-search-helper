@@ -447,6 +447,7 @@ test('setStage sets, clears, and refuses closed or unknown stages', () => {
     const c = co({ applications: [app()] });
     A.setStage(c, { applicationId: 'a1', stage: 'screening', today });
     assert.deepEqual([c.applications[0].stage, c.applications[0].stageOn], ['screening', today]);
+    assert.match(c.applications[0].stageAt, /^\d{4}-\d\d-\d\dT/);
     assert.equal(lastEvent(c).text, 'Moved Staff Engineer to Screening');
     A.setStage(c, { applicationId: 'a1', stage: '', today: '2026-11-17' });
     assert.deepEqual([c.applications[0].stage, c.applications[0].stageOn], [undefined, '2026-11-17']);

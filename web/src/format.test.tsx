@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { eventDay, glassdoorRating, hasNotes, lastActivity, sizeCount, sizeBand, belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintConfidence, fingerprintLabel, fingerprintScore, fingerprintText, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
+import { eventDay, localDays, glassdoorRating, hasNotes, lastActivity, sizeCount, sizeBand, belowFloor, companyAge, companyLine, shortOwnership, shortSize, fingerprintConfidence, fingerprintLabel, fingerprintScore, fingerprintText, hasRecentAwards, isOutstanding, daysAgo, payRange, rowStamp, runStamp, runWhen, scheduleText, shortPay, utcClock } from './format';
 
 const now = new Date('2026-11-18');
 
@@ -200,5 +200,16 @@ test('eventDay: a timed event falls on the reader\'s day, not the UTC one', () =
     vi.stubEnv('TZ', 'America/New_York');
     expect(eventDay({ date: '2026-12-24', at: '2026-12-24T04:51:00Z' })).toBe('2026-12-23');
     expect(eventDay({ date: '2026-12-24' })).toBe('2026-12-24');
+    vi.unstubAllEnvs();
+});
+
+test('localDays: application days follow the reader, older records keep theirs', () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    const at = '2026-12-24T04:51:00Z';
+    const [a, old] = localDays({ applications: [
+        { id: 'a', role: 'R', outcome: 'rejected' as const, appliedOn: '2026-12-24', appliedAt: at, outcomeOn: '2026-12-24', outcomeAt: at },
+        { id: 'b', role: 'R', outcome: 'applied' as const, appliedOn: '2026-12-01' },
+    ] }).applications!;
+    expect([a.appliedOn, a.outcomeOn, old.appliedOn]).toEqual(['2026-12-23', '2026-12-23', '2026-12-01']);
     vi.unstubAllEnvs();
 });
