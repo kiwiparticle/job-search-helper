@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// usage: auto-fill.js   (trusted finish job; GH_TOKEN needs actions: write). Off unless data/search.json sets autoFillFit.
+// usage: auto-fill.js   (auto-fill.yml; GH_TOKEN needs actions: write). Off unless data/search.json sets autoFillFit.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { autoFill } from '../lib/autoFill.js';

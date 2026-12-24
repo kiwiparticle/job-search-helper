@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blankCompany } from '../lib/companies.js';
-import { autoFill, autoFillTargets } from '../lib/autoFill.js';
-import { FILL_FIELDS } from '../lib/fill.js';
+import { autoFill } from '../lib/autoFill.js';
+import { FILL_FIELDS, autoFillTargets } from '../lib/fillTargets.js';
 import { writeRows, loadAll } from '../lib/store.js';
 import { sqliteD1, applySchema } from './sqliteD1.js';
 

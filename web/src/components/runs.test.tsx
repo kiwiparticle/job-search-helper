@@ -40,6 +40,7 @@ const posts: Record<string, unknown>[] = [];
 let indexRuns: unknown[] = runs;
 let activityRuns: unknown[] = [];
 let statusRuns: unknown[] = [];
+let autoFillFit = 0;
 let unfiled = '{"heading":"2026-10-01 old search","text":"Looked at Acme; not remote."}\n';
 beforeEach(() => {
     posts.length = 0;
@@ -47,15 +48,17 @@ beforeEach(() => {
     indexRuns = runs;
     activityRuns = [];
     statusRuns = [];
+    autoFillFit = 0;
     registry.defaults = baseDefaults;
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === 'POST') { posts.push(JSON.parse(String(init.body))); return new Response('{"ok":true}'); }
         if (url === '/api/companies') return new Response(lines([ferrule]));
-        if (url === '/api/postings') return new Response(lines([ferrulePosting]));
+        if (url === '/api/postings') return new Response(lines([{ ...ferrulePosting, fit: 4 }]));
         if (url === '/api/activity') return new Response(JSON.stringify({ runs: activityRuns }));
         if (url === '/api/status') return new Response(JSON.stringify({ runs: statusRuns }));
         if (url.includes('unfiled-history')) return unfiled ? new Response(unfiled) : new Response('', { status: 404 });
         if (url.includes('schedule.json')) return new Response(JSON.stringify({ daily: { days: [1, 3, 5], hours: [11] }, sweep: { days: null, hours: [4, 16] } }));
+        if (url.includes('search.json')) return new Response(JSON.stringify({ autoFillFit }));
         if (url.includes('models.json')) return new Response(JSON.stringify(registry));
         if (url.includes('verticals.json')) return new Response(JSON.stringify([{ name: 'Education and ed-tech', group: 'Top' }, { name: 'Animal care and welfare', group: 'Top' }, { name: 'Standards bodies', group: 'Preferred' }]));
         if (url.includes('runs%2Findex.json')) return new Response(JSON.stringify(indexRuns));
@@ -193,6 +196,22 @@ test('the page shows every search with what it does, its schedule and models', a
     expect(await card('Find careers links')).toHaveTextContent('Runs only when you start it');
     expect(await card('Sweep job boards')).toHaveTextContent('Runs daily 11pm and 11am');
     expect(await card('Triage new board roles')).toHaveTextContent('Runs daily 11pm and 11am');
+});
+
+test('Fill in company info is off until a fit level is set', async () => {
+    open('/searches');
+    const fill = await card('Fill in company info');
+    expect(fill).toHaveTextContent('Off.');
+    expect(within(fill).getByRole('button', { name: 'Run' })).toBeDisabled();
+});
+
+test('Fill in company info counts the companies missing info and runs', async () => {
+    autoFillFit = 4;
+    open('/searches');
+    const fill = await card('Fill in company info');
+    await waitFor(() => expect(fill).toHaveTextContent('1 company missing info, fit 4 and up'));
+    await press('Fill in company info', 'Run');
+    expect(posts).toEqual([{ type: 'run', workflow: 'auto-fill' }]);
 });
 
 test('a model search lists its last three runs with leads, each linked to its report', async () => {
