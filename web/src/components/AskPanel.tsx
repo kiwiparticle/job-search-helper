@@ -3,7 +3,7 @@ import { OpenAction } from './OpenAction';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ASK } from '../actions';
-import { useWorking } from '../data';
+import { RECORDS, useWorking } from '../data';
 import { MarkdownText } from '../text';
 import { useToast } from '../toast';
 import { useModels } from '../models';
@@ -64,7 +64,7 @@ export function AskPanel({ company, open, folded, postingId, role, kit }: { comp
                 setPending(null);
                 setMessages(t);
                 setError(null);
-                if (before !== null && t.length > before) { toast(`Answer in for ${name}.`); client.invalidateQueries({ queryKey: ['companies'] }); }
+                if (before !== null && t.length > before) { toast(`Answer in for ${name}.`); client.invalidateQueries({ queryKey: RECORDS }); }
             }).catch(() => live() && setPending(null));
         }
         was.current = asking;

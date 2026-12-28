@@ -62,9 +62,10 @@ describe('data hooks', () => {
 
     test('useCompanies follows x-next-after and returns every record', async () => {
         const [a, b] = companies;
-        vi.mocked(fetch).mockImplementation(async (url) => (String(url) === '/api/companies?after=acme'
-            ? new Response(lines([b]))
-            : new Response(lines([a]), { headers: { 'x-next-after': 'acme' } })));
+        vi.mocked(fetch).mockImplementation(async (url) => {
+            if (String(url).startsWith('/api/postings')) return new Response('');
+            return String(url) === '/api/companies?after=acme' ? new Response(lines([b])) : new Response(lines([a]), { headers: { 'x-next-after': 'acme' } });
+        });
         const { result } = renderHook(() => useCompanies(), { wrapper });
         await waitFor(() => expect(result.current.data?.map((c) => c.name)).toEqual(['Acme', 'Bolt']));
     });
@@ -73,6 +74,7 @@ describe('data hooks', () => {
         const [a, b] = companies;
         vi.mocked(fetch).mockImplementation(async (url) => {
             calls.push(String(url));
+            if (String(url).startsWith('/api/postings')) return new Response('');
             return String(url) === '/api/companies?since=5'
                 ? new Response(JSON.stringify({ seq: 7, deleted: ['bolt'], rows: [{ ...a, name: 'Acme Inc' }, rec('Cog')] }))
                 : new Response(lines([a, b]), { headers: { 'x-seq': '5' } });
@@ -80,15 +82,39 @@ describe('data hooks', () => {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
         const { result } = renderHook(() => useCompanies(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
         await waitFor(() => expect(result.current.data?.map((c) => c.name)).toEqual(['Acme', 'Bolt']));
-        await act(() => client.invalidateQueries({ queryKey: ['companies'] }));
+        await act(() => client.invalidateQueries({ queryKey: ['records'] }));
         await waitFor(() => expect(result.current.data?.map((c) => c.name)).toEqual(['Acme Inc', 'Cog']));
         expect(calls.filter((c) => c.startsWith('/api/companies'))).toEqual(['/api/companies', '/api/companies?since=5']);
     });
 
+    test('companies and postings change together on a refetch, never one before the other', async () => {
+        let release = () => {};
+        let second = false;
+        vi.mocked(fetch).mockImplementation(async (url) => {
+            const path = String(url).split('?')[0];
+            if (path === '/api/postings') {
+                if (second) await new Promise<void>((r) => { release = r; });
+                return new Response(lines([{ id: second ? 'new' : 'old' }]));
+            }
+            return new Response(lines(second ? [companies[0]] : companies));
+        });
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const { result } = renderHook(() => ({ c: useCompanies(), p: usePostings() }), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+        await waitFor(() => expect(result.current.p.data).toHaveLength(1));
+        second = true;
+        act(() => { void client.invalidateQueries(); });
+        await new Promise((r) => setTimeout(r, 20));
+        expect(result.current.c.data).toHaveLength(2);
+        await act(async () => release());
+        await waitFor(() => expect(result.current.c.data).toHaveLength(1));
+        expect(result.current.p.data?.map((p) => p.id)).toEqual(['new']);
+    });
+
     test('a failing second page puts the query in its error state', async () => {
-        vi.mocked(fetch).mockImplementation(async (url) => (String(url) === '/api/companies?after=acme'
-            ? new Response('', { status: 500 })
-            : new Response(lines([companies[0]]), { headers: { 'x-next-after': 'acme' } })));
+        vi.mocked(fetch).mockImplementation(async (url) => {
+            if (String(url).startsWith('/api/postings')) return new Response('');
+            return String(url) === '/api/companies?after=acme' ? new Response('', { status: 500 }) : new Response(lines([companies[0]]), { headers: { 'x-next-after': 'acme' } });
+        });
         const { result } = renderHook(() => useCompanies(), { wrapper });
         await waitFor(() => expect(result.current.isError).toBe(true));
         expect(result.current.data).toBeUndefined();

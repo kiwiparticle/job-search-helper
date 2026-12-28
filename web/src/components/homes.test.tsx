@@ -401,7 +401,7 @@ test('Applications: Closed counts each outcome, lists closed cards with Reopen, 
     postings = [posting({ id: 'pa', companyKey: 'a', pay: '$150k - $160k' })];
     wrap(<ApplicationsPage />, '/applications');
     expect(await screen.findByText('1 open, 1 closed')).toBeInTheDocument();
-    expect(screen.getByText('$150k - $160k')).toHaveClass('low');
+    await waitFor(() => expect(screen.getByText('$150k - $160k')).toHaveClass('low'));
     expect(screen.queryByText(/too much on-call/)).toBeNull();
     const closed = screen.getByRole('button', { name: /Closed/ });
     expect(closed).toHaveTextContent('I passed 1');

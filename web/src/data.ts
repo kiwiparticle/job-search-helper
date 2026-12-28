@@ -1,5 +1,5 @@
 import { localDays } from './format';
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { activeApplication, companyFinder, jobEntry } from '../../lib/tags.js';
 import { droppedFromSaved, jobsList, newQueue, savedGroups } from '../../lib/newQueue.js';
@@ -59,22 +59,40 @@ async function loadTable<T>(table: string, idField: string, prev: Table<T> | und
     return getPages<T>(`/api/${table}`);
 }
 
-function rowsOf<T>(t: Table<T>): T[] {
-    return t.rows;
-}
+// Companies and postings are one query, so the page never pairs new rows of one with old rows of the other
+// (that emptied New's lists until the slower table landed).
+type Records = { companies: Table<Company>; postings: Table<Posting> };
+export const RECORDS = ['records'];
 
-function useTable<T>(table: string, idField: string, select: (t: Table<T>) => T[] = rowsOf<T>) {
+function useRecords<T>(select: (r: Records) => T[]) {
     const client = useQueryClient();
-    return useQuery({ queryKey: [table], queryFn: () => loadTable<T>(table, idField, client.getQueryData<Table<T>>([table])), select });
+    return useQuery({
+        queryKey: RECORDS,
+        queryFn: async (): Promise<Records> => {
+            const prev = client.getQueryData<Records>(RECORDS);
+            const [companies, postings] = await Promise.all([loadTable<Company>('companies', 'key', prev?.companies), loadTable<Posting>('postings', 'id', prev?.postings)]);
+            return { companies, postings };
+        },
+        select,
+    });
 }
 
 // Module level, so TanStack Query reuses the result until the data changes.
-const companyRows = (table: Table<Company>) => rowsOf<Company>(table).map(localDays);
-export const useCompanies = () => useTable<Company>('companies', 'key', companyRows);
+const companyRows = (r: Records) => r.companies.rows.map(localDays);
+const postingRows = (r: Records) => r.postings.rows;
+export const useCompanies = () => useRecords<Company>(companyRows);
+export const usePostings = () => useRecords<Posting>(postingRows);
 
-export const usePostings = () => useTable<Posting>('postings', 'id');
+// True while saved rows are on screen and newer ones are on the way.
+export function useUpdating() {
+    const client = useQueryClient();
+    return useIsFetching({ queryKey: RECORDS }) > 0 && client.getQueryData(RECORDS) !== undefined;
+}
 
-export const useSupplement = () => useTable<SupplementEntry>('supplement', 'id');
+export const useSupplement = () => {
+    const client = useQueryClient();
+    return useQuery({ queryKey: ['supplement'], queryFn: () => loadTable<SupplementEntry>('supplement', 'id', client.getQueryData<Table<SupplementEntry>>(['supplement'])), select: (t) => t.rows });
+};
 
 // Search rule changes the weekly tune run proposed (lib/tune.js), still waiting or in flight.
 export type TuneProposal = { id: string; file: string; find: string; replace: string; why: string; at: string; status: 'open' | 'applying' | 'applied' | 'dismissed' | 'stale'; error?: string };
@@ -157,14 +175,14 @@ export const useThread = (company: string) =>
 
 type Written = { table: string; id: string; record: Record<string, unknown> | null };
 
-// Swaps the rows an action wrote into the cached table. Its seq stays, so the next refetch gets them once more: harmless.
-function patchList<T>(client: QueryClient, table: string, idField: string, written: Written[]) {
-    const rows = written.filter((w) => w.table === table);
-    if (!rows.length) return;
-    client.setQueryData<Table<T>>([table], (t) => t && {
-        ...t,
-        rows: mergeRows(t.rows, idField, rows.filter((w) => !w.record).map((w) => w.id), rows.flatMap((w) => (w.record ? [w.record as T] : []))),
-    });
+// Swaps the rows an action wrote into the cached tables. Their seqs stay, so the next refetch gets them once more: harmless.
+function patchRecords(client: QueryClient, written: Written[]) {
+    const patch = <T,>(table: Table<T>, name: string, idField: string): Table<T> => {
+        const rows = written.filter((w) => w.table === name);
+        if (!rows.length) return table;
+        return { ...table, rows: mergeRows(table.rows, idField, rows.filter((w) => !w.record).map((w) => w.id), rows.flatMap((w) => (w.record ? [w.record as T] : []))) };
+    };
+    client.setQueryData<Records>(RECORDS, (r) => r && { companies: patch(r.companies, 'companies', 'key'), postings: patch(r.postings, 'postings', 'id') });
 }
 
 // Returns a function that sends one owner action, toasts the outcome and refreshes the record lists.
@@ -193,14 +211,11 @@ export function useAct() {
             // The reply lists the company and posting rows the action wrote: patch those into the lists (null = deleted).
             // An older backend sends none, so the lists reload as before.
             const written = (out as { written?: Written[] }).written;
-            if (written) {
-                patchList<Company>(client, 'companies', 'key', written);
-                patchList<Posting>(client, 'postings', 'id', written);
-            }
-            return Promise.all([...(written ? [] : [client.invalidateQueries({ queryKey: ['companies'] }), client.invalidateQueries({ queryKey: ['postings'] })]), client.invalidateQueries({ queryKey: ['supplement'] }), client.invalidateQueries({ queryKey: ['tune'] }), client.invalidateQueries({ queryKey: ['status'] }), client.invalidateQueries({ queryKey: ['recovery'] })]);
+            if (written) patchRecords(client, written);
+            return Promise.all([...(written ? [] : [client.invalidateQueries({ queryKey: RECORDS })]), client.invalidateQueries({ queryKey: ['supplement'] }), client.invalidateQueries({ queryKey: ['tune'] }), client.invalidateQueries({ queryKey: ['status'] }), client.invalidateQueries({ queryKey: ['recovery'] })]);
         },
         // A refused action usually means the page was out of date (404 no such held change, 409 stale): reload so it shows the real state.
-        onError: (e) => { toast((e as Error).message); client.invalidateQueries({ queryKey: ['companies'] }); client.invalidateQueries({ queryKey: ['postings'] }); },
+        onError: (e) => { toast((e as Error).message); client.invalidateQueries({ queryKey: RECORDS }); },
     });
     const { mutateAsync, mutate } = mutation;
     // true on success, false on failure or a declined confirm, so callers can close a form only when it worked.
@@ -305,7 +320,7 @@ export function useActiveRuns(): ActiveRun[] {
     const was = useRef('');
     useEffect(() => {
         const now = new Set(ids.split('\n'));
-        if (was.current && was.current.split('\n').some((id) => !now.has(id))) for (const queryKey of [['companies'], ['postings'], ['kits'], ['recovery'], ['supplement']]) client.invalidateQueries({ queryKey });
+        if (was.current && was.current.split('\n').some((id) => !now.has(id))) for (const queryKey of [RECORDS, ['kits'], ['recovery'], ['supplement']]) client.invalidateQueries({ queryKey });
         was.current = ids;
     }, [ids, client]);
     return data;

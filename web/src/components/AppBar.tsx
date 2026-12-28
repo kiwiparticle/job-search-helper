@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { waiting } from '../../../lib/supplement.js';
 import type { SupplementEntry } from '../model';
-import { useActiveRuns, useActivity, useSeen, useSeenNew, isUnreadItem, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns, useSupplement } from '../data';
+import { useActiveRuns, useActivity, useSeen, useSeenNew, isUnreadItem, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns, useSupplement, useUpdating } from '../data';
 import { pageTitle } from '../pageTitle';
 import { searchAll } from '../search';
 import { githubTrouble } from '../api';
@@ -131,6 +131,11 @@ const masterWaiting = (facts: SupplementEntry[]) => {
     return proposals.length + answers.filter((f) => f.status === 'open').length;
 };
 
+// Saved rows paint first; this says the counts may still move. Fixed, so it never pushes the page down.
+function Updating() {
+    return useUpdating() ? <div role="status" className="updating">Updating…</div> : null;
+}
+
 const icon = (d: string) => <svg className="tab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 const TAB_ICON = {
     new: icon('M4 13h4l2 3h4l2-3h4M6 5h12l2 8v6H4v-6z'),
@@ -242,6 +247,7 @@ export function AppShell() {
                 <main className="shell"><Outlet context={{ onStarted }} /></main>
             </div>
             <TabBar newCount={queue.length} menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
+            <Updating />
             <ToTop />
             <ScrollRestoration />
         </div>
