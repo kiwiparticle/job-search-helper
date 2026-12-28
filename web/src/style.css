@@ -1004,3 +1004,5 @@ ul.tidy-list { display: flex; flex-direction: column; gap: var(--s3); }
     main.shell > .page { padding: 0 0 var(--s5); }
     .fold-heading { overflow-wrap: anywhere; }
 }
+/* Phones: the top bar is full (brand, run pill, search), so Updating sits above the tab bar. */
+@media (max-width: 899px) { .updating { top: auto; bottom: calc(var(--tabbar-h) + 8px); } }
