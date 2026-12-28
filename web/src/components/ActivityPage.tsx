@@ -5,7 +5,7 @@ import { useCompanies, usePostings } from '../data';
 import { clockText, dayText, eventDay } from '../format';
 import type { Company, Posting } from '../model';
 import { CompanyLink } from './CompanyLink';
-import { Button, Choice } from './ui';
+import { Button, Choice, Loading } from './ui';
 
 // Every company's event log in one list, newest first. Events before 2026-12-13 have no `by`: the run ones are told by
 // their text (re-check scores, boards found), the rest are the owner's. They also have no time, so a day keeps their order.
@@ -57,7 +57,7 @@ export function ActivityPage() {
     const [showAll, setShowAll] = useState(false);
     const all = useMemo(() => activityRows(data ?? [], postings ?? []), [data, postings]);
     const rows = useMemo(() => all.filter((r) => (who === 'all' || r.mine === (who === 'mine')) && (!q || r.lower.includes(q))), [all, who, q]);
-    if (isPending) return <p className="empty">Loading…</p>;
+    if (isPending) return <Loading />;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;
 
     const shown = showAll ? rows : rows.slice(0, FIRST);

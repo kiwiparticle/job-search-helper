@@ -2,7 +2,7 @@ import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useFloor, useJobs, useKits } from '../data';
 import { belowFloor, companyLine, fingerprintConfidence, fingerprintScore, fingerprintText, payRange, rowStamp, FIT_LABEL, fitIndex } from '../format';
-import { Tip } from './ui';
+import { Tip, Loading } from './ui';
 import { PostingLink, Pay } from '../text';
 import { Chip, JobTags, LinkRow, PostedNote } from './Tags';
 import { applicationFor } from '../../../lib/tags.js';
@@ -53,7 +53,7 @@ export function JobsPage() {
     ];
     const table = useTable('jobs', columns, 'pay');
 
-    if (isPending) return <p className="empty">Loading…</p>;
+    if (isPending) return <Loading />;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;
 
     const matching = open.filter(({ company, posting }) => filters.test(company, posting.fit, posting.role));

@@ -5,7 +5,7 @@ import { useAct } from '../data';
 import { ActionButton } from '../toast';
 import { SETTINGS, shown } from '../../../lib/settings.js';
 import { DEFAULT_ROLE, DEFAULT_ROLE_NOT, QA_ROLE, QA_ROLE_NOT, hasWord, rejectReason, words } from '../../../lib/titleWords.js';
-import { Choice, Tabs } from './ui';
+import { Choice, Tabs, Loading } from './ui';
 import { SEARCH_DEFAULTS, SEARCH_LIMITS } from '../../../lib/searchSettings.js';
 
 type Tab = keyof typeof SETTINGS;
@@ -230,7 +230,7 @@ export function SettingsPage() {
     const titles = useDraft<Titles>('titles');
     const profile = useDraft<ProfileValue>('profile');
     const search = useDraft<SearchValue>('search');
-    if (reasons.isPending || titles.isPending || profile.isPending || search.isPending) return <p className="empty">Loading…</p>;
+    if (reasons.isPending || titles.isPending || profile.isPending || search.isPending) return <Loading />;
     return (
         <main className="page settings">
             <div className="head"><h1>Settings</h1><p className="muted">Each save is one commit to your repo. Searches use it from their next run.</p></div>

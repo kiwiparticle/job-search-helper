@@ -5,7 +5,7 @@ import { useAct, useActiveRuns, useCompanies, useReport, useRuns } from '../data
 import type { RunSummary } from '../model';
 import { LeadsTable, SearcherFailures, Writeups } from './RunsPage';
 import { OpenAction } from './OpenAction';
-import { Button, Fold } from './ui';
+import { Button, Fold, Loading } from './ui';
 
 const TITLE = 'directed ';
 
@@ -13,7 +13,7 @@ const TITLE = 'directed ';
 function Results({ run }: { run: string }) {
     const { data: report, isPending, isError } = useReport(run);
     const { data: companies = [] } = useCompanies();
-    if (isPending) return <p className="empty">Loading…</p>;
+    if (isPending) return <Loading />;
     if (isError || !report) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;
     return (
         <>
@@ -63,7 +63,7 @@ export function DirectedPage() {
                     ))}
                 </ul>
             )}
-            {isPending ? <p className="empty">Loading…</p>
+            {isPending ? <Loading />
                 : done.length === 0 ? <p className="empty">No directed searches yet. Type what you want above and start one.</p>
                     : (
                         <div className="directed-list">

@@ -3,7 +3,7 @@ import { CompanyLink } from './CompanyLink';
 import { Link, useSearchParams } from 'react-router';
 import { useAct, useCompanies, useJobs, usePostings } from '../data';
 import { CompanyTags, LinkRow } from './Tags';
-import { Button, Choice } from './ui';
+import { Button, Choice, Loading } from './ui';
 import { Fingerprint, Score } from './JobsPage';
 import { RichText } from '../text';
 import { monitoringStatuses } from '../../../lib/monitoringStatus.js';
@@ -76,7 +76,7 @@ export function CompaniesPage() {
         { id: 'monitoring', label: 'Board monitoring', asc: true, sort: (c) => monitoring.get(c.key)?.text || null, cell: (c) => <td className="small">{monitoring.get(c.key)?.text}</td> },
     ];
     const table = useTable('companies', columns, 'name');
-    if (isPending) return <p className="empty">Loading…</p>;
+    if (isPending) return <Loading />;
     if (isError) return <p className="empty" role="alert">Couldn't load. Reload to try again.</p>;
 
     const set = (name: string, value: string | null) => setParams((p) => { if (value) p.set(name, value); else p.delete(name); return p; }, { replace: true });

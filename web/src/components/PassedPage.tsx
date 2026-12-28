@@ -12,6 +12,7 @@ import { Chip, PostedNote } from './Tags';
 import { ActionButton } from '../toast';
 import { worthAnotherLook } from '../../../lib/passedReview.js';
 import { IntakePanel } from './IntakePanel';
+import { Loading } from './ui';
 
 export function PassedPage() {
     const { jobs: modelJobs, filtered, reviewSuggested, dropped, dismissed, isPending, isError } = usePassed();
@@ -27,7 +28,7 @@ export function PassedPage() {
     const reasons = usePassReasons().data ?? {};
     const reasonOf = (p: Posting) => reasons[p.id] ?? '—';
 
-    if (isPending) return <p className="empty">Loading…</p>;
+    if (isPending) return <Loading />;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;
 
     const readJob = ({ p, company }: (typeof jobs)[number]) => ({ company: company.name, jobs: [{ postingId: p.id, leadKey: p.leadKey, role: p.role, url: p.url }] });

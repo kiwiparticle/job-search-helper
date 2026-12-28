@@ -18,7 +18,7 @@ import { FlagButton } from './FlagButton';
 import { KitChip } from './ApplyButton';
 import { JobPanel } from './JobPage';
 import { TuneBox } from './TuneBox';
-import { Button, Check } from './ui';
+import { Button, Check, Loading } from './ui';
 import { shortVertical, useVertical } from './CompanyFilters';
 import { Popover } from '@base-ui/react/popover';
 import { Tabs } from '@base-ui/react/tabs';
@@ -309,7 +309,7 @@ export function NewPage() {
         if (!id || !seen || seen.has(id)) return;
         markReadAll('new', [id]);
     };
-    if (isPending) return <p className="empty">Loading…</p>;
+    if (isPending) return <Loading />;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;
 
     const select = (id: string, postingId?: string) => {

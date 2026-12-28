@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAct, useSupplement, useTidying } from '../data';
 import type { SupplementEntry } from '../model';
 import { ActionButton, useConfirm } from '../toast';
-import { Choice, Fold } from './ui';
+import { Choice, Fold, Loading } from './ui';
 import { waiting } from '../../../lib/supplement.js';
 
 // The owner lists the headings code may add to. A missing file just means none: nothing can be merged.
@@ -113,7 +113,7 @@ export function MasterPage() {
     const act = useAct();
     const tidying = useTidying();
     const [added, setAdded] = useState('');
-    if (isPending) return <p className="empty">Loading…</p>;
+    if (isPending) return <Loading />;
     const { proposals, answers } = waiting(facts) as { proposals: SupplementEntry[]; answers: SupplementEntry[] };
     const live = answers.sort((a, b) => b.at.localeCompare(a.at));
     const byId = new Map(facts.map((f) => [f.id, f]));

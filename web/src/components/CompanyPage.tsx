@@ -20,7 +20,7 @@ import { OpenAction } from './OpenAction';
 import { FILL_FACTS, RULE_OUT } from '../actions';
 import { ActionModal } from './ActionModal';
 import { Notes } from './Notes';
-import { Button, Choice, Fold, Tip } from './ui';
+import { Button, Choice, Fold, Tip, Loading } from './ui';
 import { shortVertical, useVertical } from './CompanyFilters';
 
 const STANCES: [Stance, string, string, string][] = [
@@ -370,7 +370,7 @@ export function NotFound({ what, to, label }: { what: string; to: string; label:
 export function CompanyPage() {
     const { key } = useParams();
     const { data, isPending } = useCompanies();
-    if (isPending) return <p className="empty">Loading…</p>;
+    if (isPending) return <Loading />;
     const company = data?.find((c) => c.key === key);
     return company ? <CompanyPanel company={company} /> : <NotFound what="Company" to="/companies" label="Back to Companies" />;
 }

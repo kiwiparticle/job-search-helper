@@ -9,7 +9,7 @@ import { ExtLink, PostingLink, RichText } from '../text';
 import { andList, opinionsOf, runModelsText, useModels } from '../models';
 import { failedSearchers } from '../status';
 import { Tabs } from '@base-ui/react/tabs';
-import { Button, Choice, Fold } from './ui';
+import { Button, Choice, Fold, Loading } from './ui';
 
 const when = (run: string) => run.slice(0, 10);
 
@@ -29,7 +29,7 @@ export function RunsPage() {
     const { data: runs, isPending, isError } = useRuns();
     const { data: unfiled = [] } = useUnfiled();
     const { label } = useModels();
-    if (isPending) return <p className="empty">Loading…</p>;
+    if (isPending) return <Loading />;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;
     return (
         <>
@@ -226,7 +226,7 @@ export function RunPage() {
                 ))}
             </Tabs.List>
             <Tabs.Panel value={tab} className="viewer-body">
-                {isPending ? <p className="empty">Loading…</p>
+                {isPending ? <Loading />
                     : isError || !report ? <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>
                         : tab === 'leads' ? (report.leads.length ? <LeadsTable rows={report.leads} companies={companies} /> : <p className="empty">No leads this run.</p>)
                             : tab === 'skipped' ? (report.nearMisses.length ? <LeadsTable rows={report.nearMisses} companies={companies} why /> : <p className="empty">Nothing was skipped this run.</p>)

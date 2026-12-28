@@ -25,7 +25,7 @@ import { Notes } from './Notes';
 import { CompanyPanel, dateOf, NotFound, useTimelineRows, Working } from './CompanyPage';
 import { FactText as Fact, JobTags, PostedNote, SiteLink, Tag } from './Tags';
 import { opinionsOf, useModels } from '../models';
-import { Button, Fold, Tabs, Tip } from './ui';
+import { Button, Fold, Tabs, Tip, Loading } from './ui';
 
 import { useState, type ReactNode } from 'react';
 
@@ -321,7 +321,7 @@ export function JobPage() {
     const { id } = useParams();
     const companies = useCompanies();
     const postings = usePostings();
-    if (companies.isPending || postings.isPending) return <p className="empty">Loading…</p>;
+    if (companies.isPending || postings.isPending) return <Loading />;
     const posting = postings.data?.find((p) => p.id === id);
     const company = posting ? companyOf(companies.data ?? [], posting) : companies.data?.find((c) => id && c.jobs[id]);
     if (company && (posting || (id && company.jobs[id]))) return <JobPanel company={company} posting={posting} id={id} entry={id ? company.jobs[id] : undefined} />;

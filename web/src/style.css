@@ -111,6 +111,11 @@ td .meta { display: block; }
 .changes .what { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); flex: 1 1 360px; min-width: 0; }
 
 .empty { color: var(--muted); padding: var(--s4) 0; margin: 0; }
+.loading { display: grid; gap: var(--s3); padding: var(--s4) 0; }
+.loading-row { display: grid; gap: var(--s2); padding: var(--s4); border: 1px solid var(--rule); border-radius: var(--r); }
+.loading-row i { height: 12px; width: 40%; border-radius: 999px; background: var(--rule); animation: pulse 1.6s ease-in-out infinite; }
+.loading-row i + i { width: 75%; }
+@media (prefers-reduced-motion: reduce) { .loading-row i { animation: none; } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .doc { background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: var(--s6) var(--s6); font-family: 'Source Serif 4', Georgia, serif; white-space: pre-wrap; line-height: 1.55; overflow-wrap: anywhere; }

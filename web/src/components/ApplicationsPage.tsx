@@ -10,7 +10,7 @@ import { ActionButton } from '../toast';
 import { FollowUpButton } from './FollowUp';
 import { CompanyLink } from './CompanyLink';
 import { InlineForm } from './CompanyPage';
-import { Button, Choice, Tip } from './ui';
+import { Button, Choice, Tip, Loading } from './ui';
 
 const STAGES = [['applied', 'Applied'], ['screening', 'Screening'], ['interviewing', 'Interviewing'], ['offer', 'Offer']] as const;
 const CLOSED: [Outcome, string][] = [['rejected', 'Rejected'], ['no response', 'No response'], ['passed', 'I passed']];
@@ -24,7 +24,7 @@ export function ApplicationsPage() {
     const act = useAct();
     const checking = useChecking();
     const [params, setParams] = useSearchParams();
-    if (isPending) return <p className="empty">Loading…</p>;
+    if (isPending) return <Loading />;
     if (isError) return <p className="empty" role="alert">Couldn't load. Reload to try again.</p>;
 
     const today = localToday();

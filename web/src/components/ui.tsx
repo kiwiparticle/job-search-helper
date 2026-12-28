@@ -111,3 +111,13 @@ export function Tabs({ tabs, defaultValue, label }: { tabs: { value: string; lab
         </BaseTabs.Root>
     );
 }
+
+// A page still waiting for its first data: placeholder rows where the content will be, not one small word.
+export function Loading() {
+    return (
+        <div className="loading" role="status">
+            <span className="sr-only">Loading…</span>
+            {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="loading-row" aria-hidden="true"><i /><i /></div>)}
+        </div>
+    );
+}

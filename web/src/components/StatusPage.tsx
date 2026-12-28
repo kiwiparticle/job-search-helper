@@ -9,6 +9,7 @@ import { runModelsText, useModels } from '../models';
 import { failedSearchers, runsWithFailedSearchers } from '../status';
 import { ExtLink } from '../text';
 import { RecoveryProgress } from './RecoveryProgress';
+import { Loading } from './ui';
 
 const ago = (iso: string) => {
     const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -113,7 +114,7 @@ export function StatusPage() {
     // Only once the list has loaded: a failed load must not hide failures the owner never saw.
     const loaded = Boolean(runs) && seen !== undefined;
     useEffect(() => { if (!loaded) return; markRead('status'); return () => markRead('status'); }, [loaded, markRead]);
-    if (isPending) return <p className="empty">Loading…</p>;
+    if (isPending) return <Loading />;
     if (isError) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;
     const by = (...s: string[]) => runs.filter((r) => s.includes(r.status));
     return (
