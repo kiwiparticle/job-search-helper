@@ -277,3 +277,11 @@ test('passReasonRows picks first note, skips leads and noteless', () => {
         { postingId: 'b', run: 'r1', reason: 'Old-shape claude', at: 'T' },
     ]);
 });
+
+test('pay text with no figure never replaces a saved figure', () => {
+    let s = go(empty, 'r1', [lead({ pay: '$154–220k' })]);
+    s = go(s, 'r2', [lead({ pay: 'Not posted (posting blocked)' })]);
+    assert.equal(s.postings[0].pay, '$154–220k');
+    s = go(s, 'r3', [lead({ pay: '$160k' })]);
+    assert.equal(s.postings[0].pay, '$160k');
+});

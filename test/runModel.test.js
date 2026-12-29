@@ -390,3 +390,54 @@ test('no rewrite when every review is full, the search failed, no session id was
     writeFileSync(sh, `${readFileSync(sh, 'utf8')}\nexit 1\n`);
     assert.equal(resumes(failed.run()), 0);
 });
+
+const keyFile = (root, key) => {
+    mkdirSync(join(root, '.config/job-search'), { recursive: true });
+    writeFileSync(join(root, '.config/job-search/exa-key'), `${key}\n`);
+};
+const echoKey = 'echo "key=[${EXA_API_KEY:-}]" >>calls.txt';
+
+test('claude gets Exa: MCP server, allowed tools, key by reference only', (t) => {
+    const { go, root } = setup(t, { claude: echoKey });
+    keyFile(root, 'k-123');
+    const { log } = go('sonnet', { env: { HOME: root } });
+    assert.match(log, /--mcp-config .*https:\/\/mcp\.exa\.ai\/mcp.*\$\{EXA_API_KEY\}/);
+    assert.match(log, /mcp__exa__web_search_exa,mcp__exa__web_fetch_exa/);
+    assert.match(log, /key=\[k-123\]/);
+    assert.doesNotMatch(log.replace(/key=\[k-123\]/, ''), /k-123/);
+});
+
+test('NO_WEB leaves Exa out', (t) => {
+    const { go, root } = setup(t);
+    assert.doesNotMatch(go('sonnet', { env: { HOME: root, NO_WEB: '1' } }).log, /exa/i);
+});
+
+test('codex gets Exa', (t) => {
+    const { go, root } = setup(t);
+    writeFileSync(join(root, 'data/models.json'), JSON.stringify({ models: [{ id: 'cx', label: 'Cx', runner: 'codex' }] }));
+    stub(join(root, 'stubs'), 'codex', 'echo "codex $*" >>calls.txt');
+    assert.match(go('cx', { env: { HOME: root } }).log, /mcp_servers\.exa\.url="https:\/\/mcp\.exa\.ai\/mcp".*x-api-key.*EXA_API_KEY/s);
+});
+
+test('a key that is not a key (pasted command) is dropped', (t) => {
+    const { go, root } = setup(t, { claude: echoKey });
+    const { log } = go('sonnet', { env: { HOME: root, EXA_API_KEY: 'read -rsp x' } });
+    assert.match(log, /key=\[\]/);
+    assert.doesNotMatch(log, /x-api-key/);
+});
+
+function saveKey(t, typed, reply) {
+    const root = mkdtempSync(join(tmpdir(), 'exakey-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    stub(root, 'curl', `cat >/dev/null; echo '${reply}'`);
+    const r = spawnSync(join(src, 'bin/set-exa-key.sh'), [], { input: `${typed}\n`, encoding: 'utf8', env: { PATH: `${root}:${process.env.PATH}`, HOME: root } });
+    const file = join(root, '.config/job-search/exa-key');
+    return { r, saved: existsSync(file) ? readFileSync(file, 'utf8') : null };
+}
+
+test('set-exa-key saves a key Exa accepts, refuses the rest', (t) => {
+    assert.equal(saveKey(t, 'k-123', '{"result":{}}').saved, 'k-123\n');
+    assert.equal(saveKey(t, 'k-123', '{"result":{"isError":true}}').saved, null);
+    assert.equal(saveKey(t, 'read -rsp x', '{"result":{}}').saved, null);
+    assert.equal(saveKey(t, '', '{"result":{}}').saved, null);
+});

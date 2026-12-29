@@ -38,6 +38,11 @@ if [ -n "$ctx" ]; then
   rm -f "$out/refused.txt"
 fi
 prompt=$(cat "$out/prompt.txt")
+# Exa key: bin/set-exa-key.sh. A value with spaces is a mispaste, and a bad key fails every search; keyless works.
+exa_file=${HOME:-}/.config/job-search/exa-key
+[ -r "$exa_file" ] && export EXA_API_KEY=$(<"$exa_file")
+[[ ${EXA_API_KEY:-} =~ [[:space:]] ]] && unset EXA_API_KEY
+exa_url=https://mcp.exa.ai/mcp
 # Without this, no-web claude runs write a python script to build their output, get blocked, and finish with no file.
 [ "${NO_WEB:-}" = 1 ] && [ "$runner" = claude ] && prompt+=$'\n\nShell access here is read-only (grep, ls, cat, sed, head, wc, mkdir); python, node, jq and curl are blocked. Write every output file directly with the Write tool.'
 # What the usage page groups by: the prompt's name, plus the search kind (search/vertical, review/tracked).
@@ -47,6 +52,7 @@ start=$(date +%s%3N)
 scratch=$(mktemp -d "${RUNNER_TEMP:-/tmp}/scratch.XXXXXX"); export TMPDIR=$scratch
 # A Sonnet ask cd'd into the out folder, found no master-resume.md there, and answered without it.
 prompt+=$'\n\nRelative paths in this brief (instructions.md, master-resume.md, history.md, data/, runs/) are in the repo root, '"$repo"$', your working directory. If a file seems missing, look there before saying it is.'
+case $runner in claude|codex) [ "${NO_WEB:-}" = 1 ] || prompt+=$'\n\nIf a page is blocked (bot check, 403, "Just a moment"), search Exa (web_search_exa) for the company and role: it returns page text it indexed earlier, which may be old.' ;; esac
 case $runner in claude|codex) prompt+=$'\n\nPut any scratch file (scripts, notes) in '"$scratch"$', never in /tmp or the repo.' ;; esac
 
 case $runner in
@@ -55,9 +61,14 @@ case $runner in
     # Runs from the repo so Claude picks up this repo's context, not the caller's. A registry `model` (sonnet, opus) picks the model.
     # NO_WEB=1 (re-check, follow-up): no web tools at all, so a run that should read only its files can't fetch a page.
     # Web runs may also script their own fetches (bin/jobs.py, curl): one call checks many boards, no helper agent.
-    web="WebSearch,WebFetch,Bash(python3:*),Bash(curl:*),"; [ "${NO_WEB:-}" = 1 ] && web=""
+    web="WebSearch,WebFetch,Bash(python3:*),Bash(curl:*),mcp__exa__web_search_exa,mcp__exa__web_fetch_exa,"; [ "${NO_WEB:-}" = 1 ] && web=""
+    # claude fills ${EXA_API_KEY} in itself, so the key stays off the command line.
+    mcp=; if [ -n "$web" ]; then
+      mcp='{"mcpServers":{"exa":{"type":"http","url":"'$exa_url'"}}}'
+      [ -n "${EXA_API_KEY:-}" ] && mcp=${mcp%'}}}'}',"headers":{"x-api-key":"${EXA_API_KEY}"}}}}'
+    fi
     # Lean run: the prompt and instructions file are the whole brief. --setting-sources project drops the owner's
-    # user hooks, plugins and output style; no MCP servers; no dev CLAUDE.md or auto-memory (DISABLE_* env).
+    # user hooks, plugins and output style; no MCP servers but Exa; no dev CLAUDE.md or auto-memory (DISABLE_* env).
     # Auto-compact at CLAUDE_COMPACT_WINDOW tokens (140k) so a long search stops re-reading 250k+ on every call;
     # candidates are saved one file each as they're screened (merged below), so a compaction loses none.
     # Page fetches run in web-fetch subagents; on Haiku they cost a fraction (they were ~half a Sonnet search's usage).
@@ -66,7 +77,7 @@ case $runner in
       local limit=$1 to=$2; shift 2
       (cd "$repo" && CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 CLAUDE_CODE_SUBAGENT_MODEL=${CLAUDE_SUBAGENT_MODEL:-haiku} \
       CLAUDE_CODE_AUTO_COMPACT_WINDOW=${CLAUDE_COMPACT_WINDOW:-140000} \
-      timeout "$limit" claude -p ${mname:+--model "$mname"} "$@" --output-format json --effort medium --setting-sources project --strict-mcp-config \
+      timeout "$limit" claude -p ${mname:+--model "$mname"} "$@" --output-format json --effort medium --setting-sources project --strict-mcp-config ${mcp:+--mcp-config "$mcp"} \
       --allowedTools "${web}Read,Write,Edit,Bash(grep:*),Bash(ls:*),Bash(cat:*),Bash(sed:*),Bash(head:*),Bash(wc:*),Bash(mkdir:*),Bash(cd:*),Bash($repo/bin/page-count.sh:*)" \
       ${NO_WEB:+--disallowedTools "WebSearch,WebFetch"} \
       --add-dir "$out" "$scratch") >"$to" 2>&1
@@ -90,7 +101,8 @@ case $runner in
     # --search is a top-level flag; it must come before `exec`.
     # ponytail: NO_WEB covers claude and codex only; opencode and agy keep their web tools (local re-check is rare).
     search=--search; [ "${NO_WEB:-}" = 1 ] && search=
-    timeout 50m codex $search exec -s workspace-write -C "$repo" --add-dir "$out" --add-dir "$scratch" --skip-git-repo-check "$prompt" >"$log" 2>&1
+    exa=(); [ -n "$search" ] && exa=(-c "mcp_servers.exa.url=\"$exa_url\"" -c 'mcp_servers.exa.env_http_headers={"x-api-key"="EXA_API_KEY"}')
+    timeout 50m codex $search exec "${exa[@]}" -s workspace-write -C "$repo" --add-dir "$out" --add-dir "$scratch" --skip-git-repo-check "$prompt" >"$log" 2>&1
     rc=$? ;;
   opencode)
     # Permissions are built per call with the real $out (UNVERIFIED env var name and syntax; see lib/opencodeConfig.js).
