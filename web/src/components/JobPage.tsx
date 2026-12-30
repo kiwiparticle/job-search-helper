@@ -106,7 +106,8 @@ export type JobRef = { id: string; role: string; url?: string; leadKey: string }
 
 // Save, Skip and the Actions menu. `review` (an unjudged role) puts Review first.
 export function JobActions({ company, job, review }: { company: Company; job: JobRef; review?: boolean }) {
-    const ctx = { company: company.name, role: job.role, url: job.url, postingId: job.id, leadKey: job.leadKey };
+    const app = applicationFor(company, job);
+    const ctx = { company: company.name, role: job.role, url: job.url, postingId: job.id, leadKey: job.leadKey, ...(app && app.outcome !== 'applied' && { closedApplication: app.id }) };
     const body = { company: company.name, postingId: job.id, leadKey: job.leadKey, role: job.role, url: job.url };
     const kit = new URLSearchParams({ company: company.name, role: job.role, postingId: job.id, ...(job.url && { url: job.url }) });
     const state = company.jobs[job.id]?.state;

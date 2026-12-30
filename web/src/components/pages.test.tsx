@@ -1399,3 +1399,23 @@ test('the Sources table shows each source with its last sweep and what came of i
     expect(cells).toEqual(['Himalayas', 'completed', '1', '1', '1', '0', '0']);
     expect(within(table).getByText('ashby').closest('tr')).toHaveTextContent('—');
 });
+
+test('a job with a closed application has Reopen application in Actions; an open one does not', async () => {
+    const app = { id: 'a1', postingId: 'p1', role: 'Staff Engineer', appliedOn: '2026-11-10', outcome: 'no response' as const };
+    const { unmount } = wrap(<JobPanel company={company({ applications: [{ ...app, outcome: 'applied' as const }] })} posting={posting()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions ▾' }));
+    await screen.findByRole('menu');
+    expect(screen.queryByRole('menuitem', { name: 'Reopen application' })).toBeNull();
+    unmount();
+    wrap(<JobPanel company={company({ applications: [app] })} posting={posting()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions ▾' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reopen application' }));
+    expect(posts).toEqual([{ type: 'setOutcome', company: 'X Corp', applicationId: 'a1', outcome: 'applied' }]);
+});
+
+test('a kit whose application is closed has a Reopen application button', async () => {
+    companies = [company({ name: 'Acme', applications: [{ id: 'a1', role: 'Staff Engineer', leadKey: 'acme::staffengineer', postingId: 'p1', appliedOn: '2026-11-10', outcome: 'rejected' }] })];
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    await userEvent.click(await screen.findByRole('button', { name: 'Reopen application' }));
+    expect(posts).toEqual([{ type: 'setOutcome', company: 'Acme', applicationId: 'a1', outcome: 'applied' }]);
+});

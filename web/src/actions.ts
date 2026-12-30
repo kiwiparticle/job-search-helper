@@ -5,6 +5,7 @@ export type ItemType = 'job' | 'company' | 'kit';
 export type Ctx = {
     company: string; role?: string; url?: string; pieces?: string; workflow?: string; workflowLabel?: string;
     postingId?: string; leadKey?: string; kit?: string; topic?: string; careersUrl?: string; jobsUrl?: string; sweepOff?: boolean; applied?: boolean;
+    closedApplication?: string; // id of a rejected, passed or unanswered application for this job
 };
 export type Option = { value: string; label: string };
 type ParamBase =
@@ -275,6 +276,18 @@ export const MARK_APPLIED: ActionDef = {
     done: (c) => `${c.company}: Applied.`,
 };
 
+export const REOPEN_APPLICATION: ActionDef = {
+    id: 'reopenApplication',
+    label: 'Reopen application',
+    tip: 'Mark this application as open again.',
+    items: ['job', 'kit'],
+    available: (c) => Boolean(c.closedApplication),
+    params: [],
+    submit: 'Reopen',
+    body: (c) => ({ type: 'setOutcome', company: c.company, applicationId: c.closedApplication, outcome: 'applied' }),
+    done: (c) => `${c.company}: Reopened.`,
+};
+
 export const EDIT_POSTING_LINK: ActionDef = {
     id: 'editPostingLink',
     label: 'Edit posting link…',
@@ -327,7 +340,7 @@ export const RULE_OUT: ActionDef = {
     done: (c) => `${c.company} is ruled out.`,
 };
 
-export const ACTIONS: ActionDef[] = [REVIEW_JOB, ADD_JOB, MARK_APPLIED, EDIT_POSTING_LINK, SEARCH_JOB, FILL_FACTS, ASK, EDIT_LINKS, SWEEP_TOGGLE, RULE_OUT, KIT_REVIEW];
+export const ACTIONS: ActionDef[] = [REVIEW_JOB, ADD_JOB, REOPEN_APPLICATION, MARK_APPLIED, EDIT_POSTING_LINK, SEARCH_JOB, FILL_FACTS, ASK, EDIT_LINKS, SWEEP_TOGGLE, RULE_OUT, KIT_REVIEW];
 
 export const actionsFor = (item: ItemType, ctx: Ctx): ActionDef[] =>
     ACTIONS.filter((a) => a.items.includes(item) && (a.available?.(ctx) ?? true));

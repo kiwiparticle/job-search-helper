@@ -7,7 +7,7 @@ import { whenText } from '../format';
 import type { Company } from '../model';
 import { OpenAction } from './OpenAction';
 import { AskPanel } from './AskPanel';
-import { KIT_REVIEW, MARK_APPLIED, kitAdd, kitRevise, kitReviseAll } from '../actions';
+import { KIT_REVIEW, MARK_APPLIED, REOPEN_APPLICATION, kitAdd, kitRevise, kitReviseAll } from '../actions';
 import type { Ctx } from '../actions';
 import { CompanyLink } from './CompanyLink';
 import { Working } from './CompanyPage';
@@ -437,7 +437,7 @@ export function KitPage() {
     const draftNo = latestNo('draft');
     const letterNo = latestNo('cover-letter');
     const answersNo = latestNo('answers');
-    const ctx: Ctx | null = meta.company && meta.role ? { company: meta.company, role: meta.role, url: meta.url, postingId: meta.postingId, applied: Boolean(applied) } : null;
+    const ctx: Ctx | null = meta.company && meta.role ? { company: meta.company, role: meta.role, url: meta.url, postingId: meta.postingId, applied: Boolean(applied), ...(applied && applied.outcome !== 'applied' && { closedApplication: applied.id }) } : null;
     const preview = (file: string, label: string) => has(file) && <a className="btn" href={`#/kits/${name}/preview/${file}`} target="_blank" rel="noreferrer">{label}</a>;
     // The file is stored as resume.docx; the saved copy is named for the job, so it is ready to upload.
     const jobName = [meta.company, meta.role].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -473,6 +473,7 @@ export function KitPage() {
                             : <Decide kind="skip" body={body} done={`Not pursuing ${meta.role}.`} title="Skip this kit's job. The kit stays, hidden on Kits behind a toggle.">Skip job</Decide>;
                     })()}
                     {ctx && !applied && <OpenAction def={MARK_APPLIED} ctx={ctx}>Mark applied</OpenAction>}
+                    {ctx?.closedApplication && <OpenAction def={REOPEN_APPLICATION} ctx={ctx}>Reopen application</OpenAction>}
                     {ctx && <OpenAction def={KIT_REVIEW} ctx={ctx} onDone={started}>Get feedback + questions…</OpenAction>}
                 </div>
             </header>
