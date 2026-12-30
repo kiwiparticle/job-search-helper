@@ -229,3 +229,32 @@ test('readPosting: ADP, UKG and iCIMS read the job itself, and a missing job is 
     assert.deepEqual(await r('icims:careers-acme.icims.com:101', 'https://careers-acme.icims.com/jobs/101/staff-engineer/job'), { state: 'ok', text: 'Remote & US' });
     assert.equal((await r('icims:careers-acme.icims.com:102', 'https://careers-acme.icims.com/jobs/102/old/job')).state, 'gone');
 });
+
+const ashbyJob = (over = {}) => res(200, JSON.stringify({ jobs: [{ id: '0b1c2d3e-0000-4000-8000-000000000001', title: 'Staff Engineer', location: 'SF', isRemote: true, workplaceType: 'Hybrid', ...over }] }));
+const ashbyPost = (o = {}) => post({ id: 'ashby:0b1c2d3e-0000-4000-8000-000000000001', url: ASHBY, ...o });
+const HYBRID_OFF = { version: 7, dropHybrid: true };
+
+test('readPosting gives the location and workplace the board names', async () => {
+    assert.equal((await readPosting(ashbyPost(), deps(ashbyJob()))).location, 'SF, Remote, Hybrid');
+    assert.equal((await readPosting(ashbyPost(), deps(ashbyJob({ isRemote: false, workplaceType: 'OnSite' })))).location, 'SF, On-site');
+    const lever = post({ id: 'lever:0b1c2d3e-0000-4000-8000-000000000001', url: LEVER });
+    assert.equal((await readPosting(lever, deps(res(200, JSON.stringify({ text: 'Staff Engineer', categories: { location: 'NYC' }, workplaceType: 'onsite' }))))).location, 'NYC, On-site');
+    assert.equal((await readPosting(post(), deps(res(200, JSON.stringify({ title: 'Staff Engineer', location: { name: 'Remote US' } }))))).location, 'Remote US');
+});
+
+test('checkAll files a lead the board calls hybrid under Filtered when the owner passes on hybrid', async () => {
+    const check = async (company, p, filter, job = ashbyJob()) => (await checkAll({ companies: [company], postings: [p] }, { today: TODAY, filter, ...deps(job) })).find((x) => x.id === p.id);
+    const out = await check(acme(), ashbyPost(), HYBRID_OFF);
+    assert.deepEqual([out.modelSays, out.wasLead, out.filteredBy, out.filterReason, out.location], ['pass', false, 7, 'role is hybrid', 'SF, Remote, Hybrid']);
+    assert.equal((await check(acme(), ashbyPost(), { version: 7, dropHybrid: false })).modelSays, 'lead');
+    assert.equal((await check(acme(), ashbyPost(), null)).modelSays, 'lead');
+    const remote = await check(acme(), ashbyPost(), HYBRID_OFF, ashbyJob({ workplaceType: 'Remote' }));
+    assert.deepEqual([remote.modelSays, remote.location], ['lead', 'SF, Remote']);
+});
+
+test('checkAll keeps a hybrid job the owner saved, but records its location', async () => {
+    const p = ashbyPost();
+    const company = acme({ jobs: { [p.id]: { state: 'saved', leadKey: p.leadKey, role: p.role, url: p.url } } });
+    const [out] = await checkAll({ companies: [company], postings: [p] }, { today: TODAY, filter: HYBRID_OFF, ...deps(ashbyJob()) });
+    assert.deepEqual([out.modelSays, out.filteredBy, out.location], ['lead', undefined, 'SF, Remote, Hybrid']);
+});

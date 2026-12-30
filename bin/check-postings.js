@@ -4,14 +4,15 @@ import { fileURLToPath } from 'node:url';
 import { fromEnv } from './d1rest.js';
 import { loadAll, writeRows } from '../lib/store.js';
 import { checkAll, prune } from '../lib/postingCheck.js';
+import { loadFilter } from '../lib/sweepFilter.js';
 
 // Checks postings, prunes on the 1st, writes only what changed. Redoes the whole pass when a row moved meanwhile.
-export async function run(db, { now = new Date().toISOString(), today = now.slice(0, 10), fetchImpl = fetch, lookup: dns = lookup, ghRun = process.env.GITHUB_RUN_ID }) {
+export async function run(db, { now = new Date().toISOString(), today = now.slice(0, 10), fetchImpl = fetch, lookup: dns = lookup, ghRun = process.env.GITHUB_RUN_ID, filter = null }) {
     for (let attempt = 1; ; attempt++) {
         const companies = (await loadAll(db, 'companies')).map((r) => r.record);
         const rows = await loadAll(db, 'postings');
         const before = new Map(rows.map((r) => [r.id, r]));
-        let postings = await checkAll({ companies, postings: rows.map((r) => r.record) }, { today, fetchImpl, lookup: dns });
+        let postings = await checkAll({ companies, postings: rows.map((r) => r.record) }, { today, fetchImpl, lookup: dns, filter });
         if (today.slice(8, 10) === '01') postings = prune({ companies, postings }, today);
         const kept = new Set(postings.map((p) => p.id));
         const changes = [
@@ -38,5 +39,5 @@ export async function run(db, { now = new Date().toISOString(), today = now.slic
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    await run(fromEnv(), {});
+    await run(fromEnv(), { filter: loadFilter(process.cwd()) });
 }

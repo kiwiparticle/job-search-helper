@@ -122,3 +122,9 @@ test('rejectReason: hybrid roles are passed only when the owner asks', () => {
     assert.equal(rejectReason(f({ locations: ['remote'] }), role), null);
     assert.equal(rejectReason(f({ locations: ['remote'], dropHybrid: true }), role), 'role is hybrid');
 });
+
+test('rejectReason: the hybrid setting passes on-site roles too', () => {
+    const role = { title: 'Software Engineer', location: 'United States, On-site' };
+    assert.equal(rejectReason(f({ locations: ['united states'] }), role), null);
+    assert.equal(rejectReason(f({ locations: ['united states'], dropHybrid: true }), role), 'role is on-site');
+});

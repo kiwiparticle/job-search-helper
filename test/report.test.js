@@ -640,3 +640,23 @@ test('qwen + claude route with codex reviewing finishes; leads carry opinions an
     assert.match(md, /- Codex: Worth interviewing\. Agree A\./);
     assert.match(md, /Models: Qwen ok, Claude ok/);
 });
+
+test('finish: a lead the board calls hybrid goes to Filtered, except in a run on a job the owner gave', async () => {
+    const id = '22222222-2222-4222-8222-222222222222';
+    const fetchImpl = async () => new Response(JSON.stringify({ jobs: [{ id, title: 'Senior Engineer', location: 'SF', isRemote: true, workplaceType: 'Hybrid' }] }));
+    const go = async (workflow) => {
+        const r = await repo();
+        mkdirSync(join(r, 'data'), { recursive: true });
+        writeFileSync(join(r, 'data', 'sweep-filter.json'), JSON.stringify({ version: 3, dropHybrid: true }));
+        const runDir = join(r, 'runs', `2026-11-13-${workflow}`);
+        await prepareRun(db, r, runDir, workflow, '2026-11-13');
+        model(runDir, 'claude', { 'status.txt': 'ok', 'candidates.json': JSON.stringify([{ company: 'Ostrander', role: 'Senior Engineer', url: `https://jobs.ashbyhq.com/ostrander/${id}`, verdict: 'Worth interviewing' }]) });
+        const report = await finishRun(db, r, runDir, '2026-11-13T06:12:00Z', { fetchImpl, lookup: none.lookup });
+        return [report, (await readPostings()).find((p) => p.id === `ashby:${id}`)];
+    };
+    const [report, p] = await go('daily');
+    assert.deepEqual([p.modelSays, p.wasLead, p.filteredBy, p.filterReason], ['pass', false, 3, 'role is hybrid']);
+    assert.match(report.notes.join(' '), /Hybrid or on-site, kept out of New: Ostrander — Senior Engineer\./);
+    const [, own] = await go('job');
+    assert.deepEqual([own.modelSays, own.filteredBy], ['lead', undefined]);
+});

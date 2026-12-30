@@ -229,3 +229,25 @@ test('a companies-only batch writes fingerprints, stamps unchanged ones and leav
     for (const p of (await loadSome(db, 'postings', ['p1', 'p2'])).values()) assert.equal(p.version, 1);
     assert.deepEqual(await finishRescore(db, dir, dir, { at: 'T1', model: 'claude' }), r);
 });
+
+test('finishRescore never makes a hybrid or closed near miss a lead', async () => {
+    const db = await sqliteD1();
+    await applySchema(db);
+    const uuid = (n) => `${n}1111111-1111-4111-8111-111111111111`;
+    const near = (n) => post(`ashby:${uuid(n)}`, { url: `https://jobs.ashbyhq.com/a/${uuid(n)}`, leadKey: `k${n}`, role: `Engineer ${n}`, modelSays: 'pass', wasLead: false, fit: 3 });
+    const ps = [near(1), near(2), near(3)];
+    await writeRows(db, { companies: [{ id: 'a', version: null, record: co('a') }], postings: ps.map((record) => ({ id: record.id, version: null, record })) });
+    const dir = mkdtempSync(join(tmpdir(), 'rescore-'));
+    writeFileSync(join(dir, 'context.json'), JSON.stringify({ jobs: ps.map((p) => ({ postingId: p.id, companyKey: 'a' })), companies: [{ key: 'a' }], wide: true, left: 0 }));
+    writeFileSync(join(dir, 'status.txt'), 'ok');
+    writeFileSync(join(dir, 'rescore.json'), JSON.stringify({ jobs: ps.map((p) => ({ postingId: p.id, fit: 5, why: 'w' })), companies: [] }));
+    const jobs = [{ id: uuid(1), location: 'SF', isRemote: true, workplaceType: 'Hybrid' }, { id: uuid(2), location: 'US', isRemote: true, workplaceType: 'Remote' }];
+    const deps = { fetchImpl: async () => new Response(JSON.stringify({ jobs })), lookup: async () => [{ address: '93.184.216.34', family: 4 }] };
+    const r = await finishRescore(db, dir, dir, { at: 'T1', model: 'claude', deps, filter: { version: 4, dropHybrid: true } });
+    assert.equal(r.promoted, 1);
+    const got = await loadSome(db, 'postings', ps.map((p) => p.id));
+    const is = (p) => { const x = got.get(p.id).record; return [x.modelSays, x.wasLead, x.fit, x.filterReason, x.posted]; };
+    assert.deepEqual(ps.map(is), [['pass', false, 5, 'role is hybrid', 'yes'], ['lead', true, 5, undefined, 'yes'], ['pass', false, 5, undefined, 'no']]);
+    const texts = (await loadSome(db, 'companies', ['a'])).get('a').record.events.map((e) => e.text);
+    assert.deepEqual(texts, ['Re-check: Engineer 1: fit 3→5, not a lead: role is hybrid', 'Re-check: Engineer 2: fit 3→5, now a lead', 'Re-check: Engineer 3: fit 3→5, not a lead: posting is down']);
+});

@@ -32,6 +32,14 @@ def text(h):
     return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', h))).strip()
 
 
+def where(j):
+    # Ashby sets isRemote on hybrid jobs too, so the workplace type wins.
+    kind = {'hybrid': 'hybrid', 'onsite': 'on-site', 'remote': 'remote'}.get(str(j.get('workplaceType') or '').lower())
+    kind = kind or ('remote' if j.get('isRemote') else None)
+    loc = j.get('location') or (j.get('categories') or {}).get('location')
+    return f'{loc} ({kind})' if kind else loc
+
+
 def comp(j):
     return (j.get('compensation') or {}).get('compensationTierSummary')
 
@@ -43,11 +51,11 @@ ATS = {
                        (j.get('first_published') or j.get('updated_at') or '')[:10], j.get('content'))
                       for j in d.get('jobs', [])]),
     'lever': (lambda s: f'https://api.lever.co/v0/postings/{s}?mode=json',
-              lambda d: [(j['text'], j['categories'].get('location'), j['hostedUrl'], j.get('salaryRange'), '',
+              lambda d: [(j['text'], where(j), j['hostedUrl'], j.get('salaryRange'), '',
                           ' '.join([j.get('description', '')] + [l['content'] for l in j.get('lists', [])] + [j.get('additional', '')]))
                          for j in (d if isinstance(d, list) else [])]),
     'ashby': (lambda s: f'https://api.ashbyhq.com/posting-api/job-board/{s}?includeCompensation=true',
-              lambda d: [(j['title'], f"{j.get('location')}{' (remote)' if j.get('isRemote') else ''}", j['jobUrl'], comp(j),
+              lambda d: [(j['title'], where(j), j['jobUrl'], comp(j),
                           (j.get('publishedAt') or '')[:10], j.get('descriptionHtml'))
                          for j in d.get('jobs', [])]),
 }

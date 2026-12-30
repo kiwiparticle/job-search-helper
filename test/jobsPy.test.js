@@ -13,7 +13,9 @@ FIX = {
         {'title': 'Account Executive', 'location': {'name': 'NYC'}, 'absolute_url': 'https://gh/2', 'content': ''}]},
     'api.lever.co': [],
     'api.ashbyhq.com': {'jobs': [{'title': 'Staff Engineer', 'location': 'SF', 'isRemote': True, 'jobUrl': 'https://ab/1',
-                                   'compensation': {'compensationTierSummary': '$200K'}, 'publishedAt': '2026-11-02', 'descriptionHtml': ''}]},
+                                   'compensation': {'compensationTierSummary': '$200K'}, 'publishedAt': '2026-11-02', 'descriptionHtml': ''},
+        {'title': 'Hybrid Engineer', 'location': 'SF', 'isRemote': True, 'workplaceType': 'Hybrid', 'jobUrl': 'https://ab/2'},
+        {'title': 'Office Engineer', 'location': 'SF', 'isRemote': False, 'workplaceType': 'OnSite', 'jobUrl': 'https://ab/3'}]},
 }
 def get(url, body=None):
     for host, d in FIX.items():
@@ -30,8 +32,11 @@ test('jobs.py parses boards and Workday specs', () => {
     const out = execFileSync('python3', ['-I', '-B', '-c', py], { encoding: 'utf8' }).split('\n');
     assert.equal(out[0], 'gh:acme total=2 eng=1');
     assert.equal(out[1], '   Senior Frontend Engineer | Remote US | no pay listed | 2026-12-01 | https://gh/1');
-    assert.equal(out[2], 'ashby:acme total=1 eng=1');
+    assert.equal(out[2], 'ashby:acme total=3 eng=3');
     assert.equal(out[3], '   Staff Engineer | SF (remote) | $200K | 2026-11-02 | https://ab/1');
+    // Ashby sets isRemote on hybrid jobs too; the workplace type wins.
+    assert.equal(out[4], '   Hybrid Engineer | SF (hybrid) | no pay listed | - | https://ab/2');
+    assert.equal(out[5], '   Office Engineer | SF (on-site) | no pay listed | - | https://ab/3');
     assert.ok(out.includes('React & Vue'));
     assert.ok(out.includes("('acme.wd5.myworkdayjobs.com', 'acme', 'External')"));
     assert.ok(out.includes("['acme.wd5.myworkdayjobs.com', 'acme', 'External']"));

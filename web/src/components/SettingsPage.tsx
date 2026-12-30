@@ -134,7 +134,7 @@ function TitlesTab({ d }: { d: ReturnType<typeof useDraft<Titles>> }) {
                 <WordList label="Pass on titles with" hint="Saved, but marked passed. They show under Passed › Filtered." words={v.titleMustNot} onChange={(titleMustNot) => d.set({ titleMustNot })} />
                 <WordList label="Levels (optional)" hint="Empty keeps every level." words={v.levels} onChange={(levels) => d.set({ levels })} />
                 <WordList label="Locations (optional)" hint="Empty keeps every location." words={v.locations} onChange={(locations) => d.set({ locations })} />
-                <label className="settings-flag"><input type="checkbox" checked={v.dropHybrid} onChange={(e) => d.set({ dropHybrid: e.target.checked })} /> Pass on hybrid roles</label>
+                <label className="settings-flag"><input type="checkbox" checked={v.dropHybrid} onChange={(e) => d.set({ dropHybrid: e.target.checked })} /> Pass on hybrid and on-site roles</label>
             </section>
             <section className="card">
                 <label className="settings-h" htmlFor="try-title">Try a title</label>
