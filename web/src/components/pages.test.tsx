@@ -1319,6 +1319,15 @@ test('Draft follow-up walks send-to, draft, sent', async () => {
     expect(posts[2]).toEqual({ type: 'setNextStep', company: 'X Corp', applicationId: 'a1', text: 'Followed up', on: inWeek() });
 });
 
+test('Follow-up: a typed note goes with the draft request', async () => {
+    companies = [fuApp()];
+    wrap(<ApplicationsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Draft follow-up' }));
+    await userEvent.type(await screen.findByLabelText('Note for the draft (optional)'), ' Met Sam ');
+    await userEvent.click(await screen.findByRole('button', { name: 'Draft again' }));
+    expect(posts).toEqual([{ type: 'followup', company: 'X Corp', applicationId: 'a1', note: 'Met Sam' }]);
+});
+
 test('Draft follow-up shows Drafting while a followup run is active', async () => {
     status = [{ workflow: 'followup', title: 'followup X Corp | Staff Engineer', status: 'in_progress', startedAt: '2026-11-17T10:00:00Z', url: 'u' }];
     companies = [fuApp()];
