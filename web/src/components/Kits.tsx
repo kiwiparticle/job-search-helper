@@ -11,6 +11,8 @@ import { KIT_REVIEW, MARK_APPLIED, REOPEN_APPLICATION, kitAdd, kitRevise, kitRev
 import type { Ctx } from '../actions';
 import { CompanyLink } from './CompanyLink';
 import { Working } from './CompanyPage';
+import { NextStep } from './ApplicationsPage';
+import { FollowedUpButton } from './FollowUp';
 import { useWriteUp } from './JobPage';
 import { NewKitPopup, type Pending } from './NewKit';
 import { PostingLink, RichText } from '../text';
@@ -397,6 +399,7 @@ export function KitPage() {
                     {!applied && dropped && <p className="tag">Not pursuing</p>}
                     {!applied && !dropped && kit.readyAt && Object.values(savedAt).every((t) => !t || Date.parse(t) <= Date.parse(kit.readyAt!)) && <p className="tag solo" title="Every reviewer in the last review said it's ready to send.">Ready to send</p>}
                     {applied && <p className={`tag${applied.outcome === 'applied' ? ' applied' : ''}`}>{applied.outcome === 'applied' ? 'Applied' : `Applied, ${applied.outcome}`} <span>{applied.approx ? 'about ' : ''}{applied.appliedOn}</span></p>}
+                    {applied?.outcome === 'applied' && <p className="small"><NextStep app={applied} /></p>}
                     <p className="row kit-links">
                         {meta.postingId && <Link to={`/jobs/${meta.postingId}`}>Open job</Link>}
                         <PostingLink url={meta.url} text="Open posting" />
@@ -414,6 +417,7 @@ export function KitPage() {
                             : <Decide kind="skip" body={body} done={`Not pursuing ${meta.role}.`} title="Skip this kit's job. The kit stays, hidden on Kits behind a toggle.">Skip job</Decide>;
                     })()}
                     {ctx && !applied && <OpenAction def={MARK_APPLIED} ctx={ctx}>Mark applied</OpenAction>}
+                    {applied && company && <FollowedUpButton company={company} app={applied} />}
                     {ctx?.closedApplication && <OpenAction def={REOPEN_APPLICATION} ctx={ctx}>Reopen application</OpenAction>}
                     {ctx && <OpenAction def={KIT_REVIEW} ctx={ctx} onDone={started}>Get feedback + questions…</OpenAction>}
                 </div>

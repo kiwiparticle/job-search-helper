@@ -32,6 +32,8 @@ export type Application = {
     stageOn?: string;
     next?: { text: string; on?: string };
     sendTo?: string;
+    // UTC moments the owner followed up; useCompanies turns them into the reader's days.
+    followUps?: string[];
     reason?: string;
     seenGone?: string;
 };

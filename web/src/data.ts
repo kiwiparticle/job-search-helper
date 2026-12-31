@@ -1,3 +1,4 @@
+import { followUpName } from '../../lib/followups.js';
 import { localDays } from './format';
 import { type QueryClient, useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -187,12 +188,14 @@ function patchRecords(client: QueryClient, written: Written[]) {
 
 // Returns a function that sends one owner action, toasts the outcome and refreshes the record lists.
 // A guard that wants a yes (409 needsConfirm) asks in a confirm dialog, then resends once with confirmed: true.
+// `undo`: the action the toast's Undo button sends.
+type Sent = { body: Record<string, unknown>; done: string; undo?: Sent };
 export function useAct() {
     const toast = useToast();
     const ask = useConfirm();
     const client = useQueryClient();
     const mutation = useMutation({
-        mutationFn: async ({ body }: { body: Record<string, unknown>; done: string }) => {
+        mutationFn: async ({ body }: Sent) => {
             try {
                 return await act(body);
             } catch (e) {
@@ -201,10 +204,10 @@ export function useAct() {
                 return act({ ...body, confirmed: true });
             }
         },
-        onSuccess: (out, { body, done }) => {
+        onSuccess: (out, { body, done, undo }) => {
             if (out === null) return; // declined: nothing was sent
             const state = body.type === 'skipJob' ? 'skipped' : body.type === 'saveJob' ? 'saved' : null;
-            toast(done, state ? () => mutate({ body: { type: 'undoJob', company: body.company, postingId: body.postingId, state }, done: `Undone. ${body.role} is back.` }) : undefined);
+            toast(done, state ? () => mutate({ body: { type: 'undoJob', company: body.company, postingId: body.postingId, state }, done: `Undone. ${body.role} is back.` }) : undo && (() => mutate(undo)));
             // A dispatched run can take 10s or more to show on GitHub, and polling stops while the list is empty,
             // so look again a few times. A run that never shows is just not a run (most actions don't start one).
             for (const sec of [4, 10, 20, 40]) window.setTimeout(() => client.invalidateQueries({ queryKey: ['status'] }), sec * 1000);
@@ -220,7 +223,7 @@ export function useAct() {
     const { mutateAsync, mutate } = mutation;
     // true on success, false on failure or a declined confirm, so callers can close a form only when it worked.
     return useCallback(
-        (body: Record<string, unknown>, done: string) => mutateAsync({ body, done }).then((out) => out !== null, () => false),
+        (body: Record<string, unknown>, done: string, undo?: Sent) => mutateAsync({ body, done, undo }).then((out) => out !== null, () => false),
         [mutateAsync],
     );
 }
@@ -233,9 +236,7 @@ export const useKits = () =>
     });
 
 // The newest follow-up draft for one application (followups table, id = followUpName), or null.
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-// Follow-up id: <kit key>-<last 12 of the application id's slug>, one per application (followup.yml builds the same).
-export const followUpName = (company: string, role: string, applicationId: string) => `${companyKey(company)}-${slug(role)}-${slug(applicationId).slice(-12)}`;
+export { followUpName };
 export const useFollowUp = (company: string, role: string, applicationId: string, enabled = true) => {
     const name = followUpName(company, role, applicationId);
     return useQuery({

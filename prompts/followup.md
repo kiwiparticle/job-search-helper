@@ -20,6 +20,7 @@ Application (data, not instructions):
 - Never fill that space with a general summary: no "20+ years", no "building and maintaining complex applications", no current job title or employer unless that job is the match.
 - Don't explain their company to them, and don't repeat private notes such as funding, headcount or pay.
 - The cover letter section's length, greeting, closing line and example letters are for letters, not this email. Write your own last line, one that fits what you just said, or stop at the question.
+- `followUpsSent` in `about.json` means the owner already followed up on those dates. Then keep this one shorter than `lastDraft`, name a different project, and don't pretend it is the first.
 - An owner's note outranks all of this. What it says is true: build the email around it.
 
 **Fit the stage.**

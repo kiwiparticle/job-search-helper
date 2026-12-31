@@ -188,6 +188,7 @@ export const localDays = <T extends { applications?: Application[] }>(c: T): T =
         ...a,
         appliedOn: eventDay({ date: a.appliedOn, at: a.appliedAt }),
         ...(a.outcomeAt && { outcomeOn: localToday(new Date(a.outcomeAt)) }),
+        ...(a.followUps && { followUps: a.followUps.map((t) => localToday(new Date(t))) }),
         ...(a.stageAt && { stageOn: localToday(new Date(a.stageAt)) }),
     })),
 });

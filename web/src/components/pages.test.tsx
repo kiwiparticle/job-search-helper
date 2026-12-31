@@ -1303,7 +1303,6 @@ test('A failed kit run says so on the job, links the run, and reruns with pasted
 });
 
 const fuApp = (o = {}) => company({ applications: [{ id: 'a1', role: 'Staff Engineer', appliedOn: daysBefore(8), outcome: 'applied', ...o }] });
-const inWeek = () => { const d = new Date(); d.setDate(d.getDate() + 7); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 test('Draft follow-up walks send-to, draft, sent', async () => {
     companies = [fuApp()];
@@ -1316,7 +1315,43 @@ test('Draft follow-up walks send-to, draft, sent', async () => {
     await userEvent.click(screen.getByRole('button', { name: 'Draft again' }));
     expect(posts[1]).toEqual({ type: 'followup', company: 'X Corp', applicationId: 'a1' });
     await userEvent.click(screen.getByRole('button', { name: 'I sent it' }));
-    expect(posts[2]).toEqual({ type: 'setNextStep', company: 'X Corp', applicationId: 'a1', text: 'Followed up', on: inWeek() });
+    expect(posts[2]).toEqual({ type: 'followedUp', company: 'X Corp', applicationId: 'a1', day: daysBefore(0) });
+});
+
+test('Followed up on a card posts today, and Undo gives back the next step it cleared', async () => {
+    const next = { text: 'Email Dana', on: daysBefore(1) };
+    companies = [fuApp({ next })];
+    wrap(<ApplicationsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Followed up' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(posts).toEqual([
+        { type: 'followedUp', company: 'X Corp', applicationId: 'a1', day: daysBefore(0) },
+        { type: 'undoFollowedUp', company: 'X Corp', applicationId: 'a1', next },
+    ]));
+});
+
+test('followed up today: waiting, says so, and the button is gone', async () => {
+    companies = [fuApp({ followUps: [new Date().toISOString()] })];
+    wrap(<ApplicationsPage />);
+    expect(within(await screen.findByRole('region', { name: 'Waiting on them' })).getByText(/^Followed up /)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Followed up' })).toBeNull();
+});
+
+test('two follow-ups and a week of silence ask No response?, with a button that closes it', async () => {
+    companies = [fuApp({ appliedOn: daysBefore(30), followUps: [`${daysBefore(20)}T17:00:00Z`, `${daysBefore(8)}T17:00:00Z`] })];
+    wrap(<ApplicationsPage />);
+    expect(await screen.findByText('No response?')).toBeInTheDocument();
+    expect(screen.getByText(/^Followed up 2×, last /)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Draft follow-up' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'No response' }));
+    expect(posts).toEqual([{ type: 'setOutcome', company: 'X Corp', applicationId: 'a1', outcome: 'no response' }]);
+});
+
+test('the kit page marks its open application followed up', async () => {
+    companies = [company({ name: 'Acme', applications: [{ id: 'a1', role: 'Staff Engineer', postingId: 'pa1', appliedOn: daysBefore(9), outcome: 'applied' }] })];
+    wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
+    await userEvent.click(await screen.findByRole('button', { name: 'Followed up' }));
+    await waitFor(() => expect(posts).toEqual([{ type: 'followedUp', company: 'Acme', applicationId: 'a1', day: daysBefore(0) }]));
 });
 
 test('Follow-up: a typed note goes with the draft request', async () => {
@@ -1369,7 +1404,7 @@ test('Follow-up: with no draft the button reads Draft it', async () => {
     expect(await screen.findByRole('button', { name: 'Draft it' })).toBeInTheDocument();
 });
 
-test('Follow-up: Copy toasts Copied. and I sent it toasts the date', async () => {
+test('Follow-up: Copy toasts Copied. and I sent it says when it reminds', async () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn(async () => {}) } });
     companies = [fuApp()];
     wrap(<ApplicationsPage />);
@@ -1377,7 +1412,7 @@ test('Follow-up: Copy toasts Copied. and I sent it toasts the date', async () =>
     await userEvent.click(await screen.findByRole('button', { name: 'Copy' }));
     expect(await screen.findByText('Copied.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'I sent it' }));
-    expect(await screen.findByText(`Next follow-up set for ${inWeek()}.`)).toBeInTheDocument();
+    expect(await screen.findByText('X Corp: Followed up. Reminds you in a week.')).toBeInTheDocument();
 });
 
 test('Run status stays a pill when a run starts, and opens only on a click', async () => {

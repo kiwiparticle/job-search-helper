@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Application } from './model';
-import { kitStatus, needsFollowUp } from './pipeline';
+import { kitStatus, needsFollowUp, noReply } from './pipeline';
 
 const app = (a: Partial<Application> = {}): Application => ({ id: 'a1', role: 'R', appliedOn: '2026-11-14', outcome: 'applied', ...a });
 const today = '2026-11-21';
@@ -13,6 +13,16 @@ test('needsFollowUp: 7 days since applying with no next step', () => {
 test('needsFollowUp: a next-step date wins over the age', () => {
     expect(needsFollowUp(app({ stageOn: '2026-11-01', next: { text: 'Call', on: '2026-11-24' } }), today)).toBe(false);
     expect(needsFollowUp(app({ appliedOn: '2026-11-20', next: { text: 'Call', on: '2026-11-21' } }), today)).toBe(true);
+});
+
+test('a follow-up restarts the week; two unanswered ones ask No response, until the stage moves', () => {
+    expect(needsFollowUp(app({ appliedOn: '2026-11-01', followUps: ['2026-11-15'] }), today)).toBe(false);
+    expect(needsFollowUp(app({ appliedOn: '2026-11-01', followUps: ['2026-11-14'] }), today)).toBe(true);
+    const two = { appliedOn: '2026-10-20', followUps: ['2026-11-01', '2026-11-10'] };
+    expect(noReply(app({ ...two, followUps: ['2026-11-01'] }), today)).toBe(false);
+    expect(noReply(app(two), today)).toBe(true);
+    expect(noReply(app({ ...two, stage: 'screening', stageOn: '2026-11-12' }), today)).toBe(false);
+    expect(noReply(app({ ...two, next: { text: 'Call', on: '2026-11-20' } }), today)).toBe(false);
 });
 
 test('needsFollowUp: never for a closed application', () => {

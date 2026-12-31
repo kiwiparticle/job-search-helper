@@ -456,6 +456,26 @@ test('setStage sets, clears, and refuses closed or unknown stages', () => {
     throws(() => A.setStage(c, { applicationId: 'a1', stage: 'offer', today }), 409, /open/);
 });
 
+test('followedUp records the time, clears only a next step that was due, and undo puts both back', () => {
+    const due = { text: 'Email Dana', on: '2026-11-16' };
+    const c = co({ applications: [app({ next: due })] });
+    const a = c.applications[0], before = structuredClone(c);
+    // The owner's day is behind UTC in the evening: tomorrow's step stays.
+    A.followedUp(c, { applicationId: 'a1', day: '2026-11-15', today: '2026-11-16' });
+    assert.deepEqual(a.next, due);
+    A.followedUp(c, { applicationId: 'a1', day: '2026-11-16', today: '2026-11-16' });
+    assert.equal(a.next, undefined);
+    assert.equal(a.followUps.length, 2);
+    assert.match(a.followUps[0], /^\d{4}-\d\d-\d\dT/);
+    assert.equal(lastEvent(c).text, 'Followed up on Staff Engineer');
+    A.undoFollowedUp(c, { applicationId: 'a1', next: due, today });
+    A.undoFollowedUp(c, { applicationId: 'a1', today });
+    assert.deepEqual(c, before);
+    throws(() => A.undoFollowedUp(c, { applicationId: 'a1', today }), 409, /undo/);
+    A.setOutcome(c, { applicationId: 'a1', outcome: 'rejected', today });
+    throws(() => A.followedUp(c, { applicationId: 'a1', today }), 409, /open/);
+});
+
 test('setNextStep sets, clears, validates, logs nothing; closing clears stage fields', () => {
     const c = co({ applications: [app()] });
     A.setNextStep(c, { applicationId: 'a1', text: ' Recruiter call ', on: '2026-11-24', today });

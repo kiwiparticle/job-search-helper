@@ -677,6 +677,9 @@ test('stage actions: setStage and setNextStep go through the handler', async () 
     assert.equal((await act(gh, db, { type: 'setStage', company: 'Ostrander', applicationId: 'a1', stage: 'interviewing' }))[0], 200);
     assert.equal((await act(gh, db, { type: 'setNextStep', company: 'Ostrander', applicationId: 'a1', text: 'Onsite', on: '2026-12-01' }))[0], 200);
     assert.equal((await act(gh, db, { type: 'setStage', company: 'Ostrander', applicationId: 'a1', stage: 'hired' }))[0], 400);
+    assert.equal((await act(gh, db, { type: 'followedUp', company: 'Ostrander', applicationId: 'a1', day: '2026-11-16' }))[0], 200);
+    assert.equal((await stored(db, 'ostrander')).applications[0].followUps.length, 1);
+    assert.equal((await act(gh, db, { type: 'undoFollowedUp', company: 'Ostrander', applicationId: 'a1' }))[0], 200);
     const a = (await stored(db, 'ostrander')).applications[0];
     assert.deepEqual([a.stage, a.next], ['interviewing', { text: 'Onsite', on: '2026-12-01' }]);
 });

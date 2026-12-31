@@ -4,10 +4,10 @@ import { Link, useSearchParams } from 'react-router';
 import { useAct, useChecking, useCompanies, useFloor, usePostings } from '../data';
 import { belowFloor, dayText } from '../format';
 import type { Application, Company, Outcome, Posting } from '../model';
-import { daysBetween, localToday, needsFollowUp } from '../pipeline';
+import { daysBetween, localToday, needsFollowUp, noReply } from '../pipeline';
 import { PostingLink, Pay } from '../text';
 import { ActionButton } from '../toast';
-import { FollowUpButton } from './FollowUp';
+import { FollowedUpButton, followedUpText, FollowUpButton } from './FollowUp';
 import { CompanyLink } from './CompanyLink';
 import { InlineForm } from './CompanyPage';
 import { Button, Choice, Tip, Loading } from './ui';
@@ -144,11 +144,12 @@ function OutcomeTag({ app }: { app: Application }) {
     return <span className={app.outcome === 'rejected' ? 'tag tag-bad' : 'tag'}>{CLOSED.find(([o]) => o === app.outcome)?.[1]}</span>;
 }
 
-// The next step and its date (muted), then an amber Follow up? when one is due. The card and the job pane header show it.
+// The next step and its date (muted), the follow-ups sent, then an amber Follow up? when one is due (No response? after two). The card and the job pane header show it.
 export function NextStep({ app, today = localToday() }: { app: Application; today?: string }) {
     return <>
         {app.next && <>{app.next.text}{app.next.on && <span className="muted"> · {app.next.on}</span>} </>}
-        {needsFollowUp(app, today) && <span className="low nowrap">Follow up?</span>}
+        {app.followUps && <span className="muted">{app.next && '· '}{followedUpText(app)} </span>}
+        {needsFollowUp(app, today) && <span className="low nowrap">{noReply(app, today) ? 'No response?' : 'Follow up?'}</span>}
     </>;
 }
 
@@ -157,12 +158,15 @@ export function NextStep({ app, today = localToday() }: { app: Application; toda
 export function StageControls({ company, app, followUp }: { company: Company; app: Application; followUp?: { open: boolean; setOpen: (open: boolean) => void } }) {
     const act = useAct();
     const [editing, setEditing] = useState(false);
+    const closing = noReply(app, localToday());
     return (
         <>
             <Choice label={`Stage for ${app.role}`} value={app.stage ?? 'applied'} options={STAGES.map(([value, label]) => ({ value, label }))}
                 onChange={(v) => act({ type: 'setStage', company: company.name, applicationId: app.id, stage: v === 'applied' ? '' : v }, `${company.name}: ${STAGES.find(([s]) => s === v)?.[1]}.`)} />
             <Button type="button" title="The next thing to do on this application, with an optional date." aria-expanded={editing} onClick={() => setEditing(true)}>Next step</Button>
-            <FollowUpButton company={company} app={app} button={needsFollowUp(app, localToday())} open={followUp?.open} onOpenChange={followUp?.setOpen} />
+            {closing && <ActionButton title="Record that the company never replied. This closes the application." className="primary" action={() => act({ type: 'setOutcome', company: company.name, applicationId: app.id, outcome: 'no response' }, `${company.name}: No response.`)}>No response</ActionButton>}
+            <FollowedUpButton company={company} app={app} />
+            <FollowUpButton company={company} app={app} button={needsFollowUp(app, localToday()) && !closing} open={followUp?.open} onOpenChange={followUp?.setOpen} />
             {editing && <InlineForm title="Next step" onClose={() => setEditing(false)} initial={{ text: app.next?.text ?? '', on: app.next?.on ?? '' }}
                 fields={[{ name: 'text', label: 'Next step (empty clears it)' }, { name: 'on', label: 'By when', type: 'date' }]}
                 check={(v) => (v.on && !v.text ? 'Write the next step for that date, or clear the date.' : '')}
