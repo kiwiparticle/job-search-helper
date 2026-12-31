@@ -12,6 +12,7 @@ import type { Ctx } from '../actions';
 import { CompanyLink } from './CompanyLink';
 import { Working } from './CompanyPage';
 import { useWriteUp } from './JobPage';
+import { NewKitPopup, type Pending } from './NewKit';
 import { PostingLink, RichText } from '../text';
 import { ActionButton, useAction, useToast } from '../toast';
 import { LinkRow } from './Tags';
@@ -94,65 +95,6 @@ const notPursuing = (companies: Company[], meta: Meta) => companyOf(companies, m
     || (Boolean(meta.postingId) && companyOf(companies, meta)?.jobs?.[meta.postingId!]?.state === 'skipped');
 const who = (m?: string) => (m === 'codex' ? 'Codex' : 'Claude');
 
-type Pending = { company: string; role: string };
-const EMPTY = { company: '', role: '', url: '', posting_text: '', drafter: 'claude', note: '' };
-
-function NewKitForm({ onStarted }: { onStarted: (kit: Pending) => void }) {
-    const [params, setParams] = useSearchParams();
-    const toast = useToast();
-    const act = useAct();
-    const { busy, run } = useAction();
-    const id = useId();
-    const [f, setF] = useState({ company: params.get('company') ?? '', role: params.get('role') ?? '', url: params.get('url') ?? '', posting_text: '', drafter: 'claude', note: '' });
-    const [pieces, setPieces] = useState(['resume']);
-    // Kits run on Claude and Codex only. One turned off drops out, and the other drafts with no critique.
-    const { allowed } = useModels();
-    const drafters = [['claude', 'Claude', 'codex', 'Codex'], ['codex', 'Codex', 'claude', 'Claude']].filter(([m]) => allowed(m))
-        .map(([m, name, other, otherName]) => ({ value: m, label: allowed(other) ? `${name} drafts, ${otherName} reviews` : `${name} drafts, no review` }));
-    const drafter = drafters.some((d) => d.value === f.drafter) ? f.drafter : drafters[0]?.value ?? 'claude';
-    const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-    const toggle = (p: string) => setPieces((x) => (x.includes(p) ? x.filter((y) => y !== p) : [...x, p]));
-    const submit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!pieces.length) { toast('Pick at least one piece.'); return; }
-        if (!f.url && !f.posting_text.trim()) { toast('Add the posting link or paste its text.'); return; }
-        const body = { type: 'kit', company: f.company.trim(), role: f.role.trim(), url: f.url.trim(), posting_text: f.posting_text.trim(), pieces: pieces.join(','), drafter, note: f.note.trim() };
-        // A kit started from a job carries its posting id; one started here has none and saves no job.
-        const postingId = params.get('postingId');
-        let started = false;
-        await run(async () => { started = await act({ ...body, ...(postingId && { postingId }) }, 'Kit started. Progress shows at the top.'); });
-        if (!started) return;
-        onStarted({ company: body.company, role: body.role });
-        // Empty for the next kit; the job it came from (company, role, postingId) leaves the URL too.
-        setF(EMPTY);
-        setPieces(['resume']);
-        setParams({}, { replace: true });
-    };
-    const field = (k: keyof typeof f, label: string, el: React.ReactElement) => <label htmlFor={`${id}-${k}`}>{label}{el}</label>;
-    return (
-        <form className="form" onSubmit={submit}>
-            <h2>New application kit</h2>
-            {field('company', 'Company', <input id={`${id}-company`} required value={f.company} onChange={set('company')} />)}
-            {field('role', 'Role', <input id={`${id}-role`} required value={f.role} onChange={set('role')} />)}
-            {field('url', 'Posting link', <input id={`${id}-url`} type="url" value={f.url} onChange={set('url')} />)}
-            {field('posting_text', 'Or paste the posting, if the link needs a login', <textarea id={`${id}-posting_text`} rows={5} value={f.posting_text} onChange={set('posting_text')} />)}
-            <fieldset>
-                <legend>Pieces</legend>
-                <div className="row">
-                    {([['resume', 'Resume'], ['cover-letter', 'Cover letter'], ['answers', 'Form answers']] as const).map(([v, label]) => (
-                        <Check key={v} checked={pieces.includes(v)} onChange={() => toggle(v)}>{label}</Check>
-                    ))}
-                </div>
-            </fieldset>
-            {field('drafter', 'Who drafts', (
-                <Choice label="Who drafts" value={drafter} onChange={(v) => setF({ ...f, drafter: v })} options={drafters} />
-            ))}
-            {field('note', 'Note for the drafter (optional)', <textarea id={`${id}-note`} rows={2} value={f.note} onChange={set('note')} />)}
-            <div><Button title="Draft a resume and cover letter for this job. One model writes, the other critiques." type="submit" className="primary" disabled={busy} aria-busy={busy || undefined}>Make application kit</Button></div>
-        </form>
-    );
-}
-
 // Reloads the page's data when the runs it cares about end, even while other runs keep going.
 const KIT_RUN = /^(kit|review|revise|piece) /;
 function useKitStatus(load: () => void, matches: (title: string) => boolean) {
@@ -194,8 +136,7 @@ export function KitsPage() {
     useEffect(() => { load(); }, [load]);
     const { started } = useKitStatus(load, (t) => KIT_RUN.test(t));
     const [params, setParams] = useSearchParams();
-    // The form opens itself when a job sent its company and role here; otherwise it waits behind New kit.
-    const [formOpen, setFormOpen] = useState(params.has('company'));
+    const [formOpen, setFormOpen] = useState(false);
     const sort = params.get('sort') === 'created' ? 'created' : 'updated';
     const setSort = (to: string) => setParams((p) => { if (to === 'updated') p.delete('sort'); else p.set('sort', to); return p; }, { replace: true });
     // Kits started from this page show at once; each goes when its folder turns up in the list.
@@ -218,7 +159,7 @@ export function KitsPage() {
         <main className="page">
             <header className="top">
                 <h1>Application kits</h1>
-                {!formOpen && <Button className="primary" onClick={() => setFormOpen(true)}>New kit</Button>}
+                <Button className="primary" onClick={() => setFormOpen(true)}>New kit</Button>
             </header>
             {!kits ? <p className="sub">{failed ? `Couldn't load the kits. ${failed}` : 'Loading…'}</p>
                 : kits.length || waiting.length
@@ -254,7 +195,7 @@ export function KitsPage() {
                     )
                     : <p className="empty">No kits yet. Start one with New kit or from a job.</p>}
             {dropped > 0 && <Button className="link link-action" onClick={() => setShowDropped((x) => !x)}>{showDropped ? 'Hide' : 'Show'} {dropped} not pursuing</Button>}
-            {formOpen && <NewKitForm onStarted={(kit) => { setPending((x) => [kit, ...x]); setFormOpen(false); started(); }} />}
+            <NewKitPopup open={formOpen} onOpenChange={setFormOpen} onStarted={(kit) => { setPending((x) => [kit, ...x]); started(); }} />
         </main>
     );
 }

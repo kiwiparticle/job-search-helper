@@ -16,6 +16,7 @@ import { ActionsMenu } from './Actions';
 import { ApplyButton, RetryKitButton, useKitStatus } from './ApplyButton';
 import { OpenAction } from './OpenAction';
 import { MARK_APPLIED } from '../actions';
+import { NewKitPopup } from './NewKit';
 import type { Application, Check, Company, JobEntry, Posting, RunLead, Verdict } from '../model';
 import { ExtLink, RichText } from '../text';
 import { safeHref } from '../../../lib/safe.js';
@@ -109,7 +110,7 @@ export function JobActions({ company, job, review }: { company: Company; job: Jo
     const app = applicationFor(company, job);
     const ctx = { company: company.name, role: job.role, url: job.url, postingId: job.id, leadKey: job.leadKey, ...(app && app.outcome !== 'applied' && { closedApplication: app.id }) };
     const body = { company: company.name, postingId: job.id, leadKey: job.leadKey, role: job.role, url: job.url };
-    const kit = new URLSearchParams({ company: company.name, role: job.role, postingId: job.id, ...(job.url && { url: job.url }) });
+    const [kitOpen, setKitOpen] = useState(false);
     const state = company.jobs[job.id]?.state;
     // An application for this posting, or an open one for the same role (the same rule as the New queue).
     const { data: postings = [] } = usePostings();
@@ -137,8 +138,12 @@ export function JobActions({ company, job, review }: { company: Company; job: Jo
             )}
             <Decide kind="skip" body={body} done={skipDone(company, job, postings)} title="Hide this one role. The company stays tracked." hotkey="s">Skip this role</Decide>
             <ActionsMenu item="job" ctx={ctx} omit={[...(review ? ['reviewJob'] : []), ...(applying ? ['markApplied'] : [])]}>
-                <Tip text="Draft a resume and cover letter for this job. One model writes, the other critiques."><Menu.Item className="menu-item" render={<Link to={`/kits?${kit}`} />}>Make application kit</Menu.Item></Tip>
+                {/* Making a second kit is refused, so a job that has one opens it. */}
+                {status.state === 'ready' ? <Menu.Item className="menu-item" render={<Link to={`/kits/${status.kit}`} />}>Open kit</Menu.Item>
+                    : status.state === 'drafting' ? <Menu.Item className="menu-item" disabled>Drafting kit…</Menu.Item>
+                    : <Tip text="Draft a resume and cover letter for this job. One model writes, the other critiques."><Menu.Item className="menu-item" onClick={() => setKitOpen(true)}>Make application kit…</Menu.Item></Tip>}
             </ActionsMenu>
+            <NewKitPopup open={kitOpen} onOpenChange={setKitOpen} job={{ company: company.name, role: job.role, url: job.url, postingId: job.id }} />
         </div>
     );
 }

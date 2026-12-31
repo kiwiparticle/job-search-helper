@@ -318,7 +318,7 @@ test('the job Actions menu lists Review, Mark applied, kit, Rule out last; two q
     wrap(<JobPanel company={company()} posting={posting()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Actions ▾' }));
     const names = (await screen.findAllByRole('menuitem')).map((m) => m.textContent);
-    expect(names).toEqual(['Review…', 'Mark applied', 'Edit posting link…', 'Make application kit', 'Rule out company…']);
+    expect(names).toEqual(['Review…', 'Mark applied', 'Edit posting link…', 'Make application kit…', 'Rule out company…']);
     await userEvent.dblClick(screen.getByRole('menuitem', { name: 'Mark applied' }));
     await waitFor(() => expect(posts).toHaveLength(1));
 });
@@ -577,18 +577,51 @@ test('the card menu sends setOutcome and deleteApplication; Delete confirms thro
     ]);
 });
 
-test('a started kit empties the form and shows a Starting row', async () => {
-    wrap(<Routes><Route path="/kits" element={<KitsPage />} /></Routes>, '/kits?company=Beta&role=Lead&url=https%3A%2F%2Fb.example%2Fj&postingId=pb1');
-    expect(await screen.findByLabelText('Company')).toHaveValue('Beta');
-    await userEvent.click(screen.getByRole('button', { name: 'Make application kit' }));
-    // The form closes once the kit starts; New kit reopens it empty.
+test('New kit opens a popup; a started kit closes it, shows a Starting row, and the next one opens empty', async () => {
+    wrap(<Routes><Route path="/kits" element={<KitsPage />} /></Routes>, '/kits');
+    await userEvent.click(await screen.findByRole('button', { name: 'New kit' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New application kit' });
+    await userEvent.type(within(dialog).getByLabelText('Company'), 'Beta');
+    await userEvent.type(within(dialog).getByLabelText('Role'), 'Lead');
+    await userEvent.type(within(dialog).getByLabelText('Posting link'), 'https://b.example/j');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start kit' }));
     await waitFor(() => expect(screen.queryByLabelText('Company')).toBeNull());
-    expect(posts[0]).toMatchObject({ type: 'kit', company: 'Beta', role: 'Lead', postingId: 'pb1' });
+    expect(posts[0]).toMatchObject({ type: 'kit', company: 'Beta', role: 'Lead', url: 'https://b.example/j', pieces: 'resume' });
+    expect(posts[0]).not.toHaveProperty('postingId');
     expect(screen.getByText('Starting…')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'New kit' }));
-    expect(screen.getByLabelText('Company')).toHaveValue('');
-    expect(screen.getByLabelText('Posting link')).toHaveValue('');
-    expect(screen.getByText('Beta')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'New kit' }));
+    expect(await screen.findByLabelText('Company')).toHaveValue('');
+});
+
+const openKitPopup = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Actions ▾' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Make application kit…' }));
+    return screen.findByRole('dialog', { name: 'Application kit: Staff Engineer' });
+};
+
+test('Make application kit on a job opens a popup that knows the job and sends its posting id, not applying', async () => {
+    wrap(<JobPanel company={company()} posting={posting()} />);
+    const dialog = await openKitPopup();
+    expect(within(dialog).queryByLabelText('Company')).toBeNull();
+    expect(within(dialog).queryByLabelText('Posting text')).toBeNull();
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /Cover letter/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start kit' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Application kit/ })).toBeNull());
+    expect(posts).toEqual([{ type: 'kit', company: 'X Corp', role: 'Staff Engineer', url: 'https://x.example/1', postingId: 'p1', posting_text: '', pieces: 'resume,cover-letter', drafter: 'claude', note: '' }]);
+});
+
+test('a job with no link asks for the posting text up front', async () => {
+    wrap(<JobPanel company={company()} posting={posting({ url: undefined })} />);
+    const dialog = await openKitPopup();
+    expect(within(dialog).getByLabelText(/Paste the posting/)).toBeInTheDocument();
+});
+
+test('a job that already has a kit offers Open kit in the menu instead', async () => {
+    wrap(<JobPanel company={company({ name: 'Acme' })} posting={posting({ id: 'pa1' })} />);
+    await screen.findByRole('link', { name: 'Open kit' });
+    await userEvent.click(screen.getByRole('button', { name: 'Actions ▾' }));
+    expect(await screen.findByRole('menuitem', { name: 'Open kit' })).toHaveAttribute('href', '/kits/acme-staff');
+    expect(screen.queryByRole('menuitem', { name: /Make application kit/ })).toBeNull();
 });
 
 test('the kit list shows created and updated dates, newest update first; Created re-sorts', async () => {
@@ -972,7 +1005,7 @@ test('Review… on the job page puts focus inside the dialog', async () => {
 test('a job without a posting link has no Review… item, and the legacy items stay in the Actions menu', async () => {
     wrap(<JobPanel company={company()} posting={posting({ url: '' })} />);
     await userEvent.click(screen.getByRole('button', { name: 'Actions ▾' }));
-    expect(await screen.findByRole('menuitem', { name: 'Make application kit' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'Make application kit…' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Rule out company…' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Review…' })).toBeNull();
 });

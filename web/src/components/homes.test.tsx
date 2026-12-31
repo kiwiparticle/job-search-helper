@@ -199,7 +199,7 @@ test('New lead rows hold no buttons; the detail pane has every action', async ()
     await userEvent.click(screen.getByRole('button', { name: 'Rule out company' }));
     await waitFor(() => expect(posts).toHaveLength(4));
     await userEvent.click(within(detail).getByRole('button', { name: 'Actions ▾' }));
-    expect(await screen.findByRole('menuitem', { name: 'Make application kit' })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: 'Make application kit…' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Open in its own tab' })).toBeNull();
     const own = within(detail).getByRole('link', { name: 'Lead Role' });
     expect(own).toHaveAttribute('href', '#/jobs/l1');
