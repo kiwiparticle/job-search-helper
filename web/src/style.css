@@ -871,7 +871,7 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 .followup-pop { width: min(560px, calc(100vw - 32px)); }
 .followup-to .row { justify-content: flex-start; }
 .followup-draft { white-space: pre-wrap; margin: var(--s3) 0; padding: var(--s3); background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; font: inherit; max-height: 40vh; overflow: auto; }
-.followup-actions { gap: var(--s2); }
+.followup-actions { gap: var(--s2); margin-top: var(--s3); }
 
 /* Settings */
 .settings .tab-panel > p { margin: 0; color: var(--ink-2); }
