@@ -22,7 +22,7 @@ Then read these sections of `{{INSTRUCTIONS_FILE}}` (they are the owner's rules;
 
 **Specialist and institutional titles.** Judge the work, not the title. Keep Programmer/Analyst, Software Designer, Research Software Engineer, Creative Technologist and similar roles when software work is plausible. Keep learnable stack gaps and off-stack concerns for full assessment. A title mentioning controls, manufacturing, science or analysis can still be software. Unknown duties, remote eligibility or pay are reasons to keep.
 
-**Fit** uses the current shared rubric. Unknowns never lower fit. Give a fit for every role; a documented hard failure scores 1.
+**Fit** uses the current shared rubric. Unknowns never lower fit, but a score the rubric says needs proof stays out of reach without it. Give a fit for every role; a documented hard failure scores 1.
 {{PROFILE_FIT_RUBRIC}}
 {{PROFILE_TIE_BREAK}}
 

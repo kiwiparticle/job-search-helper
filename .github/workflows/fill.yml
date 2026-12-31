@@ -117,7 +117,7 @@ jobs:
       !cancelled() && vars.JOB_SEARCH_ENABLED == 'true' && (needs.prepare.result == 'success' && needs.model.result == 'success')
     runs-on: self-hosted
     timeout-minutes: 15
-    permissions: { contents: read }
+    permissions: { contents: read, actions: write }
     env:
       GIT_CONFIG_COUNT: '2'
       GIT_CONFIG_KEY_0: core.hooksPath
@@ -148,7 +148,8 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: node bin/run-files.js get fill-out "$RUNNER_TEMP/raw"
-      - name: Save facts
+      - id: s
+        name: Save facts
         env:
           FILL_AT: ${{ inputs.at }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -158,4 +159,12 @@ jobs:
           # Named files only from the model's artifact, then the trusted context.json last so it cannot be overwritten.
           /usr/bin/env -i /bin/bash bin/collect-output.sh "$RUNNER_TEMP/raw" "$RUNNER_TEMP/fin" facts.json status.txt || true
           cp "$RUNNER_TEMP/ctx/context.json" "$RUNNER_TEMP/fin/context.json"
-          node bin/fill-finish.js "$RUNNER_TEMP/fin"
+          node bin/fill-finish.js "$RUNNER_TEMP/fin" >> "$GITHUB_OUTPUT"
+      # New culture or stability facts can change the fit. Re-check finds the jobs by `filledAt`, so when several
+      # lookups finish together and GitHub keeps only the newest waiting run, that one covers them all.
+      - name: Re-check its jobs
+        if: steps.s.outputs.rescore == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run rescore.yml -f scope=filled

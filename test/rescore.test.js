@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pickCompanies, pickJobs, cleanRescore, applyRescore, applyFingerprint, finishRescore, prepareRescore } from '../lib/rescore.js';
@@ -250,4 +250,26 @@ test('finishRescore never makes a hybrid or closed near miss a lead', async () =
     assert.deepEqual(ps.map(is), [['pass', false, 5, 'role is hybrid', 'yes'], ['lead', true, 5, undefined, 'yes'], ['pass', false, 5, undefined, 'no']]);
     const texts = (await loadSome(db, 'companies', ['a'])).get('a').record.events.map((e) => e.text);
     assert.deepEqual(texts, ['Re-check: Engineer 1: fit 3→5, not a lead: role is hybrid', 'Re-check: Engineer 2: fit 3→5, now a lead', 'Re-check: Engineer 3: fit 3→5, not a lead: posting is down']);
+});
+
+test('pickJobs filled takes only jobs scored before a lookup added company info', () => {
+    const cs = [co('a', { filledAt: '2026-12-30T01:57:00.000Z' }), co('b')];
+    const lead = (id, over) => post(id, { wasLead: true, ...over });
+    const ps = [lead('old', { rescore: { at: '2026-12-29T23:39:38Z' } }), lead('never'), lead('fresh', { rescore: { at: '2026-12-30T02:00:00Z' } }), lead('nofill', { companyKey: 'b' })];
+    assert.deepEqual(pickJobs(cs, ps, { filled: true }).jobs.map((j) => j.postingId).sort(), ['never', 'old']);
+});
+
+test('the model sees travel, the earlier pass reason and company facts', async () => {
+    const { db, dir, repo } = await seed();
+    const a = (await loadSome(db, 'companies', ['a'])).get('a');
+    const p1 = (await loadSome(db, 'postings', ['p1'])).get('p1');
+    await writeRows(db, { companies: [{ id: 'a', version: a.version, record: { ...a.record, facts: 'Java and Oracle.' } }],
+        postings: [{ id: 'p1', version: p1.version, record: { ...p1.record, travel: 'quarterly offsites' } }],
+        passReasons: [{ postingId: 'p1', run: 'r', reason: 'Java-primary', at: 'T0' }] });
+    await prepareRescore(db, dir, repo);
+    const ctx = JSON.parse(readFileSync(join(dir, 'context.json'), 'utf8'));
+    const p = (id) => ctx.jobs.find((j) => j.postingId === id).posting;
+    assert.deepEqual([p('p1').travel, p('p1').passReason], ['quarterly offsites', 'Java-primary']);
+    assert.ok(!('travel' in p('p2')) && !('passReason' in p('p2')));
+    assert.equal(ctx.companies[0].facts, 'Java and Oracle.');
 });

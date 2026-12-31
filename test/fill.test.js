@@ -117,3 +117,13 @@ test('an unscored fingerprint counts as empty; a scored one or Pace fail stays',
         assert.equal((await t.read()).fingerprint, want, had);
     }
 });
+
+test('new culture asks for a re-check once; a website alone does not', async () => {
+    const t = await setup({ culture: 'Glassdoor gives it 2.7 out of 5 from 119 reviews.' });
+    assert.equal(await finishFill(t.db, t.dir, { ...run, now: 'N1' }), true);
+    assert.equal((await t.read()).filledAt, 'N1');
+    assert.equal(await finishFill(t.db, t.dir, { ...run, now: 'N2' }), false);
+    const w = await setup({ website: 'https://quillfeather.co' });
+    assert.equal(await finishFill(w.db, w.dir, run), false);
+    assert.equal((await w.read()).filledAt, undefined);
+});
