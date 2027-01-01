@@ -166,6 +166,7 @@ jobs:
         env:
           RESCORE_AT: ${{ needs.prepare.outputs.at }}
           MODEL: ${{ needs.prepare.outputs.model }}
+          REVIEWS_FILE: ${{ runner.temp }}/reviews.json
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
@@ -182,3 +183,10 @@ jobs:
           SCOPE: ${{ inputs.scope }}
         run: |
           gh workflow run rescore.yml -f scope="$SCOPE" -f since="$SINCE" -f batches="$((BATCHES - 1))"
+      # Last, so a failed start never holds up the next batch.
+      - name: Review new leads that have no write-up
+        if: "!cancelled() && steps.s.outputs.reviews == '1'"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node bin/review-promoted.js "$RUNNER_TEMP/reviews.json"

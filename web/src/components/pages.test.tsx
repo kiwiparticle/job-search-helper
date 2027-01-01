@@ -1272,6 +1272,19 @@ test('the Job tab lists earlier reviews, each opening its full write-up', async 
     expect(await within(earlier).findByText('for older')).toBeInTheDocument();
 });
 
+test('the Job tab shows an older full write-up when the newest run has only a short one, and says which run', async () => {
+    const lead = { key: 'k', company: 'X Corp', role: 'Staff Engineer', foundBy: 'claude' };
+    report = (p: string) => (p.includes('r2')
+        ? { leads: [], nearMisses: [{ ...lead, overview: '', opinions: { claude: { verdict: 'Near miss', note: 'Too big' } } }] }
+        : { leads: [{ ...lead, overview: 'Build the canvas.' }] });
+    wrap(<JobPanel company={company()} posting={posting({ firstRun: 'r1', lastRun: 'r2', runs: ['r1', 'r2'] })} />);
+    expect(await screen.findByText('Build the canvas.')).toBeInTheDocument();
+    expect(screen.getByText(/Later runs have no full write-up/)).toHaveTextContent('Written in run r1');
+    const others = screen.getByRole('region', { name: 'Other reviews' });
+    await userEvent.click(within(others).getByRole('button', { name: 'Run r2' }));
+    expect(await within(others).findByText('Too big')).toBeInTheDocument();
+});
+
 test('An applying job shows Mark applied and the kit status, not Apply or Save', async () => {
     const entry = { state: 'applying' as const, role: 'Staff Engineer', leadKey: 'k', at: '2026-11-22' };
     const co = company({ name: 'Acme', jobs: { pa1: entry } });

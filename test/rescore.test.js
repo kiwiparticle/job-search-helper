@@ -252,6 +252,22 @@ test('finishRescore never makes a hybrid or closed near miss a lead', async () =
     assert.deepEqual(texts, ['Re-check: Engineer 1: fit 3→5, not a lead: role is hybrid', 'Re-check: Engineer 2: fit 3→5, now a lead', 'Re-check: Engineer 3: fit 3→5, not a lead: posting is down']);
 });
 
+test('finishRescore names the new leads no run wrote up in full', async () => {
+    const db = await sqliteD1();
+    await applySchema(db);
+    const near = (id, over) => post(id, { role: `Engineer ${id}`, modelSays: 'pass', wasLead: false, fit: 3, ...over });
+    const ps = [near('bare'), near('written'), near('nolink', { url: '' }), near('low')];
+    await writeRows(db, { companies: [{ id: 'a', version: null, record: co('a') }], postings: ps.map((record) => ({ id: record.id, version: null, record })) });
+    const dir = mkdtempSync(join(tmpdir(), 'rescore-'));
+    writeFileSync(join(dir, 'context.json'), JSON.stringify({ jobs: ps.map((p) => ({ postingId: p.id, companyKey: 'a' })), companies: [{ key: 'a' }], wide: true, left: 0 }));
+    writeFileSync(join(dir, 'status.txt'), 'ok');
+    writeFileSync(join(dir, 'rescore.json'), JSON.stringify({ jobs: ps.map((p) => ({ postingId: p.id, fit: p.id === 'low' ? 3 : 4, why: 'w' })), companies: [] }));
+    const r = await finishRescore(db, dir, dir, { at: 'T1', model: 'claude', writtenUp: async (p) => p.id === 'written' });
+    assert.equal(r.promoted, 3);
+    assert.deepEqual(r.toReview, [{ company: 'a', role: 'Engineer bare', url: 'https://x.com/bare' }]);
+    assert.match(r.summary, / · 3 now leads · 1 to review$/);
+});
+
 test('pickJobs filled takes only jobs scored before a lookup added company info', () => {
     const cs = [co('a', { filledAt: '2026-12-30T01:57:00.000Z' }), co('b')];
     const lead = (id, over) => post(id, { wasLead: true, ...over });

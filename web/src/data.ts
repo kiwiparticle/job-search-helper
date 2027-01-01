@@ -1,3 +1,4 @@
+import { findWriteUp, isSweepRun, reviewRuns } from '../../lib/writeUp.js';
 import { followUpName } from '../../lib/followups.js';
 import { localDays } from './format';
 import { type QueryClient, useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,7 +9,7 @@ import { act, dataUrl, getJson, getText, NeedsConfirm } from './api';
 import { cleanSchedule } from '../../lib/schedule.js';
 import { companyKey } from '../../lib/keys.js';
 import { worthAnotherLook } from '../../lib/passedReview.js';
-import type { Company, RecoveryProgressState, HistoryLine, Job, KitMeta, NewItem, Posting, Report, RunSummary, SavedGroup, SupplementEntry, Unfiled } from './model';
+import type { Company, RecoveryProgressState, HistoryLine, Job, KitMeta, NewItem, Posting, Report, RunLead, RunSummary, SavedGroup, SupplementEntry, Unfiled } from './model';
 import { useConfirm, useToast } from './toast';
 import { PIECE_NAME, type KitPiece } from './actions';
 
@@ -117,11 +118,20 @@ export const useRuns = () =>
         },
     });
 
-// Board sweeps stamp postings with a run id but write no report.
-export const isSweepRun = (run?: string) => Boolean(run?.includes('-sweep-'));
+const reportQuery = (run: string | undefined) => ({ queryKey: ['report', run], queryFn: () => (isSweepRun(run) ? null : getJson<Report>(`runs/${run}/report.json`)) });
+export const useReport = (run: string | undefined) => useQuery({ ...reportQuery(run), enabled: Boolean(run) });
 
-export const useReport = (run: string | undefined) =>
-    useQuery({ queryKey: ['report', run], queryFn: () => (isSweepRun(run) ? null : getJson<Report>(`runs/${run}/report.json`)), enabled: Boolean(run) });
+// The job's write-up and the run it came from (lib/writeUp.js). Older reports load only when the newest has no full one.
+export function useReportWriteUp(posting?: Posting) {
+    const client = useQueryClient();
+    const runs = reviewRuns(posting);
+    return useQuery({
+        queryKey: ['write-up', posting?.leadKey, posting?.url, ...runs],
+        queryFn: (): Promise<{ lead: RunLead | null; run: string | null; newest: Report | null }> =>
+            findWriteUp(posting, (run: string) => client.fetchQuery(reportQuery(run)).catch(() => null)),
+        enabled: runs.length > 0,
+    });
+}
 
 // Each searcher's own write-up (runs/<run>/<model>/report.md), which report.json leaves out. A missing file is skipped.
 export const useWriteups = (run: string, models: string[]) =>

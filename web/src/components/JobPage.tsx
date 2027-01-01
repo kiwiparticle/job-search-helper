@@ -1,13 +1,14 @@
 import { Menu } from '@base-ui/react/menu';
 import { CompanyLink } from './CompanyLink';
 import { Link, useParams } from 'react-router';
+import { findLead, isSweepRun, reviewRuns } from '../../../lib/writeUp.js';
 import { recoveredWriteUp } from '../../../lib/recoveredWriteUp.js';
 import { ASSESSMENT_LISTS } from '../../../lib/assessment.js';
 import { applicationFor, appliedTo, companyOf, jobEntry } from '../../../lib/tags.js';
 import { NextStep, StageControls } from './ApplicationsPage';
 import { companyAge, fingerprintText } from '../format';
 import { mergedChecks, Scorecard } from './Scorecard';
-import { isSweepRun, useAct, useCompanies, useKits, usePassReasons, usePostings, useReport } from '../data';
+import { useAct, useCompanies, useKits, usePassReasons, usePostings, useReport, useReportWriteUp } from '../data';
 import { nowPass } from '../../../lib/newQueue.js';
 import { FlagButton } from './FlagButton';
 import { Decide, skipDone } from './Decide';
@@ -148,20 +149,12 @@ export function JobActions({ company, job, review }: { company: Company; job: Jo
     );
 }
 
-// A passed job's write-up sits under nearMisses, a lead's under leads.
-const findLead = (report: { leads?: RunLead[]; nearMisses?: RunLead[] } | null | undefined, key?: string) =>
-    [...(report?.leads ?? []), ...(report?.nearMisses ?? [])].find((l) => l.key === key);
-
-// The write-up lives in the run's report, so it loads on its own and is found by lead key.
-// A sweep rewrites lastRun but writes no report, so read the newest search run.
-const writeUpRun = (posting?: Posting) => posting && [posting.lastRun, ...(posting.runs ?? []).toReversed(), posting.firstRun].find((r) => r && !isSweepRun(r));
-
+// `run` is the run whose report the write-up came from; a recovery's own write-up has none.
 export function useWriteUp(posting?: Posting) {
-    const run = writeUpRun(posting);
-    const { data: report, isPending, isError } = useReport(run);
+    const { data, isPending } = useReportWriteUp(posting);
+    const recovery = recoveredWriteUp(posting, data?.newest) as RunLead | null;
     // No run yet (a job the owner added): the query is disabled and would read as pending forever.
-    const recovery = recoveredWriteUp(posting, report) as RunLead | null;
-    return { pending: !recovery && Boolean(run) && isPending, lead: recovery ?? (isError ? undefined : findLead(report, posting?.leadKey)) };
+    return { pending: !recovery && reviewRuns(posting).length > 0 && isPending, lead: recovery ?? data?.lead ?? undefined, run: recovery ? null : data?.run ?? null };
 }
 
 function Verdicts({ lead }: { lead: RunLead }) {
@@ -181,14 +174,13 @@ function Verdicts({ lead }: { lead: RunLead }) {
     );
 }
 
-// Runs before the one shown that may hold a write-up of this job, newest first.
-const earlierRuns = (posting: Posting) => [...new Set([posting.firstRun, ...(posting.runs ?? [])])]
-    .filter((r): r is string => Boolean(r) && r !== writeUpRun(posting) && !isSweepRun(r!)).toReversed();
+// The runs before the newest, newest first.
+const earlierRuns = (posting: Posting): string[] => reviewRuns(posting).slice(1);
 
 // One earlier review, in full. The fold mounts it, and so loads its report, only when opened.
-function EarlierReview({ run, leadKey }: { run: string; leadKey: string }) {
+function EarlierReview({ run, posting }: { run: string; posting: Posting }) {
     const { data: report, isPending } = useReport(run);
-    const lead = findLead(report, leadKey);
+    const lead = findLead(report, posting) as RunLead | undefined;
     return isPending ? <p className="muted small">Loading…</p> : lead ? <WriteUp lead={lead} /> : <p className="muted small">No write-up saved in this run.</p>;
 }
 
@@ -222,17 +214,21 @@ function WriteUp({ lead }: { lead: RunLead }) {
     );
 }
 
-function JobTab({ posting, lead, pending }: { posting?: Posting; lead?: RunLead; pending: boolean }) {
+function JobTab({ posting, lead, run, pending }: { posting?: Posting; lead?: RunLead; run: string | null; pending: boolean }) {
     if (!posting) return <p className="muted">Waiting for the next posting check.</p>;
-    const earlier = earlierRuns(posting);
+    const [newest, ...before] = reviewRuns(posting);
+    // The newest run wrote little or nothing on this job, so an older write-up shows, and the newest joins the list below.
+    const older = Boolean(run) && run !== newest;
+    const others = older ? [newest, ...before].filter((r) => r !== run) : before;
     return (
         <>
+            {older && <p className="muted small">Written in run <Link className="inline" to={`/runs/${run}`}>{run}</Link>. Later runs have no full write-up.</p>}
             {pending ? <p className="muted small">Loading the write-up…</p>
                 : lead ? <WriteUp lead={lead} />
-                : <p className="muted small">{writeUpRun(posting) ? 'No write-up saved for this job.' : 'The models haven\'t reviewed this job yet. No write-up exists.'}</p>}
-            {earlier.length > 0 && (
-                <section className="section" aria-label="Earlier reviews"><h3>Earlier reviews<span className="count-chip">{earlier.length}</span></h3>
-                    {earlier.map((r) => <Fold key={r} className="earlier-run" title={`Run ${r}`}><EarlierReview run={r} leadKey={posting.leadKey} /></Fold>)}
+                : <p className="muted small">{newest ? 'No write-up saved for this job.' : 'The models haven\'t reviewed this job yet. No write-up exists.'}</p>}
+            {others.length > 0 && (
+                <section className="section" aria-label={older ? 'Other reviews' : 'Earlier reviews'}><h3>{older ? 'Other reviews' : 'Earlier reviews'}<span className="count-chip">{others.length}</span></h3>
+                    {others.map((r) => <Fold key={r} className="earlier-run" title={`Run ${r}`}><EarlierReview run={r} posting={posting} /></Fold>)}
                 </section>
             )}
         </>
@@ -267,7 +263,7 @@ function PassWhy({ posting }: { posting: Posting }) {
 export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { company: Company; posting?: Posting; id?: string; entry?: JobEntry; openLink?: boolean; unjudged?: boolean }) {
     const act = useAct();
     const { data: kits = [] } = useKits();
-    const { lead, pending } = useWriteUp(posting);
+    const { lead, run, pending } = useWriteUp(posting);
     const e = entry ?? (posting && jobEntry(company, posting));
     const job: JobRef = posting ?? { id: id ?? '', role: e?.role ?? '', url: e?.url, leadKey: e?.leadKey ?? '' };
     const gone = posting?.posted === 'no';
@@ -312,7 +308,7 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
             </p>
             <Notes company={company} postingId={job.id} />
             <Tabs label="Job sections" defaultValue="job" tabs={[
-                { value: 'job', label: 'Job', panel: <JobTab posting={posting} lead={lead} pending={pending} /> },
+                { value: 'job', label: 'Job', panel: <JobTab posting={posting} lead={lead} run={run} pending={pending} /> },
                 { value: 'company', label: 'Company', panel: <CompanyPanel company={company} bare /> },
                 { value: 'ask', label: 'Ask', panel: <AskPanel company={company.name} postingId={job.id} role={job.role} open /> },
                 { value: 'history', label: <>History <span className="muted">{history.length}</span></>, panel: history.length
