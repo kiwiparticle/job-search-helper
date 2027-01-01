@@ -26,7 +26,7 @@ function Coverage() {
 }
 
 export function RunsPage() {
-    const { data: runs, isPending, isError } = useRuns();
+    const { data: runs, isPending, isLoadingError: isError } = useRuns();
     const { data: unfiled = [] } = useUnfiled();
     const { label } = useModels();
     if (isPending) return <Loading />;
@@ -189,7 +189,7 @@ export function RunPage() {
     const navigate = useNavigate();
     const { data: runs = [] } = useRuns();
     const { data: companies = [] } = useCompanies();
-    const { data: report, isPending, isError } = useReport(run);
+    const { data: report, isPending, isLoadingError: isError } = useReport(run);
     const { label } = useModels();
 
     const tab = TABS.find(([id]) => id === params.get('tab'))?.[0] ?? 'leads';

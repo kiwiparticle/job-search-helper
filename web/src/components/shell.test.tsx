@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -212,7 +212,7 @@ test('the nav New count is the queue length; saved jobs are not counted', async 
         return new Response('[]');
     }));
     open('/new');
-    const link = await screen.findByRole('link', { name: /^New\d/ });
+    const link = await within(screen.getByRole('navigation', { name: 'Main' })).findByRole('link', { name: /^New\d/ });
     await waitFor(() => expect(link).toHaveTextContent(/^New1$/));
 });
 
@@ -229,7 +229,7 @@ test('the nav New count shows unread beside the total', async () => {
         return new Response('[]');
     }));
     open('/jobs');
-    const link = await screen.findByRole('link', { name: /^New\d/ });
+    const link = await within(screen.getByRole('navigation', { name: 'Main' })).findByRole('link', { name: /^New\d/ });
     await waitFor(() => expect(link).toHaveTextContent(/^New2 \(1\)$/));
 });
 
@@ -244,4 +244,47 @@ test('Back to top appears once scrolled past a screen and scrolls up', async () 
     fireEvent.click(await screen.findByRole('button', { name: 'Back to top' }));
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+});
+
+test('the Applications count is every application, not every company with one', async () => {
+    const two = company({ key: 'two', name: 'Two Co', applications: [
+        { id: 'a1', role: 'A', appliedOn: '2026-11-14', outcome: 'applied' }, { id: 'a2', role: 'B', appliedOn: '2026-11-14', outcome: 'rejected' },
+    ] });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        if (url === '/api/activity') return new Response(JSON.stringify({ runs: [] }));
+        if (url === '/api/companies') return new Response(lines([two]));
+        return new Response('[]');
+    }));
+    open('/settings');
+    expect(await within(screen.getByRole('navigation', { name: 'Main' })).findByRole('link', { name: /^Applications\s*2$/ })).toBeInTheDocument();
+});
+
+test('a failed first load shows no menu counts, not zeros', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 500 })));
+    open('/jobs');
+    await screen.findByText("Couldn't load this. Reload to try again.");
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+    for (const name of ['New', 'Jobs', 'Applications', 'Kits', 'Companies', 'Passed']) expect(nav.getByRole('link', { name })).toBeInTheDocument();
+});
+
+test.each(['/new', '/jobs', '/applications', '/companies', '/passed', '/activity'])('%s keeps its rows when a refresh fails, and Retry brings the notice down', async (path) => {
+    const fine = vi.mocked(fetch).getMockImplementation()!;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><ToastProvider><RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} /></ToastProvider></QueryClientProvider>);
+    await screen.findByRole('link', { name: /Companies\s*2/ });
+    const before = document.querySelector('main')!.textContent;
+    vi.mocked(fetch).mockImplementation(async () => new Response('x', { status: 500 }));
+    await act(() => client.refetchQueries({ queryKey: ['records'] }));
+    expect(await screen.findByText(/Couldn't refresh/)).toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't load/)).toBeNull();
+    expect(document.querySelector('main')!.textContent).toBe(before);
+    vi.mocked(fetch).mockImplementation(fine);
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByText(/Couldn't refresh/)).toBeNull());
+});
+
+test.each([['/new', 'New'], ['/jobs', 'Jobs'], ['/companies', 'Companies'], ['/passed', 'Passed'], ['/jobs/p9', 'Head of Operations']])('%s has one main heading', async (path, name) => {
+    open(path);
+    expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
 });

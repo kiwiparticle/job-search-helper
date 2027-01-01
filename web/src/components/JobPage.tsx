@@ -279,14 +279,13 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
             <header className="job-head">
                 {/* In the New pane the title opens the job's own page in a new tab. */}
                 <div className="title-row">
-                    <h2>{openLink ? <a href={`#/jobs/${job.id}`} target="_blank" rel="noopener">{job.role}</a> : job.role}</h2>
+                    {openLink ? <h2><a href={`#/jobs/${job.id}`} target="_blank" rel="noopener">{job.role}</a></h2> : <h1>{job.role}</h1>}
                     <Working company={company.name} role={job.role} />
                 </div>
                 {app?.outcome === 'applied' && <div className="actions"><StageControls company={company} app={app} /><span className="small"><NextStep app={app} /></span></div>}
             </header>
             {e?.state === 'skipped' && <p className="small"><Tag>Skipped</Tag> {e.reasons?.filter((r: { state: string; reason: string }) => r.state === 'skipped' && r.reason).pop()?.reason}</p>}
             {posting && nowPass(posting) && <PassWhy posting={posting} />}
-            <CompanyFacts company={company} />
             {gone && (
                 <div className="gone-box" role="status">
                     <span><strong>This posting was taken down.</strong> {posting.postedCheckedAt && <span className="muted small">Found missing on the {posting.postedCheckedAt.slice(0, 10)} check.</span>}</span>
@@ -300,6 +299,7 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
                 </div>
             )}
             {posting && <Scorecard posting={posting} lead={lead} pending={pending} />}
+            <CompanyFacts company={company} />
             <p className="links-row">
                 {job.url && <ExtLink href={job.url} className="posting" data-key="o">Posting</ExtLink>}
                 <SiteLink company={company} />

@@ -48,7 +48,7 @@ function activityRows(companies: Company[], postings: Posting[]): Row[] {
 }
 
 export function ActivityPage() {
-    const { data, isPending, isError } = useCompanies();
+    const { data, isPending, isLoadingError: isError } = useCompanies();
     const { data: postings } = usePostings();
     const [params, setParams] = useSearchParams();
     const who = params.get('who') ?? 'mine';

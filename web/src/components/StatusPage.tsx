@@ -102,7 +102,7 @@ function FailedSearchers({ seen }: { seen: string | null }) {
 const DAY = 24 * 3600_000;
 
 export function StatusPage() {
-    const { data: runs, isPending, isError } = useActivity();
+    const { data: runs, isPending, isLoadingError: isError } = useActivity();
     // Run folders by GitHub run id: ghUrl ends in /actions/runs/<id>.
     const folders = new Map((useRuns().data ?? []).flatMap((f) => { const id = Number(f.ghUrl?.split('/').pop()); return id ? [[id, f] as const] : []; }));
     // When the owner last looked, kept from before this visit marks it seen.

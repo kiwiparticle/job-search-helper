@@ -91,6 +91,13 @@ export function useUpdating() {
     return useIsFetching({ queryKey: RECORDS }) > 0 && client.getQueryData(RECORDS) !== undefined;
 }
 
+// A refresh failed while older rows are still on screen. `retry` reloads what failed.
+export function useRefreshFailed() {
+    const client = useQueryClient();
+    const failed = [useCompanies(), useRuns(), useActivity(300000)].some((q) => q.isRefetchError);
+    return { failed, retry: () => client.refetchQueries({ type: 'active', predicate: (q) => q.state.status === 'error' }) };
+}
+
 export const useSupplement = () => {
     const client = useQueryClient();
     return useQuery({ queryKey: ['supplement'], queryFn: () => loadTable<SupplementEntry>('supplement', 'id', client.getQueryData<Table<SupplementEntry>>(['supplement'])), select: (t) => t.rows });
@@ -257,11 +264,12 @@ export const useFollowUp = (company: string, role: string, applicationId: string
 };
 
 // The New queue and the Jobs list are derived from the records, never stored.
+// `isError` here means there is nothing to show: a failed refresh keeps the rows already loaded (useRefreshFailed says so).
 export function useNewQueue(): { items: NewItem[]; isPending: boolean; isError: boolean } {
     const companies = useCompanies();
     const postings = usePostings();
     const items = useMemo(() => newQueue(companies.data ?? [], postings.data ?? []) as NewItem[], [companies.data, postings.data]); // lib JS infers kind as string
-    return { items, isPending: companies.isPending || postings.isPending, isError: companies.isError || postings.isError };
+    return { items, isPending: companies.isPending || postings.isPending, isError: companies.isLoadingError || postings.isLoadingError };
 }
 
 // Saved jobs by company, shown last on New. Not part of the queue, so the nav count ignores them.
@@ -269,14 +277,14 @@ export function useSavedGroups(): { groups: SavedGroup[]; isPending: boolean; is
     const companies = useCompanies();
     const postings = usePostings();
     const groups = useMemo(() => savedGroups(companies.data ?? [], postings.data ?? []) as SavedGroup[], [companies.data, postings.data]);
-    return { groups, isPending: companies.isPending || postings.isPending, isError: companies.isError || postings.isError };
+    return { groups, isPending: companies.isPending || postings.isPending, isError: companies.isLoadingError || postings.isLoadingError };
 }
 
 export function useJobs(): { rows: Job[]; isPending: boolean; isError: boolean } {
     const companies = useCompanies();
     const postings = usePostings();
     const rows = useMemo(() => jobsList(companies.data ?? [], postings.data ?? []) as Job[], [companies.data, postings.data]);
-    return { rows, isPending: companies.isPending || postings.isPending, isError: companies.isError || postings.isError };
+    return { rows, isPending: companies.isPending || postings.isPending, isError: companies.isLoadingError || postings.isLoadingError };
 }
 
 // Models said no to these. Nothing here is hidden for good: Save or Review overrides the call.
@@ -285,8 +293,8 @@ const NO_VERDICT = /^(skip|near miss|pass|role-level pass)/i;
 // Unread passes: jobs and companies. The Passed page lists them and the nav counts them.
 // Roles the owner's sweep filter or title triage passed on are kept apart in `filtered` and not counted.
 export function usePassed() {
-    const { data: companyRows, isPending: p1, isError: e1 } = useCompanies();
-    const { data: postingRows, isPending: p2, isError: e2 } = usePostings();
+    const { data: companyRows, isPending: p1, isLoadingError: e1 } = useCompanies();
+    const { data: postingRows, isPending: p2, isLoadingError: e2 } = usePostings();
     const lists = useMemo(() => {
         const companies = companyRows ?? [];
         const postings = postingRows ?? [];

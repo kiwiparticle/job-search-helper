@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router';
+import { useState } from 'react';
 
 import { useModels } from '../models';
 import { useAct, useFloor, usePassed, usePassReasons } from '../data';
@@ -12,9 +13,13 @@ import { Chip, PostedNote } from './Tags';
 import { ActionButton } from '../toast';
 import { worthAnotherLook } from '../../../lib/passedReview.js';
 import { IntakePanel } from './IntakePanel';
-import { Loading } from './ui';
+import { Button, Loading } from './ui';
+
+// The list runs to thousands of rows, and drawing them all freezes a phone for seconds.
+const STEP = 100;
 
 export function PassedPage() {
+    const [limit, setLimit] = useState(STEP);
     const { jobs: modelJobs, filtered, reviewSuggested, dropped, dismissed, isPending, isError } = usePassed();
     const act = useAct();
     const floor = useFloor();
@@ -43,23 +48,28 @@ export function PassedPage() {
     const readable = dismissed.filter((c) => !c.ruleOutSuggested);
     const says = (p: Posting) => Object.entries(p.verdicts ?? {}).map(([m, v]) => `${m}: ${v}`).join(', ');
 
+    const pick = (show?: string) => { setLimit(STEP); setParams(show ? { show } : {}, { replace: true }); };
+    const more = (total: number) => total > limit && <p className="more-rows"><Button type="button" onClick={() => setLimit(limit + STEP)}>Show {Math.min(STEP, total - limit)} more</Button> <span className="muted small">{limit} of {total.toLocaleString('en-US')}</span></p>;
+    const listed = tab === 'jobs' ? jobs.length : dismissed.length;
+
     return (
         <>
+            <h1 className="sr-only">Passed</h1>
             <div className="chips chips-scroll">
-                <Chip on={show === 'review'} onClick={() => setParams({ show: 'review' }, { replace: true })}>Worth another look ({reviewSuggested.length})</Chip>
-                <Chip on={tab === 'jobs' && !['filtered', 'review', 'intake'].includes(show ?? '')} onClick={() => setParams({}, { replace: true })}>Jobs ({modelJobs.length})</Chip>
-                <Chip on={show === 'filtered'} onClick={() => setParams({ show: 'filtered' }, { replace: true })}>Filtered ({filtered.length})</Chip>
-                <Chip on={tab === 'dropped'} onClick={() => setParams({ show: 'dropped' }, { replace: true })}>Dropped from Saved ({dropped.length})</Chip>
-                <Chip on={tab === 'companies'} onClick={() => setParams({ show: 'companies' }, { replace: true })}>Companies ({dismissed.length})</Chip>
-                <Chip on={show === 'intake'} onClick={() => setParams({ show: 'intake' }, { replace: true })}>Intake records</Chip>
+                <Chip on={show === 'review'} onClick={() => pick('review')}>Worth another look ({reviewSuggested.length})</Chip>
+                <Chip on={tab === 'jobs' && !['filtered', 'review', 'intake'].includes(show ?? '')} onClick={() => pick()}>Jobs ({modelJobs.length})</Chip>
+                <Chip on={show === 'filtered'} onClick={() => pick('filtered')}>Filtered ({filtered.length})</Chip>
+                <Chip on={tab === 'dropped'} onClick={() => pick('dropped')}>Dropped from Saved ({dropped.length})</Chip>
+                <Chip on={tab === 'companies'} onClick={() => pick('companies')}>Companies ({dismissed.length})</Chip>
+                <Chip on={show === 'intake'} onClick={() => pick('intake')}>Intake records</Chip>
             </div>
             {show === 'intake' ? <IntakePanel /> : <>
             {show === 'review' && <p className="muted small">Borderline passes and uncertain decisions, highlighted for your judgment. Their verdicts haven't changed.</p>}
-            {tab !== 'dropped' && (tab === 'jobs' ? jobs.length : dismissed.length) > 0 && (
+            {tab !== 'dropped' && listed > 0 && (
                 <div className="actions">
                     <ActionButton
                         title="Mark everything listed here as read."
-                        confirm={`Mark all ${tab === 'jobs' ? jobs.length : dismissed.length} as read?`}
+                        confirm={`Mark all ${listed.toLocaleString('en-US')} as read${listed > limit ? ', including the ones not shown' : ''}?`}
                         action={() => tab === 'jobs'
                             ? markRead(jobs.map(readJob), `Marked ${jobs.length} read.`)
                             : readable.length ? markRead(readable.map((c) => ({ company: c.name, verdict: true })), 'Marked read. Suggested rule-outs still need your yes or no.') : Promise.resolve()}
@@ -88,7 +98,7 @@ export function PassedPage() {
                     <table className="list cards">
                         <thead><tr><th scope="col">Job</th><th scope="col">Pay</th><th scope="col">Reason</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                         <tbody>
-                            {jobs.map(({ p, company }) => (
+                            {jobs.slice(0, limit).map(({ p, company }) => (
                                 <tr key={p.id}>
                                     <td className="job-cell"><Link to={`/jobs/${p.id}`}><strong>{p.role}</strong></Link> <PostingLink url={p.url} /><div className="co muted"><CompanyLink company={company} />{companyLine(company) && <span className="meta small">{companyLine(company)}</span>}<PostedNote posting={p} /></div><div className="meta">{says(p)}</div></td>
                                     <td className={belowFloor(p, floor) ? 'c-pay small nowrap low' : 'c-pay small nowrap'}><Pay posting={p} /></td>
@@ -101,13 +111,14 @@ export function PassedPage() {
                             ))}
                         </tbody>
                     </table>
+                    {more(jobs.length)}
                 </div>
             )) : (dismissed.length === 0 ? <p className="empty">Nothing dismissed.</p> : (
                 <div className="table-box">
                     <table className="list cards">
                         <thead><tr><th scope="col">Company</th><th scope="col">Stance</th><th scope="col">Models said</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                         <tbody>
-                            {dismissed.map((c) => (
+                            {dismissed.slice(0, limit).map((c) => (
                                 <tr key={c.key}>
                                     <td><CompanyLink company={c}><strong>{c.name}</strong></CompanyLink></td>
                                     <td className="small">{c.stance || '—'}</td>
@@ -128,6 +139,7 @@ export function PassedPage() {
                             ))}
                         </tbody>
                     </table>
+                    {more(dismissed.length)}
                 </div>
             ))}
             </>}

@@ -452,7 +452,7 @@ test('Applications: a future-dated stageOn shows 0d, not a negative age', async 
     expect(await screen.findByText('0d')).toBeInTheDocument();
 });
 
-test('Applications: applied 8 days ago with no next step shows Follow up? under Needs you', async () => {
+test('Applications: applied 8 days ago with no next step is under Needs you, which says it once', async () => {
     companies = [company({ applications: [
         { id: 'a1', role: 'Old', appliedOn: daysBefore(8), outcome: 'applied' },
         { id: 'a2', role: 'New', appliedOn: daysBefore(2), outcome: 'applied', next: { text: 'Send portfolio' } },
@@ -460,8 +460,8 @@ test('Applications: applied 8 days ago with no next step shows Follow up? under 
     wrap(<ApplicationsPage />);
     expect(await screen.findByRole('heading', { name: /^Needs you1/ })).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Needs you' })).getByText('Old')).toBeInTheDocument();
-    expect(screen.getAllByText('Follow up?')).toHaveLength(1);
-    expect(screen.getByText('Follow up?').closest('article')).toHaveTextContent('Old');
+    expect(screen.queryByText('Follow up?')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Draft follow-up' })).not.toHaveClass('primary');
     expect(screen.getByText('Send portfolio')).toBeInTheDocument();
 });
 
@@ -1350,11 +1350,10 @@ test('followed up today: waiting, says so, and the button is gone', async () => 
     expect(screen.queryByRole('button', { name: 'Followed up' })).toBeNull();
 });
 
-test('two follow-ups and a week of silence ask No response?, with a button that closes it', async () => {
+test('two follow-ups and a week of silence offer a No response button that closes it', async () => {
     companies = [fuApp({ appliedOn: daysBefore(30), followUps: [`${daysBefore(20)}T17:00:00Z`, `${daysBefore(8)}T17:00:00Z`] })];
     wrap(<ApplicationsPage />);
-    expect(await screen.findByText('No response?')).toBeInTheDocument();
-    expect(screen.getByText(/^Followed up 2×, last /)).toBeInTheDocument();
+    expect(await screen.findByText(/^Followed up 2×, last /)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Draft follow-up' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'No response' }));
     expect(posts).toEqual([{ type: 'setOutcome', company: 'X Corp', applicationId: 'a1', outcome: 'no response' }]);
@@ -1508,4 +1507,12 @@ test('a kit whose application is closed has a Reopen application button', async 
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     await userEvent.click(await screen.findByRole('button', { name: 'Reopen application' }));
     expect(posts).toEqual([{ type: 'setOutcome', company: 'Acme', applicationId: 'a1', outcome: 'applied' }]);
+});
+
+test('the job page puts pay and fit before the company facts', async () => {
+    companies = [company({ domain: 'Makes widgets.' })];
+    postings = [posting()];
+    wrap(<Routes><Route path="/jobs/:id" element={<JobPage />} /></Routes>, '/jobs/p1');
+    await screen.findAllByText(/Makes widgets/);
+    expect(document.querySelector('.scorecard')!.compareDocumentPosition(document.querySelector('.saved-facts')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });

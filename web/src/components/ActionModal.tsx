@@ -32,6 +32,7 @@ export function ActionModal({ def, ctx, onClose, onDone, finalFocus }: { def: Ac
     const [error, setError] = useState('');
     const [sending, setSending] = useState(false);
     const reasons = useReasons();
+    const firstReason = useRef<HTMLButtonElement>(null);
     const base = labelOf(def, ctx).replace(/…$/, '');
     const title = def.title?.(ctx) ?? (ctx.role ? `${base} ${ctx.role}` : base);
 
@@ -69,11 +70,17 @@ export function ActionModal({ def, ctx, onClose, onDone, finalFocus }: { def: Ac
         } finally { setSending(false); }
     };
     const onSubmit = (e: React.FormEvent) => { e.preventDefault(); submit(); };
+    // 1 to 9 press the matching reason, except while typing.
+    const onKeyDown = (e: React.KeyboardEvent) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key) || (e.target as HTMLElement).matches('input, textarea')) return;
+        const chip = e.currentTarget.querySelector<HTMLButtonElement>(`.chip[data-key="${e.key}"]`);
+        if (chip) { e.preventDefault(); chip.click(); }
+    };
     return (
         <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
             <Dialog.Portal>
                 <Dialog.Backdrop className="dialog-backdrop" />
-                <Dialog.Popup className="dialog" finalFocus={finalFocus}>
+                <Dialog.Popup className="dialog" initialFocus={() => firstReason.current ?? true} finalFocus={finalFocus} onKeyDown={onKeyDown}>
                     <Dialog.Title className="dialog-title">{title}</Dialog.Title>
                     <form className="form" onSubmit={onSubmit} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); } }}>
                         {shown.map((p) => {
@@ -84,7 +91,7 @@ export function ActionModal({ def, ctx, onClose, onDone, finalFocus }: { def: Ac
                             );
                             if (p.kind === 'reasons') return reasons[p.list].length > 0 && (
                                 <div key={p.name} className="chips" role="group" aria-label="Reasons">
-                                    {reasons[p.list].map((r) => <button key={r} type="button" className="chip" disabled={sending} onClick={() => submit({ into: p.into, reason: r })}>{r}</button>)}
+                                    {reasons[p.list].map((r, i) => <button key={r} ref={i ? undefined : firstReason} type="button" className="chip" data-key={i < 9 ? i + 1 : undefined} disabled={sending} onClick={() => submit({ into: p.into, reason: r })}>{r}</button>)}
                                 </div>
                             );
                             if (p.kind === 'textarea') return (

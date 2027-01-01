@@ -19,7 +19,7 @@ const WAIT = 'Re-checking. Results show here in a few minutes.';
 type Row = { company: Company; app: Application };
 
 export function ApplicationsPage() {
-    const { data: companies = [], isPending, isError } = useCompanies();
+    const { data: companies = [], isPending, isLoadingError: isError } = useCompanies();
     const { data: postings = [] } = usePostings();
     const act = useAct();
     const checking = useChecking();
@@ -105,7 +105,7 @@ export function AppCard({ row, posting, today = localToday(), onCompany }: { row
             {posting?.posted === 'no' && <div className="small muted">No longer posted</div>}
             </div>
             {isOpen ? (
-                <div className="small app-next"><NextStep app={app} today={today} /></div>
+                <div className="small app-next">{onCompany ? <NextStep app={app} today={today} /> : <NextText app={app} />}</div>
             ) : (
                 <div className="small muted app-next">{/* the company card shows the outcome as a tag */}{[!onCompany && CLOSED.find(([o]) => o === app.outcome)?.[1], app.outcomeOn, app.reason].filter(Boolean).join(' · ')}</div>
             )}
@@ -144,11 +144,18 @@ function OutcomeTag({ app }: { app: Application }) {
     return <span className={app.outcome === 'rejected' ? 'tag tag-bad' : 'tag'}>{CLOSED.find(([o]) => o === app.outcome)?.[1]}</span>;
 }
 
-// The next step and its date (muted), the follow-ups sent, then an amber Follow up? when one is due (No response? after two). The card and the job pane header show it.
-export function NextStep({ app, today = localToday() }: { app: Application; today?: string }) {
+// The next step and its date (muted), then the follow-ups sent. Applications shows just this: its Needs you heading says the rest.
+function NextText({ app }: { app: Application }) {
     return <>
         {app.next && <>{app.next.text}{app.next.on && <span className="muted"> · {app.next.on}</span>} </>}
         {app.followUps && <span className="muted">{app.next && '· '}{followedUpText(app)} </span>}
+    </>;
+}
+
+// The same, then an amber Follow up? when one is due (No response? after two). The company card, job pane header and kit show it.
+export function NextStep({ app, today = localToday() }: { app: Application; today?: string }) {
+    return <>
+        <NextText app={app} />
         {needsFollowUp(app, today) && <span className="low nowrap">{noReply(app, today) ? 'No response?' : 'Follow up?'}</span>}
     </>;
 }
@@ -164,7 +171,7 @@ export function StageControls({ company, app, followUp }: { company: Company; ap
             <Choice label={`Stage for ${app.role}`} value={app.stage ?? 'applied'} options={STAGES.map(([value, label]) => ({ value, label }))}
                 onChange={(v) => act({ type: 'setStage', company: company.name, applicationId: app.id, stage: v === 'applied' ? '' : v }, `${company.name}: ${STAGES.find(([s]) => s === v)?.[1]}.`)} />
             <Button type="button" title="The next thing to do on this application, with an optional date." aria-expanded={editing} onClick={() => setEditing(true)}>Next step</Button>
-            {closing && <ActionButton title="Record that the company never replied. This closes the application." className="primary" action={() => act({ type: 'setOutcome', company: company.name, applicationId: app.id, outcome: 'no response' }, `${company.name}: No response.`)}>No response</ActionButton>}
+            {closing && <ActionButton title="Record that the company never replied. This closes the application." action={() => act({ type: 'setOutcome', company: company.name, applicationId: app.id, outcome: 'no response' }, `${company.name}: No response.`)}>No response</ActionButton>}
             <FollowedUpButton company={company} app={app} />
             <FollowUpButton company={company} app={app} button={needsFollowUp(app, localToday()) && !closing} open={followUp?.open} onOpenChange={followUp?.setOpen} />
             {editing && <InlineForm title="Next step" onClose={() => setEditing(false)} initial={{ text: app.next?.text ?? '', on: app.next?.on ?? '' }}

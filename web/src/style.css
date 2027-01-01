@@ -385,9 +385,9 @@ main.shell { flex: 1; padding-block: var(--s5) 64px; padding-left: max(32px, env
     .split.fill:not(.split-open) > .split-detail, .split.fill.split-open > .split-list { display: none; }
     .back-to-list { align-self: flex-start; }
 }
-/* The keys New listens for, shown on the buttons they press. The empty string after the slash keeps them out of the button's name. */
+/* The keys New and the reason chips listen for, shown on the buttons they press. The empty string after the slash keeps them out of the button's name. */
 @media (min-width: 1200px) and (hover: hover) {
-    .split.fill button[data-key]::after { content: attr(data-key) / ""; margin-left: 6px; font-size: 12px; font-weight: 500; text-transform: uppercase; opacity: .7; }
+    :is(.split.fill, .dialog) button[data-key]::after { content: attr(data-key) / ""; margin-left: 6px; font-size: 12px; font-weight: 500; text-transform: uppercase; opacity: .7; }
 }
 .split-detail:focus-visible { outline-offset: -3px; }
 @media (min-width: 1200px) { .back-to-list { display: none; } }
@@ -902,6 +902,7 @@ ul.directed-running { padding-left: 0; margin: 0 0 var(--s4); }
 
 /* Back-to-top on narrow screens, bottom left (run cards sit bottom right). */
 .updating { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 20; padding: 2px 10px; border: 1px solid var(--rule-strong); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 12px; pointer-events: none; }
+.refresh-failed { top: auto; bottom: 16px; display: flex; align-items: center; gap: var(--s2); padding: 4px 14px; color: var(--ink); font-size: 14px; white-space: nowrap; pointer-events: auto; }
 .to-top { position: fixed; left: 16px; bottom: calc(16px + var(--tabbar-h)); z-index: 20; box-shadow: 0 4px 16px rgb(0 0 0 / 0.4); }
 @media (min-width: 900px) { .to-top { display: none; } }
 
@@ -1006,3 +1007,5 @@ ul.tidy-list { display: flex; flex-direction: column; gap: var(--s3); }
 }
 /* Phones: the top bar is full (brand, run pill, search), so Updating sits above the tab bar. */
 @media (max-width: 899px) { .updating { top: auto; bottom: calc(var(--tabbar-h) + 8px); } }
+/* Stays up until a refresh works, so it clears the job's pinned buttons. */
+@media (max-width: 600px) { html:has(.detail-card .row-actions):not(:has(.split.fill:not(.split-open))) .refresh-failed { bottom: calc(var(--tabbar-h) + 76px); } }

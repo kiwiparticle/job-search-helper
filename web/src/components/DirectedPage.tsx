@@ -11,7 +11,7 @@ const TITLE = 'directed ';
 
 // One directed search's results. Mounted only while its fold is open, so closed ones load nothing.
 function Results({ run }: { run: string }) {
-    const { data: report, isPending, isError } = useReport(run);
+    const { data: report, isPending, isLoadingError: isError } = useReport(run);
     const { data: companies = [] } = useCompanies();
     if (isPending) return <Loading />;
     if (isError || !report) return <p className="empty" role="alert">Couldn't load this. Reload to try again.</p>;

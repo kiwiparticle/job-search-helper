@@ -362,7 +362,7 @@ test('Jobs lists rows with the company under the role, and the Saved chips filte
     expect(screen.queryByText('Job', { selector: '.kind' })).toBeNull();
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Job', 'Pay ↓', 'Fit', 'Fingerprint', 'Status', 'Added']); // rows carry no buttons: Skip is on the job page
     expect(screen.getByRole('button', { name: /^All\s*2$/ })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Jobs' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Jobs' })).toHaveClass('sr-only'); // the menu already shows the page's name
     expect(screen.queryByRole('button', { name: 'Both models liked' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /^Saved/ }));
     expect(screen.queryByText('Open Role')).toBeNull();
@@ -1023,4 +1023,33 @@ test('New: Enter on the picked row moves focus to the pane', async () => {
     el.focus();
     await userEvent.keyboard('{Enter}');
     expect(document.activeElement).toHaveClass('split-detail');
+});
+
+test('Passed draws 100 jobs at a time, and Mark all read still covers every one', async () => {
+    companies = [company({ name: 'Pass Co', key: 'pass', stance: '' })];
+    postings = Array.from({ length: 230 }, (_, i) => posting({ id: `p${i}`, companyKey: 'pass', leadKey: `k${i}`, role: `Role ${i}`, modelSays: 'pass', wasLead: false }));
+    wrap(<PassedPage />, '/passed');
+    const rows = () => document.querySelectorAll('tbody tr').length;
+    await screen.findByText('100 of 230');
+    expect(rows()).toBe(100);
+    await userEvent.click(screen.getByRole('button', { name: 'Show 100 more' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show 30 more' }));
+    expect(rows()).toBe(230);
+    expect(screen.queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^Jobs \(/ }));
+    expect(rows()).toBe(100);
+    await userEvent.click(screen.getByRole('button', { name: 'Mark all read' }));
+    expect(await screen.findByText('Mark all 230 as read, including the ones not shown?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect((posts[0] as { read: { jobs: unknown[] }[] }).read[0].jobs).toHaveLength(230);
+});
+
+test('Passed companies draw 100 at a time too', async () => {
+    companies = Array.from({ length: 130 }, (_, i) => company({ name: `Co ${i}`, key: `c${i}`, stance: '', verdict: 'Skip' }));
+    postings = [];
+    wrap(<PassedPage />, '/passed?show=companies');
+    await screen.findByText('100 of 130');
+    await userEvent.click(screen.getByRole('button', { name: 'Show 30 more' }));
+    expect(document.querySelectorAll('tbody tr')).toHaveLength(130);
 });

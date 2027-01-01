@@ -31,7 +31,7 @@ const NONE: Posting[] = []; // a stable empty list keeps the useMemo below from 
 const activityDay = (t: string) => eventDay({ date: t.slice(0, 10), at: t.length > 10 ? t : undefined });
 
 export function CompaniesPage() {
-    const { data, isPending, isError } = useCompanies();
+    const { data, isPending, isLoadingError: isError } = useCompanies();
     const postings = usePostings().data ?? NONE;
     const [params, setParams] = useSearchParams();
     const { rows: jobs } = useJobs();
@@ -88,6 +88,7 @@ export function CompaniesPage() {
 
     return (
         <>
+            <h1 className="sr-only">Companies</h1>
             <div className="chips">
                 {filters.bar}
                 <span className="small muted">Show</span><Choice label="Show" value={filter} onChange={(v) => set('status', v === 'All' ? null : v)}

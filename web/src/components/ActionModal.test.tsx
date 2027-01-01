@@ -293,3 +293,24 @@ test('Start shows a spinner (aria-busy) until the request answers', async () => 
     answer(new Response('{"ok":true}'));
     await waitFor(() => expect(start).not.toHaveAttribute('aria-busy'));
 });
+
+test('the first reason has focus, and a number key sends that reason', async () => {
+    const onClose = vi.fn();
+    const client = new QueryClient();
+    client.setQueryData(['reasons'], { skip: [], save: [], ruleOut: ['Too big', 'Unstable'] }); // AppShell loads them ahead
+    render(<QueryClientProvider client={client}><ToastProvider><ActionModal def={RULE_OUT} ctx={{ company: 'Acme' }} onClose={onClose} /></ToastProvider></QueryClientProvider>);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Too big' })).toHaveFocus());
+    await userEvent.keyboard('3');
+    expect(posts).toEqual([]);
+    await userEvent.keyboard('2');
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(posts).toEqual([{ type: 'setStance', company: 'Acme', stance: 'Ruled out', ruleOutAsked: true, note: 'Unstable' }]);
+});
+
+test('a number typed in the note is text, not a reason', async () => {
+    show(<ActionModal def={RULE_OUT} ctx={{ company: 'Acme' }} onClose={() => {}} />);
+    await screen.findByRole('button', { name: 'Too big' });
+    await userEvent.type(screen.getByRole('textbox', { name: /Why/ }), '2 rounds');
+    expect(screen.getByRole('textbox', { name: /Why/ })).toHaveValue('2 rounds');
+    expect(posts).toEqual([]);
+});

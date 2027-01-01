@@ -14,7 +14,7 @@ const useSections = () => useQuery({ queryKey: ['master-sections'], queryFn: () 
 // master-resume.md as plain text, loaded only when the owner opens it.
 function MasterPreview() {
     const [open, setOpen] = useState(false);
-    const { data, isError } = useQuery({ queryKey: ['master-md'], queryFn: () => getText('master-resume.md'), enabled: open });
+    const { data, isLoadingError: isError } = useQuery({ queryKey: ['master-md'], queryFn: () => getText('master-resume.md'), enabled: open });
     return (
         <Fold className="group" heading="h2" title="master-resume.md" onOpenChange={setOpen}>
             {isError ? <p className="meta" role="alert">Couldn't load master-resume.md.</p>

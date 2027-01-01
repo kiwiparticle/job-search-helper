@@ -32,7 +32,7 @@ function PlanTable({ plan }: { plan: ModelRuns['plans'][number] }) {
 
 // What each kind of model run used over the last 30 days, per plan. Linked from the usage strip.
 export function UsagePage() {
-    const { data, isPending, isError } = useModelRuns();
+    const { data, isPending, isLoadingError: isError } = useModelRuns();
     return (
         <>
             <div className="head"><h1>Usage by task</h1><p className="muted">Each plan's model runs over the last 30 days. Task is the prompt, plus the search kind.</p></div>

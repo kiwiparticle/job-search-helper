@@ -426,6 +426,7 @@ export function NewPage() {
 
     return (
         <>
+            <h1 className="sr-only">New</h1>
             {tabs.length === 0 ? <><TuneBox /><p className="empty">{`Nothing is waiting for you.${nextRun === undefined ? '' : ` The next run is at ${utcClock(nextRun)}.`}`}</p></> : (
                 <div className={`split fill${open ? ' split-open' : ''}`}>
                     <div className="split-list" role="region" aria-label="Waiting for you">

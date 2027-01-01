@@ -11,6 +11,8 @@ import { routes } from './routes';
 import { ToastProvider } from './toast';
 import './style.css';
 
+// By default a failed refresh drops the query's good rows from the saved cache, so the next open would have nothing.
+const shouldDehydrateQuery = (q: { state: { data: unknown } }) => q.state.data !== undefined;
 const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: true, staleTime: 30_000, gcTime: 7 * 24 * 3600_000 } } });
 
 // Cached data paints at once, then refetches only what changed (delta reads). The cache survives deploys: bump
@@ -49,7 +51,7 @@ try { localStorage.removeItem('REACT_QUERY_OFFLINE_CACHE'); } catch { /* private
 
 createRoot(document.getElementById('root')!).render(
     <StrictMode>
-        <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, buster: CACHE_VERSION, maxAge: 7 * 24 * 3600_000 }}>
+        <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, buster: CACHE_VERSION, maxAge: 7 * 24 * 3600_000, dehydrateOptions: { shouldDehydrateQuery } }}>
             <ToastProvider>
                 <RouterProvider router={createHashRouter(routes)} />
             </ToastProvider>

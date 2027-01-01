@@ -63,6 +63,7 @@ export function JobsPage() {
 
     return (
         <>
+            <h1 className="sr-only">Jobs</h1>
             <div className="chips">
                 {FILTERS.map(([id, label]) => <Chip key={id} on={filter === id} onClick={() => set('show', id === 'all' ? null : id)}>{label}<span className="n">{matching.filter((r) => inFilter(id, r)).length}</span></Chip>)}
                 {filters.bar}

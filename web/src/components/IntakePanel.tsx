@@ -11,7 +11,7 @@ type Intake = {
 type Audit = { run: string; at: string; intake: Intake };
 
 export function IntakePanel() {
-    const { data, isPending, isError } = useQuery({ queryKey: ['intake'], queryFn: async (): Promise<{ runs: Audit[]; more: boolean }> => {
+    const { data, isPending, isLoadingError: isError } = useQuery({ queryKey: ['intake'], queryFn: async (): Promise<{ runs: Audit[]; more: boolean }> => {
         const response = await fetch('/api/intake');
         if (!response.ok) throw new Error('intake unavailable');
         return response.json();

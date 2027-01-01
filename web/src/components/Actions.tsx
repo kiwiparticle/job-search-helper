@@ -21,7 +21,7 @@ export function ActionsMenu({ item, ctx, children, onDone, omit = [] }: { item: 
     return (
         <>
             <Menu.Root>
-                <Tip text="Actions for this item"><Menu.Trigger ref={trigger} className="menu-trigger">Actions ▾</Menu.Trigger></Tip>
+                <Tip text="Actions for this item"><Menu.Trigger ref={trigger} className="menu-trigger" aria-label="Actions ▾"><span className="wide-label">Actions ▾</span><span className="narrow-label" aria-hidden="true">⋯</span></Menu.Trigger></Tip>
                 <Menu.Portal>
                     <Menu.Positioner className="pop-pos" sideOffset={6} align="start">
                         <Menu.Popup className="menu" finalFocus={trigger}>

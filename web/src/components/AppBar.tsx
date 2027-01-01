@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { waiting } from '../../../lib/supplement.js';
 import type { SupplementEntry } from '../model';
-import { useActiveRuns, useActivity, useSeen, useSeenNew, isUnreadItem, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns, useSupplement, useUpdating } from '../data';
+import { useActiveRuns, useActivity, useSeen, useSeenNew, isUnreadItem, useCompanies, useToken, useJobs, useKits, useNewQueue, usePassed, usePostings, useRuns, useSupplement, useReasons, useRefreshFailed, useUpdating } from '../data';
 import { pageTitle } from '../pageTitle';
 import { searchAll } from '../search';
 import { githubTrouble } from '../api';
@@ -133,7 +133,10 @@ const masterWaiting = (facts: SupplementEntry[]) => {
 
 // Saved rows paint first; this says the counts may still move. Fixed, so it never pushes the page down.
 function Updating() {
-    return useUpdating() ? <div role="status" className="updating">Updating…</div> : null;
+    const updating = useUpdating();
+    const { failed, retry } = useRefreshFailed();
+    if (updating) return <div role="status" className="updating">Updating…</div>;
+    return failed ? <div role="status" className="updating refresh-failed">Couldn't refresh. Showing saved data. <button type="button" className="link" onClick={retry}>Retry</button></div> : null;
 }
 
 const icon = (d: string) => <svg className="tab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
@@ -161,21 +164,27 @@ function TabBar({ newCount, menuOpen, setMenuOpen }: { newCount: number; menuOpe
 
 // The shell around every page: a sidebar with search, the nav in three groups with counts, and plan usage; the page beside it.
 export function AppShell() {
-    const { data: companies = [] } = useCompanies();
-    const { items: queue } = useNewQueue();
+    const { data: companyRows } = useCompanies();
+    const companies = companyRows ?? [];
+    const { items: queue, isPending, isError } = useNewQueue();
     const { rows: jobRows } = useJobs();
     const passed = usePassed();
     const seen = useSeenNew();
     const newUnread = queue.filter((i) => isUnreadItem(i, seen)).length;
-    const { data: kits = [] } = useKits();
+    const { data: kits } = useKits();
     const { data: facts = [] } = useSupplement();
+    // No count until the rows are in: 0 would claim there is nothing.
+    const loaded = <T,>(n: T) => (isPending || isError ? undefined : n);
     const counts = {
-        jobs: jobRows.filter((r) => !r.closed).length,
-        applications: companies.filter((c) => c.applications.length).length,
-        companies: companies.filter((c) => c.stance).length,
+        new: loaded(queue.length),
+        jobs: loaded(jobRows.filter((r) => !r.closed).length),
+        applications: loaded(companies.reduce((n, c) => n + c.applications.length, 0)),
+        companies: loaded(companies.filter((c) => c.stance).length),
+        passed: loaded(passed.jobs.length + passed.dismissed.length + passed.reviewSuggested.filter(({ p }) => p.filteredBy != null || p.triage?.keep === false).length),
         // What waits on the Master page: tidy proposals, and open answers none of them covers. None shows no count.
         master: masterWaiting(facts) || undefined,
     };
+    useReasons(); // loaded ahead, so Skip opens with its first reason focused
     const [modelsOpen, setModelsOpen] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const client = useQueryClient();
@@ -211,15 +220,15 @@ export function AppShell() {
                     <nav className="nav" aria-label="Main">
                         <div className="nav-group" role="group" aria-labelledby="nav-triage">
                             <span className="nav-label" id="nav-triage">Triage</span>
-                            {item('/new', 'New', queue.length, true, newUnread)}
+                            {item('/new', 'New', counts.new, true, newUnread)}
                             {item('/jobs', 'Jobs', counts.jobs)}
                             {item('/applications', 'Applications', counts.applications)}
-                            {item('/kits', 'Kits', kits.length)}
+                            {item('/kits', 'Kits', kits?.length)}
                         </div>
                         <div className="nav-group" role="group" aria-labelledby="nav-research">
                             <span className="nav-label" id="nav-research">Research</span>
                             {item('/companies', 'Companies', counts.companies)}
-                            {item('/passed', 'Passed', passed.jobs.length + passed.dismissed.length + passed.reviewSuggested.filter(({ p }) => p.filteredBy != null || p.triage?.keep === false).length)}
+                            {item('/passed', 'Passed', counts.passed)}
                             {item('/directed', 'Directed')}
                             {item('/ask', 'Ask')}
                         </div>
