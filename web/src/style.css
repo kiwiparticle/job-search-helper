@@ -93,9 +93,6 @@ textarea { padding: var(--s2) var(--s3); border: 1px solid var(--control-edge); 
 
 .card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-panel); min-width: 0; padding: var(--s5); display: flex; flex-direction: column; gap: var(--s4); }
 /* A card's title with a one-line hint beside it, both readable at a glance. */
-.card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); }
-.card-head h3 { font-size: var(--fs); color: var(--ink); }
-.card-hint { font-size: 14px; color: var(--ink-2); }
 .actions { padding-top: var(--s4); border-top: 1px solid var(--rule); }
 ul.plain { margin: 0; padding-left: var(--s4); line-height: 1.55; color: var(--ink-2); }
 
@@ -327,7 +324,6 @@ main.shell { flex: 1; padding-block: var(--s5) 64px; padding-left: max(32px, env
 .small { font-size: 14px; }
 
 /* Company and job pages */
-.card.disputed { border-top-color: var(--amber); }
 .card h2 { font-size: 26px; }
 .stack { display: flex; flex-direction: column; gap: var(--s2); }
 .stack > p { margin: 0; }
@@ -536,20 +532,42 @@ table.list tr.link-row:hover { background: var(--hover); }
 .kit-log > .fold-trigger { min-height: 32px; }
 .kit-log ul { list-style: none; margin: var(--s1) 0 0; padding: 0; max-height: 9rem; overflow-y: auto; }
 .kit-log li .meta { display: inline-block; min-width: 11rem; }
-.kit-pieces { display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
-.kit-piece { display: grid; grid-template-columns: 9rem minmax(0, 14rem) 1fr; gap: var(--s3); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
-.kit-piece h3 { margin: 0; font-size: 14px; }
-/* Sits over the third column, where each row's Rewrite is. */
-.kit-pieces-all { display: grid; grid-template-columns: 9rem minmax(0, 14rem) 1fr; gap: var(--s3); padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
-.kit-pieces-all > * { grid-column: 3; justify-self: start; }
-@media (max-width: 800px) { .kit-piece { grid-template-columns: 1fr; gap: var(--s2); } .kit-pieces-all { display: block; } }
-.kit-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 380px); gap: var(--s6); align-items: start; }
+.kit-piece, .kit-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s4); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
+.kit-piece h3 { margin: 0; font-size: var(--fs); color: var(--ink); }
+.kit-ask p { margin: 0; max-width: 65ch; overflow-wrap: anywhere; }
+.kit-must { color: var(--amber-ink); }
+.kit-stage { color: var(--amber-ink); }
+.kit-stage.ok { color: var(--ok); }
+.kit-steps { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.kit-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--s3); padding: var(--s5) 0; border-top: 1px solid var(--rule); }
+.kit-step-n { width: 28px; height: 28px; border: 1px solid var(--control-edge); border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 600; color: var(--muted); }
+.kit-step[aria-current] .kit-step-n { border-color: var(--ink); color: var(--ink); }
+.kit-step-n.done { background: var(--ok); border-color: var(--ok); color: var(--on-action); }
+.kit-step-body { min-width: 0; display: flex; flex-direction: column; gap: var(--s3); }
+.kit-step-body > p { margin: 0; }
+.kit-step-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s2); }
+.kit-step-head h2 { color: var(--head); }
+.kit-questions > .stack { padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
+.kit-next { position: sticky; bottom: var(--tabbar-h); z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 54px; margin: 0 -16px; padding: var(--s2) 16px; background: var(--side); border-top: 1px solid var(--rule); }
+/* The body's own gap already sits above the first row; rows after it need only their padding. */
+.kit-step-body > .kit-ask + .kit-ask { margin-top: calc(-1 * var(--s3)); }
+.kit-piece .btn { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--s2); border: 1px solid var(--control-edge); border-radius: var(--r); background: var(--control); color: var(--ink); font-size: 14px; font-weight: 600; }
+.kit-piece .btn:hover { background: var(--control-hover); text-decoration: none; }
+.kit-side > section > .ask { border-top: 0; padding-top: 0; }
+@media (max-width: 600px) {
+    .kit-piece, .kit-ask { grid-template-columns: minmax(0, 1fr); }
+    .kit-piece .btn { min-height: 38px; }
+    .kit-step { display: block; position: relative; padding: var(--s4) 0; }
+    .kit-step-n { position: absolute; }
+    .kit-step-head { min-height: 28px; align-items: center; padding-left: 40px; }
+}
+.kit-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: var(--s6); align-items: start; }
 .kit-side { min-width: 0; display: flex; flex-direction: column; gap: var(--s4); }
 /* A rule between the side panels, since bold headings alone no longer set them apart. */
 .kit-side > section:not(.card) { display: flex; flex-direction: column; gap: var(--s2); }
 .kit-side > * + section:not(.card) { border-top: 1px solid var(--rule); padding-top: var(--s4); }
 .row > label { display: inline-flex; align-items: center; gap: var(--s2); }
-@media (max-width: 800px) { .kit-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { .kit-cols { grid-template-columns: minmax(0, 1fr); } }
 /* The .docx preview window: Word-style pages on gray. Page text stays black whatever the site theme is. */
 .docx-host { min-height: 100vh; background: #e5e5e5; }
 .docx-host .docx-wrapper { background: #e5e5e5; padding: var(--s5) 0; }

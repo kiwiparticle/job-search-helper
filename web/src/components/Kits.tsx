@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { apiBlob, apiText, kitFileUrl, notFound } from '../api';
 import { describeRun, getApi, type KitRow, useAct, useActiveRuns, useCompanies, usePostings, useSupplement, useWorking } from '../data';
 import { whenText } from '../format';
-import type { Company } from '../model';
+import type { Company, SupplementEntry } from '../model';
 import { OpenAction } from './OpenAction';
 import { AskPanel } from './AskPanel';
 import { KIT_REVIEW, MARK_APPLIED, REOPEN_APPLICATION, kitAdd, kitRevise, kitReviseAll } from '../actions';
@@ -32,6 +32,7 @@ type KitResult = {
     questions?: Question[];
     keywords?: { term: string; state: string }[];
     readyAt?: string;
+    ownerNotes?: { piece: string; note: string; at: string }[];
     changes?: Change[];
 };
 // kind: how the owner answers (lib/kitReview.js readQuestion). A critique's kit.json isn't checked, so the page checks again.
@@ -52,42 +53,62 @@ function useDecisions(key: string): [Decisions, (change: string, v: 'yes' | 'no'
     return [all, set];
 }
 
-// What the rewrite of one piece is told about the owner's yes and no.
-export const decidedNote = (changes: Change[], d: Decisions, piece: Change['piece']) => {
+// A claim the owner marked "Take it out" is kept beside the yes and no answers, under its own key.
+const claimKey = (claim: string) => `claim:${claim}`;
+// "It's true" saves the claim as an answered question, so later runs count it as a fact. `truth` is capped at 300, a question at 400.
+const claimQuestion = (claim: string) => `Is this true? ${claim}`;
+
+// What the rewrite of one piece is told about the owner's decisions. Claims don't say which piece they are in, so both pieces get them.
+export const decidedNote = (changes: Change[], d: Decisions, piece: Change['piece'], claims: string[] = []) => {
     const pick = (v: 'yes' | 'no') => changes.filter((c) => c.piece === piece && d[c.change] === v).map((c) => `- ${c.change}`);
-    const yes = pick('yes'), no = pick('no');
+    const yes = pick('yes'), no = pick('no'), out = claims.filter((c) => d[claimKey(c)] === 'no').map((c) => `- ${c}`);
     return [
         yes.length ? `The owner said yes to these suggested changes. Make them:\n${yes.join('\n')}` : '',
         no.length ? `The owner said no to these suggested changes. Don't make them, even though a reviewer suggested them:\n${no.join('\n')}` : '',
+        out.length ? `The owner wants these claims taken out, wherever this piece makes them:\n${out.join('\n')}` : '',
     ].filter(Boolean).join('\n\n');
 };
 
-const PIECE_LABEL: [Change['piece'], string][] = [['resume', 'Resume'], ['cover-letter', 'Cover letter']];
+const PIECE_LABEL: Record<Change['piece'], string> = { resume: 'Resume', 'cover-letter': 'Cover letter' };
 
-function SuggestedChanges({ changes, decisions, decide }: { changes: Change[]; decisions: Decisions; decide: (change: string, v: 'yes' | 'no') => void }) {
-    if (!changes.length) return null;
+// Yes or no on suggested changes, one row each.
+function ChangeRows({ changes, decisions, decide }: { changes: Change[]; decisions: Decisions; decide: (change: string, v: 'yes' | 'no') => void }) {
+    return changes.map((c) => (
+        <div key={`${c.piece}:${c.change}`} className="kit-ask" role="group" aria-label={c.change}>
+            <div>
+                <p className={`small ${c.blocker ? 'kit-must' : 'muted'}`}>{c.blocker ? `Must fix, ${PIECE_LABEL[c.piece].toLowerCase()}` : PIECE_LABEL[c.piece]}</p>
+                <p>{c.change}</p>
+            </div>
+            <div className="row">
+                {(['yes', 'no'] as const).map((v) => (
+                    <button key={v} type="button" className="chip" aria-pressed={decisions[c.change] === v} onClick={() => decide(c.change, v)}>{v === 'yes' ? 'Yes' : 'No'}</button>
+                ))}
+            </div>
+        </div>
+    ));
+}
+
+// A claim the reviewers couldn't find in the master resume. True saves it as a fact; Take it out goes in the rewrite's note.
+function ClaimRow({ claim, kitName, fact, out, decide }: { claim: string; kitName: string; fact?: SupplementEntry; out: boolean; decide: (change: string, v: 'yes' | 'no') => void }) {
+    const act = useAct();
+    // Once it is on its way into the master it can only be changed on the Master page.
+    const settled = !!fact && fact.status !== 'open';
+    const dropFact = async () => !fact || act({ type: 'dismissSupplement', id: fact.id }, 'No longer saved as true.');
     return (
-        <section className="card" aria-label="Suggested changes">
-            <div className="card-head"><h3>Suggested changes</h3><span className="card-hint">Yes or no on each, then Rewrite. Only Must fix blocks sending.</span></div>
-            {PIECE_LABEL.map(([piece, label]) => {
-                const mine = changes.filter((c) => c.piece === piece).sort((a, b) => Number(!!b.blocker) - Number(!!a.blocker));
-                return !!mine.length && (
-                    <div key={piece} className="stack">
-                        <h5>{label}</h5>
-                        {mine.map((c) => (
-                            <div key={c.change} className="row" role="group" aria-label={c.change}>
-                                <span>{c.blocker && <b>Must fix: </b>}{c.change}</span>
-                                {(['yes', 'no'] as const).map((v) => (
-                                    <button key={v} type="button" className="chip" aria-pressed={decisions[c.change] === v} onClick={() => decide(c.change, v)}>{v === 'yes' ? 'Yes' : 'No'}</button>
-                                ))}
-                            </div>
-                        ))}
-                    </div>
-                );
-            })}
-        </section>
+        <div className="kit-ask" role="group" aria-label={claim}>
+            <div><p className="small kit-must">Not in your master resume</p><p>{claim}</p></div>
+            <div className="row">
+                <ActionButton className="chip" aria-pressed={!!fact} disabled={settled} title="Saves it as a fact you supplied. Later runs count it as true." action={async () => {
+                    if (fact) return dropFact();
+                    const ok = await act({ type: 'addSupplement', text: 'Yes, it is true.', question: claimQuestion(claim), kit: kitName }, 'Saved as true.');
+                    if (ok && out) decide(claimKey(claim), 'no');
+                }}>It’s true</ActionButton>
+                <ActionButton className="chip" aria-pressed={out} disabled={settled} title="Your next rewrite takes it out." action={async () => { if (await dropFact()) decide(claimKey(claim), 'no'); }}>Take it out</ActionButton>
+            </div>
+        </div>
     );
 }
+
 const NAME_RE = /^[a-z0-9-]+$/;
 const companyOf = (companies: Company[], meta: Meta) => (meta.company ? findCompany(companies, meta.company) as Company | undefined : undefined);
 // The application for a kit's job: same posting id, else same role title.
@@ -209,19 +230,9 @@ const YES_NO = /^(did|do|does|have|has|had|are|is|was|were|can|could|would|will)
 const kindOf = (q: Question) => q.kind ?? (YES_NO.test(q.question) ? 'yes-no' : undefined);
 const HINT: Record<string, string> = { short: 'A sentence or two', example: 'One short example: what you did, where, the result' };
 type Asked = { question: string; why: string; kind?: string; options?: string[]; followUps?: Record<string, string> };
-function Questions({ kitName, questions }: { kitName: string; questions: Question[] }) {
-    const { data: facts = [] } = useSupplement();
-    // The resume's and the letter's notes can ask the same thing: show it once.
-    const open = [...new Map(questions.map((q): Asked => readQuestion({ ...q, kind: kindOf(q) })).map((q) => [q.question, q])).values()]
-        .filter((q) => !facts.some((f) => f.kit === kitName && f.question === q.question));
-    if (!open.length) return null;
-    return (
-        <section className="card" aria-label="Questions for you">
-            <div className="card-head"><h3>Questions for you</h3><span className="card-hint">Saved answers count as true in every later run.</span></div>
-            {open.map((q) => <QuestionRow key={q.question} q={q} kitName={kitName} />)}
-        </section>
-    );
-}
+// The resume's and the letter's notes can ask the same thing: show it once.
+const openQuestions = (questions: Question[], facts: SupplementEntry[], kitName: string) => [...new Map(questions.map((q): Asked => readQuestion({ ...q, kind: kindOf(q) })).map((q) => [q.question, q])).values()]
+    .filter((q) => !facts.some((f) => f.kit === kitName && f.question === q.question));
 
 // One question: its answer buttons, then a text box for Other…, a follow-up, or a question with no buttons.
 function QuestionRow({ q, kitName }: { q: Asked; kitName: string }) {
@@ -331,6 +342,28 @@ function KitLog({ files, reviews }: { files: { name: string; at: string }[]; rev
     );
 }
 
+// One step of the checklist: its number (a check once done), heading and content.
+function Step({ n, title, done, now, aside, children }: { n: number; title: string; done: boolean; now: boolean; aside?: ReactNode; children: ReactNode }) {
+    return (
+        <li className="kit-step" aria-current={now ? 'step' : undefined}>
+            <span className={`kit-step-n${done ? ' done' : ''}`} aria-hidden="true">
+                {done ? <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 7.5l3 3 6-7" /></svg> : n}
+            </span>
+            <section className="kit-step-body" aria-label={title}>
+                <div className="kit-step-head"><h2>{title}</h2>{aside && <span className="small muted">{aside}</span>}</div>
+                {children}
+            </section>
+        </li>
+    );
+}
+
+// Phones pin the current step above the bottom bar; wide screens show every step's button already.
+const PHONE = '(max-width: 600px)';
+const usePhone = () => useSyncExternalStore(
+    (changed) => { const m = window.matchMedia?.(PHONE); m?.addEventListener?.('change', changed); return () => m?.removeEventListener?.('change', changed); },
+    () => Boolean(window.matchMedia?.(PHONE).matches),
+);
+
 export function KitPage() {
     const { name = '' } = useParams();
     const [data, setData] = useState<KitData | null>(null);
@@ -369,6 +402,9 @@ export function KitPage() {
     // The job this kit is for, and its write-up's overview (the job page's "About the job").
     const posting = usePostings().data?.find((p) => p.id === data?.meta.postingId);
     const { lead } = useWriteUp(posting);
+    const { data: facts = [] } = useSupplement();
+    const running = useWorking(data?.meta.company ?? '', data?.meta.role).some((l) => /kit|resume|cover letter|form answers/i.test(l));
+    const phone = usePhone();
 
     if (!NAME_RE.test(name)) return <main className="page"><Link to="/kits">Back to kits</Link><p className="empty">No such kit.</p></main>;
     if (!data) return <main className="page"><Link to="/kits">Back to kits</Link><p className="sub">{failed || 'Loading…'}</p></main>;
@@ -385,19 +421,61 @@ export function KitPage() {
     // The file is stored as resume.docx; the saved copy is named for the job, so it is ready to upload.
     const jobName = [meta.company, meta.role].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
     const savedAs = (file: string) => (jobName ? (file === 'resume.docx' ? `${jobName}.docx` : file === 'cover-letter.docx' ? `${jobName} - Cover letter.docx` : file) : file);
-    const download = (file: string, label: string) => has(file) && <a className="btn primary" href={kitFileUrl(name, file)} download={savedAs(file)}>{label}</a>;
+    const download = (file: string, label: string) => has(file) && <a className="btn" href={kitFileUrl(name, file)} download={savedAs(file)}>{label}</a>;
+
+
+    // Rewritten since its last review: what that review asked for has been dealt with. A kit's own critique has no
+    // review time, so there the note a rewrite leaves (kit-note.js) says it.
+    const rewritten = (piece: Change['piece']) => (lastReview
+        ? Date.parse(savedAt[piece === 'resume' ? 'draft' : 'cover-letter']) > Date.parse(lastReview)
+        : Boolean(kit.ownerNotes?.some((n) => n.piece === piece)));
+    const changes = (kit.changes ?? []).filter((c) => !rewritten(c.piece));
+    const must = changes.filter((c) => c.blocker);
+    const optional = changes.filter((c) => !c.blocker);
+    // A claim doesn't say which piece it is in, so it stays until both have been rewritten.
+    const claims = rewritten('resume') && (!letterNo || rewritten('cover-letter')) ? [] : [...new Set(kit.truth ?? [])];
+    const factFor = (claim: string) => facts.find((f) => f.kit === name && f.question === claimQuestion(claim) && f.status !== 'dismissed');
+    const isOut = (claim: string) => decisions[claimKey(claim)] === 'no';
+    const questions = openQuestions([...(kit.questions ?? []), ...notes.flatMap((x) => x.questions.map((q) => ({ ...q, why: `The writer asked, for the ${x.piece.toLowerCase()}.` })))], facts, name);
+    const left = must.filter((c) => !decisions[c.change]).length + claims.filter((c) => !factFor(c) && !isOut(c)).length + questions.length;
+    // Decided, but not in the files yet: a yes, a claim to take out, or an answer saved after the newest piece.
+    const newest = Math.max(...[savedAt.draft, savedAt['cover-letter']].map((t) => Date.parse(t) || 0));
+    const unused = changes.some((c) => decisions[c.change] === 'yes') || claims.some((c) => isOut(c) && !factFor(c))
+        || facts.some((f) => f.kit === name && (f.status === 'open' || f.status === 'merging') && Date.parse(f.at) > newest);
+    const stage = applied ? 'done' : !draftNo ? 'none' : left ? 'decide' : unused ? 'rewrite' : 'send';
+    const ready = !!kit.readyAt && Object.values(savedAt).every((t) => !t || Date.parse(t) <= Date.parse(kit.readyAt!));
+    const stageText = { done: '', none: '', decide: `${left} to decide`, rewrite: 'Ready to rewrite', send: ready ? 'Ready to send' : 'Nothing left to decide' }[stage];
+    const noteFor = (piece: Change['piece']) => decidedNote(changes, decisions, piece, claims.filter((c) => !factFor(c)));
+    const bothDef = kitReviseAll({ resume: noteFor('resume'), 'cover-letter': noteFor('cover-letter') });
+    const rewriteButton = ctx && draftNo > 0 && (
+        <OpenAction def={letterNo ? bothDef : kitRevise('resume', noteFor('resume'))} ctx={ctx} onDone={started} className={stage === 'rewrite' ? 'primary' : undefined}>{letterNo ? 'Rewrite both…' : 'Rewrite resume…'}</OpenAction>
+    );
+    const appliedButton = ctx && !applied && <OpenAction def={MARK_APPLIED} ctx={ctx} className={stage === 'send' ? 'primary' : undefined}>Mark applied</OpenAction>;
+    // Skip job, or Pursue again once skipped. A ruled-out company's kit comes back only when the company does.
+    const pursue = !applied && company?.stance !== 'Ruled out' && meta.company && meta.role && meta.postingId && (() => {
+        const body = { company: meta.company, postingId: meta.postingId, leadKey: posting?.leadKey ?? company?.jobs?.[meta.postingId]?.leadKey, role: meta.role, url: meta.url };
+        return dropped
+            ? <Decide kind="save" body={body} done={`Back on: ${meta.role}.`} title="Pursue this job again. It moves back to Saved.">Pursue again</Decide>
+            : <Decide kind="skip" body={body} done={`Not pursuing ${meta.role}.`} title="Skip this kit's job. The kit stays, hidden on Kits behind a toggle.">Skip job</Decide>;
+    })();
+    const file = (label: string, state: string, buttons: ReactNode) => (
+        <div className="kit-piece" role="group" aria-label={label}>
+            <div><h3>{label}</h3><span className="meta">{state}</span></div>
+            <div className="row">{buttons}</div>
+        </div>
+    );
 
     return (
-        <main className="page">
+        <main className="page kit-page">
             <Link to="/kits">Back to kits</Link>
             <header className="top">
                 <div>
                     <div className="title-row">
                         <h1>{meta.company ?? name}, {meta.role ?? ''}</h1>
                         {meta.company && <Working company={meta.company} role={meta.role} />}
+                        {stageText && !running && !dropped && !phone && <b className={`kit-stage${stage === 'send' ? ' ok' : ''}`}>{stageText}</b>}
                     </div>
                     {!applied && dropped && <p className="tag">Not pursuing</p>}
-                    {!applied && !dropped && kit.readyAt && Object.values(savedAt).every((t) => !t || Date.parse(t) <= Date.parse(kit.readyAt!)) && <Tip text="Every reviewer in the last review said it's ready to send."><p className="tag solo">Ready to send</p></Tip>}
                     {applied && <p className={`tag${applied.outcome === 'applied' ? ' applied' : ''}`}>{applied.outcome === 'applied' ? 'Applied' : `Applied, ${applied.outcome}`} <span>{applied.approx ? 'about ' : ''}{applied.appliedOn}</span></p>}
                     {applied?.outcome === 'applied' && <p className="small"><NextStep app={applied} /></p>}
                     <p className="row kit-links">
@@ -405,82 +483,59 @@ export function KitPage() {
                         <PostingLink url={meta.url} text="Open posting" />
                         {company && <CompanyLink company={company}>Open company</CompanyLink>}
                     </p>
-                    <KitLog files={files} reviews={kit.reviews ?? []} />
                 </div>
                 <div className="row">
-                    {/* Only what this kit asked for: meta.pieces lists it. */}
-                    {/* A ruled-out company's kit comes back only when the company does. */}
-                    {!applied && company?.stance !== 'Ruled out' && meta.company && meta.role && meta.postingId && (() => {
-                        const body = { company: meta.company, postingId: meta.postingId, leadKey: posting?.leadKey ?? company?.jobs?.[meta.postingId]?.leadKey, role: meta.role, url: meta.url };
-                        return dropped
-                            ? <Decide kind="save" body={body} done={`Back on: ${meta.role}.`} title="Pursue this job again. It moves back to Saved.">Pursue again</Decide>
-                            : <Decide kind="skip" body={body} done={`Not pursuing ${meta.role}.`} title="Skip this kit's job. The kit stays, hidden on Kits behind a toggle.">Skip job</Decide>;
-                    })()}
-                    {ctx && !applied && <OpenAction def={MARK_APPLIED} ctx={ctx}>Mark applied</OpenAction>}
+                    {dropped && pursue}
                     {applied && company && <FollowedUpButton company={company} app={applied} />}
                     {ctx?.closedApplication && <OpenAction def={REOPEN_APPLICATION} ctx={ctx}>Reopen application</OpenAction>}
-                    {ctx && <OpenAction def={KIT_REVIEW} ctx={ctx} onDone={started}>Get feedback + questions…</OpenAction>}
                 </div>
             </header>
-            {lead?.overview && <section className="section" aria-label="Job overview"><h3>About the job</h3><p><RichText text={lead.overview} /></p></section>}
-            {/* One row per piece: what it is now, then what you can do with it. */}
-            <section className="kit-pieces" aria-label="Pieces">
-                {ctx && draftNo > 0 && letterNo > 0 && (
-                    <div className="kit-pieces-all">
-                        <OpenAction def={kitReviseAll({ resume: decidedNote(kit.changes ?? [], decisions, 'resume'), 'cover-letter': decidedNote(kit.changes ?? [], decisions, 'cover-letter') })} ctx={ctx} onDone={started}>Rewrite all…</OpenAction>
-                    </div>
-                )}
-                <div className="kit-piece" role="group" aria-label="Resume">
-                    <h3>Resume</h3>
-                    <span className="meta">{draftNo ? `Draft ${draftNo}${saved('draft')}` : 'None yet'}</span>
-                    <div className="row">
-                        {ctx && draftNo > 0 && <OpenAction def={kitRevise('resume', decidedNote(kit.changes ?? [], decisions, 'resume'))} ctx={ctx} onDone={started}>Rewrite…</OpenAction>}
-                        {download('resume.docx', 'Download')}
-                        {preview('resume.docx', 'Preview')}
-                    </div>
-                </div>
-                <div className="kit-piece" role="group" aria-label="Cover letter">
-                    <h3>Cover letter</h3>
-                    <span className="meta">{letterNo ? `Version ${letterNo}${saved('cover-letter')}` : 'None yet'}</span>
-                    <div className="row">
-                        {ctx && (letterNo ? <OpenAction def={kitRevise('cover-letter', decidedNote(kit.changes ?? [], decisions, 'cover-letter'))} ctx={ctx} onDone={started}>Rewrite…</OpenAction> : <OpenAction def={kitAdd('cover-letter', false)} ctx={ctx} onDone={started}>Write…</OpenAction>)}
-                        {letterNo > 0 && download('cover-letter.docx', 'Download')}
-                        {letterNo > 0 && preview('cover-letter.docx', 'Preview')}
-                    </div>
-                </div>
-                <div className="kit-piece" role="group" aria-label="Form answers">
-                    <h3>Form answers</h3>
-                    <span className="meta">{answersNo ? `Version ${answersNo}${saved('answers')}` : 'None yet'}</span>
-                    <div className="row">
-                        {ctx && <OpenAction def={kitAdd('answers', answersNo > 0)} ctx={ctx} onDone={started}>{answersNo ? 'Rewrite…' : 'Write…'}</OpenAction>}
-                        {answersNo > 0 && download('answers.md', 'Download')}
-                    </div>
-                </div>
-            </section>
-            {meta.company && (
-                <section className="section" aria-label="Ask about this job">
-                    <h3>Ask about this job</h3>
-                    <AskPanel company={meta.company} postingId={meta.postingId} role={meta.role} kit={name} open folded />
-                </section>
-            )}
             <div className="kit-cols">
-                <div className="kit-side" aria-label="Reviews">
-                    {notes.some((x) => x.text) && (
-                        <section className="card" aria-label="Notes from the writer">
-                            <h3>Notes from the writer</h3>
-                            {notes.filter((x) => x.text).map((x) => <div key={x.piece}><h5>{x.piece}</h5><p className="prose kit-notes">{x.text}</p></div>)}
-                        </section>
+                <ol className="kit-steps">
+                    <Step n={1} title="Decide" done={draftNo > 0 && !left} now={stage === 'decide'} aside={left ? `${left} left` : ''}>
+                        <p className="muted">{left || changes.length || claims.length ? 'Nothing changes in the files until you rewrite.' : 'Nothing to decide. Ask for feedback to get suggestions and questions.'}</p>
+                        <ChangeRows changes={must} decisions={decisions} decide={decide} />
+                        {claims.map((c) => <ClaimRow key={c} claim={c} kitName={name} fact={factFor(c)} out={isOut(c) && !factFor(c)} decide={decide} />)}
+                        {questions.length > 0 && (
+                            <section className="kit-questions" aria-label="Questions for you">
+                                {questions.map((q) => <QuestionRow key={q.question} q={q} kitName={name} />)}
+                            </section>
+                        )}
+                        {optional.length > 0 && (
+                            <Fold className="fold-box" label="Optional suggestions" title={`${optional.length} optional suggestion${optional.length === 1 ? '' : 's'}`}>
+                                <ChangeRows changes={optional} decisions={decisions} decide={decide} />
+                            </Fold>
+                        )}
+                        <div className="row">{ctx && <OpenAction def={KIT_REVIEW} ctx={ctx} onDone={started}>Get feedback + questions…</OpenAction>}</div>
+                    </Step>
+                    {draftNo > 0 && (
+                        <Step n={2} title="Rewrite" done={!left && !unused} now={stage === 'rewrite'}>
+                            <p className="muted">{left ? 'Best after you decide. You can rewrite now with what you have answered.' : unused ? 'Puts your answers into the files.' : 'Nothing waiting to go in. You can still rewrite with a note.'}</p>
+                            <div className="row">
+                                {!(phone && stage === 'rewrite') && rewriteButton}
+                                {ctx && letterNo > 0 && <OpenAction def={kitRevise('resume', noteFor('resume'))} ctx={ctx} onDone={started}>Resume only…</OpenAction>}
+                                {ctx && letterNo > 0 && <OpenAction def={kitRevise('cover-letter', noteFor('cover-letter'))} ctx={ctx} onDone={started}>Cover letter only…</OpenAction>}
+                            </div>
+                        </Step>
                     )}
-                    {/* A piece rewritten since the last review has had its changes applied: hide them until the next review. */}
-                    <SuggestedChanges changes={(kit.changes ?? []).filter((c) => !(Date.parse(savedAt[c.piece === 'resume' ? 'draft' : 'cover-letter']) > Date.parse(lastReview)))} decisions={decisions} decide={decide} />
-                    <Questions kitName={name} questions={[...(kit.questions ?? []), ...notes.flatMap((x) => x.questions.map((q) => ({ ...q, why: `The writer asked, for the ${x.piece.toLowerCase()}.` })))]} />
-                    {!!kit.truth?.length && (
-                        <section className="card disputed"><h3>Claims not in your master resume</h3><ul className="plain">{kit.truth.map((t) => <li key={t}>{t}</li>)}</ul></section>
-                    )}
-                </div>
-                <aside className="kit-side" aria-label="Keyword filters">
+                    <Step n={draftNo ? 3 : 2} title="Send" done={Boolean(applied)} now={stage === 'send'}>
+                        <div>
+                            {file('Resume', draftNo ? `Draft ${draftNo}${saved('draft')}` : 'None yet', <>{preview('resume.docx', 'Preview')}{download('resume.docx', 'Download')}</>)}
+                            {file('Cover letter', letterNo ? `Version ${letterNo}${saved('cover-letter')}` : 'None yet', letterNo
+                                ? <>{preview('cover-letter.docx', 'Preview')}{download('cover-letter.docx', 'Download')}</>
+                                : ctx && <OpenAction def={kitAdd('cover-letter', false)} ctx={ctx} onDone={started}>Write…</OpenAction>)}
+                            {file('Form answers', answersNo ? `Version ${answersNo}${saved('answers')}` : 'None yet', <>
+                                {ctx && <OpenAction def={kitAdd('answers', answersNo > 0)} ctx={ctx} onDone={started}>{answersNo ? 'Rewrite…' : 'Write…'}</OpenAction>}
+                                {answersNo > 0 && download('answers.md', 'Download')}
+                            </>)}
+                        </div>
+                        {!applied && <p className="muted">{unused ? 'You can send these files any time. They don’t have all your answers yet.' : 'Apply on the company’s site, then mark it here.'}</p>}
+                        {!applied && !(phone && stage === 'send') && <div className="row">{appliedButton}</div>}
+                    </Step>
+                </ol>
+                <aside className="kit-side" aria-label="More about this kit">
                     {!!kit.keywords?.length && (
-                        <section>
+                        <section aria-label="Keyword filters">
                             <h3>Keyword filters</h3>
                             <p className="meta">Must-have terms from the posting, and whether the resume uses them.</p>
                             {kit.keywords.map((k) => (
@@ -491,8 +546,26 @@ export function KitPage() {
                             ))}
                         </section>
                     )}
+                    {lead?.overview && <section><Fold title="About the job"><p className="prose"><RichText text={lead.overview} /></p></Fold></section>}
+                    {notes.some((x) => x.text) && (
+                        <section aria-label="Notes from the writer">
+                            <Fold title="Notes from the writer">
+                                {notes.filter((x) => x.text).map((x) => <div key={x.piece}><h5>{x.piece}</h5><p className="prose kit-notes">{x.text}</p></div>)}
+                            </Fold>
+                        </section>
+                    )}
+                    {(files.length > 0 || !!kit.reviews?.length) && <section><KitLog files={files} reviews={kit.reviews ?? []} /></section>}
+                    {meta.company && (
+                        <section aria-label="Ask about this job">
+                            <AskPanel company={meta.company} postingId={meta.postingId} role={meta.role} kit={name} open folded />
+                        </section>
+                    )}
+                    {!dropped && pursue && <section><div className="row">{pursue}</div></section>}
                 </aside>
             </div>
+            {phone && stageText && !running && !dropped && (
+                <div className="kit-next"><b className={`kit-stage${stage === 'send' ? ' ok' : ''}`}>{stageText}</b>{stage === 'rewrite' ? rewriteButton : stage === 'send' && appliedButton}</div>
+            )}
         </main>
     );
 }

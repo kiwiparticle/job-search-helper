@@ -351,8 +351,8 @@ const actions = {
         return json(202, { ok: true });
     },
     async kitRevise(b, { gh }) {
-        // The typed note (2000) plus the owner's yes and no on up to 12 suggested changes.
-        if (!str(b.company, 120) || !str(b.role, 160) || !opt(b.note, 5000)) return bad('bad revise fields');
+        // The typed note (2000), yes and no on up to 12 suggested changes, and up to 40 claims to take out.
+        if (!str(b.company, 120) || !str(b.role, 160) || !opt(b.note, 20000)) return bad('bad revise fields');
         if (!['claude', 'codex'].includes(b.reviser)) return bad('bad reviser');
         if (![undefined, 'resume', 'cover-letter'].includes(b.piece)) return bad('bad piece');
         await gh.dispatch('kit-revise.yml', { company: b.company, role: b.role, reviser: b.reviser, ...(b.piece === 'cover-letter' && { piece: b.piece }), ...(b.note && { note: b.note }) });
@@ -361,7 +361,7 @@ const actions = {
     // Rewrite all: the resume and cover letter at once, as two runs. One request, so it never starts only half.
     async kitReviseAll(b, { gh }) {
         const notes = b.notes ?? {};
-        if (!str(b.company, 120) || !str(b.role, 160) || !opt(notes.resume, 5000) || !opt(notes['cover-letter'], 5000)) return bad('bad revise fields');
+        if (!str(b.company, 120) || !str(b.role, 160) || !opt(notes.resume, 20000) || !opt(notes['cover-letter'], 20000)) return bad('bad revise fields');
         if (!['claude', 'codex'].includes(b.reviser)) return bad('bad reviser');
         for (const piece of ['resume', 'cover-letter']) {
             await gh.dispatch('kit-revise.yml', { company: b.company, role: b.role, reviser: b.reviser, ...(piece === 'cover-letter' && { piece }), ...(notes[piece] && { note: notes[piece] }) });

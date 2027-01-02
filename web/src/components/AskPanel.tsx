@@ -78,7 +78,7 @@ export function AskPanel({ company, open, folded, postingId, role, kit }: { comp
             <MarkdownText text={m.text} />
         </div>
     );
-    const ask = <OpenAction def={ASK} ctx={{ company, postingId, role, kit }} className="primary" onDone={(v) => setPending({ by: 'owner', text: v.question, at: new Date().toISOString() })}>{postingId || kit ? 'Ask about this job' : 'Ask a question'}</OpenAction>;
+    const ask = <OpenAction def={ASK} ctx={{ company, postingId, role, kit }} className={kit ? undefined : 'primary'} onDone={(v) => setPending({ by: 'owner', text: v.question, at: new Date().toISOString() })}>{postingId || kit ? 'Ask about this job' : 'Ask a question'}</OpenAction>;
 
     const body = (
         <>

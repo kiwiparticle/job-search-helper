@@ -23,6 +23,7 @@ const posts: Record<string, unknown>[] = [];
 const path = (url: string) => decodeURIComponent(url.split('path=')[1] ?? '');
 let registry: unknown = null;
 let kitQuestions: { question: string; kind?: string; options?: unknown; followUps?: unknown }[] = [];
+let supplement: unknown[] = [];
 let activity: unknown[] = [];
 let intake: unknown = { runs: [] };
 let status: { workflow: string; title: string; status: string; startedAt: string; url: string }[] = [];
@@ -40,6 +41,7 @@ beforeEach(() => {
     activity = [];
     registry = null;
     kitQuestions = [];
+    supplement = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === 'POST') {
             const body = JSON.parse(String(init.body));
@@ -56,7 +58,7 @@ beforeEach(() => {
         if (url === '/api/kits') return new Response(JSON.stringify([gammaRow, acmeRow]));
         if (url === '/api/kit?key=acme-staff') return new Response(JSON.stringify({ kit: { ...acmeRow, state: { open: [{ issue: 'Title', drafter: 'a', reviewer: 'b' }], questions: kitQuestions } }, files: acmeFiles }));
         if (url.startsWith('/api/kit?')) return new Response('{"error":"No such kit."}', { status: 404 });
-        return apiAnswer(url, { companies, postings, activity, status, files: { 'profile.json': { payFloor: 170000, currency: 'USD' }, ...(registry ? { 'models.json': registry } : {}) } });
+        return apiAnswer(url, { companies, postings, supplement, activity, status, files: { 'profile.json': { payFloor: 170000, currency: 'USD' }, ...(registry ? { 'models.json': registry } : {}) } });
     }));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -753,10 +755,11 @@ test('the kit page links its job and shows the job overview', async () => {
     report = { leads: [{ key: 'acme::staff', company: 'Acme', role: 'Staff Engineer', foundBy: 'claude', overview: 'Build the billing platform.' }] };
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     expect(await screen.findByRole('link', { name: 'Open job' })).toHaveAttribute('href', '/jobs/pa1');
-    expect(await screen.findByText('Build the billing platform.')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'About the job' }));
+    expect(screen.getByText('Build the billing platform.')).toBeInTheDocument();
 });
 
-// Opens a kit action: a header button, or a button on one piece's row.
+// Opens a kit action, by its button's name or within one piece's row.
 const openKit = async (button: string, row?: string) => {
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     const scope = row ? within(await screen.findByRole('group', { name: row })) : screen;
@@ -768,19 +771,19 @@ test('the kit page has a row per piece with its own buttons, and no Actions menu
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     const resume = within(await screen.findByRole('group', { name: 'Resume' }));
     expect(await resume.findByText(/^Draft 1/)).toBeInTheDocument();
-    expect(resume.getByRole('button', { name: 'Rewrite…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rewrite resume…' })).toBeInTheDocument();
     expect(resume.getByRole('link', { name: 'Download' })).toBeInTheDocument();
     const letter = within(screen.getByRole('group', { name: 'Cover letter' }));
     expect(letter.getByText('None yet')).toBeInTheDocument();
     expect(letter.getByRole('button', { name: 'Write…' })).toBeInTheDocument();
-    expect(letter.queryByRole('button', { name: 'Rewrite…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cover letter only…' })).toBeNull();
     expect(within(screen.getByRole('group', { name: 'Form answers' })).getByRole('button', { name: 'Write…' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Actions ▾' })).toBeNull();
 });
 
-test('a kit with a cover letter offers Rewrite on its row and posts the piece', async () => {
+test('a kit with a cover letter can rewrite the letter alone and posts the piece', async () => {
     acmeFiles = files('draft-1.md', 'cover-letter-2.md', 'cover-letter.docx');
-    const dialog = await openKit('Rewrite…', 'Cover letter');
+    const dialog = await openKit('Cover letter only…');
     expect(within(dialog).getByText('Rewrite the cover letter from feedback')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
     await screen.findByText(/A new cover letter/);
@@ -845,6 +848,7 @@ test('the writer notes at the top of the newest draft show on the kit page, not 
     });
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     const notes = await screen.findByRole('region', { name: 'Notes from the writer' });
+    await userEvent.click(within(notes).getByRole('button', { name: 'Notes from the writer' }));
     expect(notes.textContent).toContain('Led with the editor.');
     expect(notes.textContent).toContain('Kept the summary.');
     expect(notes.textContent).not.toContain('old');
@@ -862,6 +866,7 @@ test("the writer's questions move from the notes to the questions card", async (
     expect(within(qs).getByText('did you author Figma files?')).toBeInTheDocument();
     expect(within(qs).getByText('is it remote?')).toBeInTheDocument();
     const notes = screen.getByRole('region', { name: 'Notes from the writer' });
+    await userEvent.click(within(notes).getByRole('button', { name: 'Notes from the writer' }));
     expect(notes.textContent).toContain('led with the editor.');
     expect(notes.textContent).not.toContain('Figma');
 });
@@ -915,21 +920,21 @@ test('Get feedback sends the note and the chosen reviewers', async () => {
     expect(posts).toEqual([{ type: 'kitReview', company: 'Acme', role: 'Staff Engineer', reviewers: 'codex', note: 'check keywords' }]);
 });
 
-test('Rewrite all shows once there is a resume and a cover letter, and sends one note for each', async () => {
+test('Rewrite both shows once there is a resume and a cover letter, and sends one note for each', async () => {
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     await screen.findByRole('group', { name: 'Resume' });
-    expect(screen.queryByRole('button', { name: 'Rewrite all…' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rewrite both…' })).not.toBeInTheDocument();
     cleanup();
     acmeFiles = files('draft-1.md', 'cover-letter-1.md');
-    const dialog = await openKit('Rewrite all…');
+    const dialog = await openKit('Rewrite both…');
     await userEvent.type(within(dialog).getByLabelText('Note for the model'), 'plainer');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
     await screen.findByText(/Revising both\./);
     expect(posts).toEqual([{ type: 'kitReviseAll', company: 'Acme', role: 'Staff Engineer', reviser: 'claude', notes: { resume: 'plainer', 'cover-letter': 'plainer' } }]);
 });
 
-test('Rewrite on the resume row sends the reviser and the note', async () => {
-    const dialog = await openKit('Rewrite…', 'Resume');
+test('Rewrite resume sends the reviser and the note', async () => {
+    const dialog = await openKit('Rewrite resume…');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Who rewrites' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Codex' }));
     await userEvent.type(within(dialog).getByLabelText('Note for the model'), 'plainer summary');
@@ -945,13 +950,14 @@ test("suggested changes: the owner's yes and no go with that piece's rewrite, af
         ? new Response(JSON.stringify({ kit: { ...acmeRow, state: { changes, reviews: [{ model: 'codex', at: 'T1' }] } }, files: acmeFiles }))
         : base(url, init)));
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
-    const card = within(await screen.findByRole('region', { name: 'Suggested changes' }));
+    const card = within(await screen.findByRole('region', { name: 'Decide' }));
+    await userEvent.click(card.getByRole('button', { name: '2 optional suggestions' }));
     await userEvent.click(within(card.getByRole('group', { name: 'Add .NET Core' })).getByRole('button', { name: 'Yes' }));
     await userEvent.click(within(card.getByRole('group', { name: 'Cut the Vite bullet' })).getByRole('button', { name: 'No' }));
     await userEvent.click(within(card.getByRole('group', { name: 'Name the company' })).getByRole('button', { name: 'Yes' }));
     expect(within(card.getByRole('group', { name: 'Add .NET Core' })).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true');
     expect(card.getByRole('group', { name: 'Cut the Vite bullet' }).textContent).toContain('Must fix');
-    await userEvent.click(within(screen.getByRole('group', { name: 'Resume' })).getByRole('button', { name: 'Rewrite…' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Rewrite resume…' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Note for the model'), 'plainer summary');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
@@ -969,9 +975,72 @@ test('suggested changes for a piece rewritten since the last review are hidden',
         ? new Response(JSON.stringify({ kit: { ...acmeRow, state: { changes, reviews: [{ model: 'codex', at: '2026-12-02T00:00:00Z' }] } }, files: acmeFiles }))
         : base(url, init)));
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
-    const card = await screen.findByRole('region', { name: 'Suggested changes' });
+    const card = await screen.findByRole('region', { name: 'Decide' });
+    await userEvent.click(within(card).getByRole('button', { name: '1 optional suggestion' }));
     expect(card.textContent).toContain('Name the company');
     expect(card.textContent).not.toContain('.NET Core');
+});
+
+// The Acme kit with this state and these files.
+const withKit = (state: object, kitFiles = acmeFiles) => {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => (String(url) === '/api/kit?key=acme-staff'
+        ? new Response(JSON.stringify({ kit: { ...acmeRow, state }, files: kitFiles }))
+        : base(url, init)));
+    return openQuestions();
+};
+const REVIEWED = { reviews: [{ model: 'codex', at: '2026-12-02T00:00:00Z' }] };
+const TWO = [{ name: 'draft-1.md', at: '2026-12-01T00:00:00Z' }, { name: 'cover-letter-1.md', at: '2026-12-01T00:00:00Z' }];
+
+test('a claim marked Take it out goes in both pieces\' rewrite, and the kit moves from deciding to rewriting', async () => {
+    withKit({ ...REVIEWED, truth: ['"Led a team of 8"'] }, TWO);
+    const claim = within(await screen.findByRole('group', { name: '"Led a team of 8"' }));
+    expect(screen.getByText('1 to decide')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rewrite both…' })).not.toHaveClass('primary');
+    await userEvent.click(claim.getByRole('button', { name: 'Take it out' }));
+    expect(await screen.findByText('Ready to rewrite')).toBeInTheDocument();
+    expect(posts).toEqual([]);
+    const rewrite = screen.getByRole('button', { name: 'Rewrite both…' });
+    expect(rewrite).toHaveClass('primary');
+    await userEvent.click(rewrite);
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start' }));
+    const note = 'The owner wants these claims taken out, wherever this piece makes them:\n- "Led a team of 8"';
+    await waitFor(() => expect(posts).toEqual([expect.objectContaining({ type: 'kitReviseAll', notes: { resume: note, 'cover-letter': note } })]));
+});
+
+test('It’s true saves the claim as a fact for this kit', async () => {
+    withKit({ ...REVIEWED, truth: ['"Led a team of 8"'] }, TWO);
+    await userEvent.click(within(await screen.findByRole('group', { name: '"Led a team of 8"' })).getByRole('button', { name: 'It’s true' }));
+    await waitFor(() => expect(posts).toEqual([{ type: 'addSupplement', text: 'Yes, it is true.', question: 'Is this true? "Led a team of 8"', kit: 'acme-staff' }]));
+});
+
+test('a claim saved as true counts as decided; Take it out drops the fact first', async () => {
+    supplement = [{ id: 'f1', text: 'Yes, it is true.', question: 'Is this true? "Led a team of 8"', kit: 'acme-staff', at: '2026-12-03T00:00:00Z', status: 'open' }];
+    withKit({ ...REVIEWED, truth: ['"Led a team of 8"'] }, TWO);
+    expect(await screen.findByText('Ready to rewrite')).toBeInTheDocument();
+    const claim = within(screen.getByRole('group', { name: '"Led a team of 8"' }));
+    expect(claim.getByRole('button', { name: 'It’s true' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(claim.getByRole('button', { name: 'Take it out' }));
+    await waitFor(() => expect(posts).toEqual([{ type: 'dismissSupplement', id: 'f1' }]));
+});
+
+test('claims stay until both pieces are rewritten, then Mark applied is the main button', async () => {
+    const state = { ...REVIEWED, truth: ['"Led a team of 8"'] };
+    const draft2 = { name: 'draft-2.md', at: '2026-12-03T00:00:00Z' };
+    const { unmount } = withKit(state, [...TWO, draft2]);
+    expect(await screen.findByRole('group', { name: '"Led a team of 8"' })).toBeInTheDocument();
+    unmount();
+    withKit(state, [...TWO, draft2, { name: 'cover-letter-2.md', at: '2026-12-03T00:00:00Z' }]);
+    expect(await screen.findByText('Nothing left to decide')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: '"Led a team of 8"' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mark applied' })).toHaveClass('primary');
+});
+
+test('a phone pins the current step, with one copy of its button', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    withKit({});
+    const button = await screen.findByRole('button', { name: 'Mark applied' });
+    expect(button.closest('.kit-next')).toHaveTextContent('Nothing left to decide');
 });
 
 test('Write on the cover letter row posts that piece with the drafter and note', async () => {
@@ -1103,7 +1172,7 @@ test('a running review shows on the kit page and disables the kit actions', asyn
     const title = screen.getByRole('heading', { level: 1 });
     expect(within(title.parentElement!).getByRole('status')).toHaveTextContent('Reviewing a kit');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Get feedback + questions…' })).toBeDisabled());
-    expect(within(screen.getByRole('group', { name: 'Resume' })).getByRole('button', { name: 'Rewrite…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Rewrite resume…' })).toBeDisabled();
     expect(within(screen.getByRole('group', { name: 'Cover letter' })).getByRole('button', { name: 'Write…' })).toBeDisabled();
 });
 
