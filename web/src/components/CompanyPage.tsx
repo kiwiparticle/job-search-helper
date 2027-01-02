@@ -262,7 +262,7 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
             <section className="section company-status" aria-label="Applications">
                 <h3>Applications<span className="count-chip">{apps.length}</span></h3>
                 <div className="company-apps">
-                    {apps.map((a) => <AppCard key={a.id} row={{ company, app: a }} posting={postings.find((p) => applicationFor(company, p) === a)} onCompany />)}
+                    {apps.map((a) => <AppCard key={a.id} row={{ company, app: a }} posting={postings.find((p) => p.id === a.postingId) ?? postings.find((p) => applicationFor(company, p) === a)} onCompany />)}
                 </div>
             </section>
         )}

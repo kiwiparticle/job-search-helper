@@ -262,3 +262,15 @@ test('updated: a saved job with an unseen search update shows until marked seen'
     assert.deepEqual(newQueue(saved(), [post()]), []);
     assert.deepEqual(newQueue([co('Acme', { jobs: { 'key:p1': { state: 'skipped', at: '2026-11-01' } } })], [post({ update })]), []);
 });
+
+// A feed's copy of a job (Jobicy, We Work Remotely…) has its own id and often a reworded title.
+test('a feed copy of a job already applied to stays out of New and is Closed in Jobs, open or ended', () => {
+    const app = { id: 'x', postingId: 'ashby:1', leadKey: 'acme::foundingstaffengineerplatform', role: 'Founding Staff Engineer, Platform', outcome: 'no response', appliedOn: '2026-10-23' };
+    const copy = post({ id: 'jobicy:1', leadKey: 'acme::staffengineerplatformteam', role: 'Staff Engineer, Platform team', source: 'sweep', feed: 'Jobicy' });
+    const companies = [co('Acme', { applications: [app] })];
+    assert.deepEqual(newQueue(companies, [copy]), []);
+    assert.deepEqual(jobsList(companies, [copy]).map((r) => r.closed), [true]);
+    // Another role at the company, and the same wording on the company's own board, are separate openings.
+    assert.equal(newQueue(companies, [{ ...copy, leadKey: 'acme::staffengineerdatateam' }]).length, 1);
+    assert.equal(newQueue(companies, [{ ...copy, id: 'ashby:2', feed: undefined }]).length, 1);
+});

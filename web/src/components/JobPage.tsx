@@ -104,7 +104,7 @@ function AssessmentBlock({ posting }: { posting: WriteUp }) {
 }
 
 // What the actions need to know about a job. A posting has all of it; a job entry with no posting yet has its key as id.
-export type JobRef = { id: string; role: string; url?: string; leadKey: string };
+export type JobRef = { id: string; role: string; url?: string; leadKey: string; feed?: string };
 
 // Save, Skip and the Actions menu. `review` (an unjudged role) puts Review first.
 export function JobActions({ company, job, review }: { company: Company; job: JobRef; review?: boolean }) {
@@ -115,7 +115,7 @@ export function JobActions({ company, job, review }: { company: Company; job: Jo
     const state = company.jobs[job.id]?.state;
     // An application for this posting, or an open one for the same role (the same rule as the New queue).
     const { data: postings = [] } = usePostings();
-    const open = Boolean(appliedTo(company, { id: job.id, leadKey: job.leadKey }));
+    const open = Boolean(appliedTo(company, job));
     const applying = state === 'applying' && !open;
     const status = useKitStatus(company.name, job.role, job.id, company.jobs[job.id]?.kitStartedAt);
     return (
@@ -267,13 +267,13 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
     const e = entry ?? (posting && jobEntry(company, posting));
     const job: JobRef = posting ?? { id: id ?? '', role: e?.role ?? '', url: e?.url, leadKey: e?.leadKey ?? '' };
     const gone = posting?.posted === 'no';
-    const app: Application | undefined = applicationFor(company, { id: job.id, leadKey: job.leadKey });
+    const app: Application | undefined = applicationFor(company, job);
     const history = useJobHistory(company, posting, e);
     return (
         <article className="card detail-card" aria-label={`${job.role} job`}>
             {/* Wide: pinned to the top. Phones: its parts join the card, the buttons pinned at the bottom. */}
             <div className="head-line">
-                <span className="head-who"><CompanyLink company={company} />{company.stance && <Tag tone={company.stance === 'Ruled out' ? 'bad' : 'plain'}>{company.stance}</Tag>}{posting && <JobTags company={company} posting={posting} kits={kits} />}</span>
+                <span className="head-who"><CompanyLink company={company} />{company.stance && (!app || company.stance === 'Ruled out') && <Tag tone={company.stance === 'Ruled out' ? 'bad' : 'plain'}>{company.stance}</Tag>}{posting && <JobTags company={company} posting={posting} kits={kits} />}</span>
                 <JobActions company={company} job={job} review={unjudged} />
             </div>
             <header className="job-head">
@@ -283,6 +283,7 @@ export function JobPanel({ company, posting, id, entry, openLink, unjudged }: { 
                     <Working company={company.name} role={job.role} />
                 </div>
                 {app?.outcome === 'applied' && <div className="actions"><StageControls company={company} app={app} /><span className="small"><NextStep app={app} /></span></div>}
+                {app && app.outcome !== 'applied' && <p className="small muted">Applied {app.approx ? 'about ' : ''}{app.appliedOn}</p>}
             </header>
             {e?.state === 'skipped' && <p className="small"><Tag>Skipped</Tag> {e.reasons?.filter((r: { state: string; reason: string }) => r.state === 'skipped' && r.reason).pop()?.reason}</p>}
             {posting && nowPass(posting) && <PassWhy posting={posting} />}

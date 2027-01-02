@@ -335,6 +335,15 @@ test('Edit posting link… in the job Actions menu sends setPostingUrl', async (
     await waitFor(() => expect(posts).toEqual([{ type: 'setPostingUrl', company: 'X Corp', postingId: 'p1', url: 'https://x.example/2' }]));
 });
 
+test('a feed copy of a job already applied to says so on the job page: outcome, dates, no Watching and no Apply', () => {
+    const app = { id: 'a1', postingId: 'ashby:1', leadKey: 'x::foundingstaffengineer', role: 'Founding Staff Engineer', appliedOn: '2026-10-23', outcome: 'no response' as const, outcomeOn: '2026-12-21' };
+    wrap(<JobPanel company={company({ applications: [app] })} posting={posting({ id: 'jobicy:1', leadKey: 'x::staffengineerteam', feed: 'Jobicy' })} />);
+    expect(screen.getByText('No response 2026-12-21')).toBeInTheDocument();
+    expect(screen.getByText('Applied 2026-10-23')).toBeInTheDocument();
+    expect(screen.queryByText('Watching', { selector: '.head-who .tag' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
+});
+
 test('the job header: company block, links row, + note, no Kind pills', () => {
     wrap(<JobPanel company={company({ size: '200 employees (unverified)', funding: 'Series B', domain: 'Payroll software', website: 'https://x.example', careersUrl: 'https://x.example/careers' })} posting={posting({ pay: '$180k-$210k' })} />);
     expect(screen.getByText('200 employees')).toHaveClass('unverified');
