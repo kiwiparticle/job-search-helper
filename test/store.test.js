@@ -85,13 +85,11 @@ test('finishedRun result is stored and returned', async () => {
     assert.deepEqual(await finishedResult(db, 'r1'), { changes: [1] });
 });
 
-test('history replaces one company only; loadHistory orders by company then n', async () => {
+test('loadHistory orders by company then n', async () => {
     const db = await fresh();
     const rows = (t) => [{ heading: 'h1', text: `${t}1` }, { heading: 'h2', text: `${t}2` }];
-    await writeRows(db, { history: [{ companyKey: 'b', rows: rows('b') }, { companyKey: 'a', rows: rows('a') }] });
+    for (const key of ['b', 'a']) await db.batch(rows(key).map((r, i) => db.prepare('INSERT INTO history (company_key, n, data) VALUES (?, ?, ?)').bind(key, i + 1, JSON.stringify(r))));
     assert.deepEqual((await loadHistory(db)).map((r) => `${r.companyKey}:${r.text}`), ['a:a1', 'a:a2', 'b:b1', 'b:b2']);
-    await writeRows(db, { history: [{ companyKey: 'a', rows: [{ heading: 'x', text: 'new' }] }] });
-    assert.deepEqual((await loadHistory(db, 'a')).map((r) => r.text), ['new']);
     assert.equal((await loadHistory(db, 'b')).length, 2);
     assert.equal((await historyLines(db, 'b')).split('\n').length, 3);
 });

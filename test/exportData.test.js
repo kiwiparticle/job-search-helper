@@ -17,13 +17,19 @@ test('export output parses back to the rows in D1', async () => {
     await writeRows(db, {
         companies: [{ id: 'acme', version: null, record: co }],
         postings: [{ id: 'key:1', version: null, record: p }],
-        history: [{ companyKey: 'acme', rows: [{ date: '2026-11-01', text: 'a' }, { date: '2026-11-02', text: 'b' }] }],
+        tune: [{ id: 'tune:t:1', version: null, record: { id: 'tune:t:1', status: 'open' } }],
+        finishedRun: { run: 'r1', at: 't', result: { saved: 1 } },
     });
+    await db.batch(['a', 'b'].map((text, i) => db.prepare('INSERT INTO history (company_key, n, data) VALUES (?, ?, ?)').bind('acme', i + 1, JSON.stringify({ text }))));
+    await db.prepare("INSERT INTO seen (kind, id, at) VALUES ('new', 'key:1', 't')").bind().run();
     const dir = mkdtempSync(join(tmpdir(), 'export-'));
     await exportData(db, dir);
     const read = (f) => readFileSync(join(dir, 'data', f), 'utf8');
     assert.deepEqual(parseCompanies(read('companies.jsonl')), (await loadAll(db, 'companies')).map((r) => r.record));
     assert.deepEqual(parsePostings(read('postings.jsonl')), (await loadAll(db, 'postings')).map((r) => r.record));
+    assert.deepEqual(JSON.parse(read('tune.jsonl')).data.status, 'open');
+    assert.deepEqual(JSON.parse(read('finished-runs.jsonl')).result, { saved: 1 });
+    assert.equal(JSON.parse(read('seen.jsonl')).id, 'key:1');
     assert.deepEqual(read('history.jsonl').trim().split('\n').map((l) => JSON.parse(l).text), ['a', 'b']);
 });
 

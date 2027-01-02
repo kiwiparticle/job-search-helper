@@ -4,7 +4,7 @@ import { getJson } from '../api';
 import { useAct } from '../data';
 import { ActionButton } from '../toast';
 import { SETTINGS, shown } from '../../../lib/settings.js';
-import { DEFAULT_ROLE, DEFAULT_ROLE_NOT, QA_ROLE, QA_ROLE_NOT, hasWord, rejectReason, words } from '../../../lib/titleWords.js';
+import { DEFAULT_ROLE, DEFAULT_ROLE_NOT, QA_ROLE, hasWord, rejectReason, words } from '../../../lib/titleWords.js';
 import { Choice, Tabs, Loading } from './ui';
 import { SEARCH_DEFAULTS, SEARCH_LIMITS } from '../../../lib/searchSettings.js';
 
@@ -91,8 +91,8 @@ function ReasonsTab({ d }: { d: ReturnType<typeof useDraft<ReasonsValue>> }) {
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((w) => b.includes(w));
 const KINDS = [
     { label: 'Software engineering', role: DEFAULT_ROLE, not: DEFAULT_ROLE_NOT },
-    { label: 'QA, QE, SDET', role: QA_ROLE, not: QA_ROLE_NOT },
-    { label: 'Both', role: [...DEFAULT_ROLE, ...QA_ROLE], not: QA_ROLE_NOT },
+    { label: 'QA, QE, SDET', role: QA_ROLE, not: DEFAULT_ROLE_NOT },
+    { label: 'Both', role: [...DEFAULT_ROLE, ...QA_ROLE], not: DEFAULT_ROLE_NOT },
 ];
 
 // What the sweep would do with one title, in the order it checks (lib/boardSweep.js, then lib/sweepPostings.js),

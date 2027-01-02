@@ -12,6 +12,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+const T1 = new Date().toISOString(), T2 = new Date(Date.now() + 60_000).toISOString();
+
 // In-memory stand-in for the GitHub contents + dispatch API.
 function fakeGithub(files) {
     const store = Object.fromEntries(Object.entries(files).map(([p, text]) => [p, { text, sha: 's0' }]));
@@ -365,8 +367,8 @@ test('recheck dispatches check-postings.yml with no inputs; fillFacts dispatches
         { workflow: 'fill.yml', inputs: { company: 'Ostrander', at: '2026-11-16T10:00:00.000Z' } },
     ]);
     assert.equal((await handleAction({ type: 'fillFacts' }, deps(gh))).status, 400);
-    await handleAction({ type: 'fillFacts', company: 'Ostrander', model: 'codex' }, { ...deps(gh, db), now: () => 'T2' });
-    assert.deepEqual(gh.calls.dispatches[2], { workflow: 'fill.yml', inputs: { company: 'Ostrander', at: 'T2', model: 'codex' } });
+    await handleAction({ type: 'fillFacts', company: 'Ostrander', model: 'codex' }, { ...deps(gh, db), now: () => T2 });
+    assert.deepEqual(gh.calls.dispatches[2], { workflow: 'fill.yml', inputs: { company: 'Ostrander', at: T2, model: 'codex' } });
     const res = await handleAction({ type: 'fillFacts', company: 'Ostrander', model: '../x' }, deps(gh, db));
     assert.equal(res.status, 400);
     assert.match((await res.json()).error, /bad model/);
@@ -475,11 +477,11 @@ test('kit looks up facts after dispatching when culture or fingerprint is missin
     const db = await seededDb(rec('Ostrander'));
     const gh = fakeGithub({});
     const body = { type: 'kit', company: 'Ostrander', role: 'Staff', url: 'https://x.example/1', pieces: 'resume', postingId: 'key:9' };
-    assert.equal((await handleAction(body, { ...deps(gh, db), now: () => 'T1' })).status, 202);
+    assert.equal((await handleAction(body, { ...deps(gh, db), now: () => T1 })).status, 202);
     assert.deepEqual(gh.calls.dispatches.map((d) => d.workflow), ['kit.yml', 'fill.yml']);
-    assert.deepEqual(gh.calls.dispatches[1].inputs, { company: 'Ostrander', at: 'T1' });
-    assert.equal((await stored(db, 'ostrander')).fillRequested, 'T1');
-    await handleAction({ ...body, replace: true }, { ...deps(gh, db), now: () => 'T2' });
+    assert.deepEqual(gh.calls.dispatches[1].inputs, { company: 'Ostrander', at: T1 });
+    assert.equal((await stored(db, 'ostrander')).fillRequested, T1);
+    await handleAction({ ...body, replace: true }, { ...deps(gh, db), now: () => T2 });
     assert.deepEqual(gh.calls.dispatches.map((d) => d.workflow), ['kit.yml', 'fill.yml', 'kit.yml']);
 });
 
@@ -686,11 +688,11 @@ test('stage actions: setStage and setNextStep go through the handler', async () 
 
 test('saveJob starts a fill when culture or fingerprint is missing, once; a failed dispatch keeps the save', async () => {
     const job = { type: 'saveJob', company: 'Ostrander', postingId: 'key:1', leadKey: 'ostrander::senior', role: 'Senior Engineer', url: 'https://x.example/1' };
-    const run = (gh, db) => handleAction(job, { ...deps(gh, db), now: () => 'T1' });
+    const run = (gh, db) => handleAction(job, { ...deps(gh, db), now: () => T1 });
     let gh = fakeGithub({}), db = await seededDb(rec('Ostrander', { culture: 'Glassdoor 4.5', fingerprint: 'Unscored — thin evidence' }));
     assert.equal((await run(gh, db)).status, 200);
-    assert.deepEqual(gh.calls.dispatches, [{ workflow: 'fill.yml', inputs: { company: 'Ostrander', at: 'T1' } }]);
-    assert.equal((await stored(db, 'ostrander')).fillRequested, 'T1');
+    assert.deepEqual(gh.calls.dispatches, [{ workflow: 'fill.yml', inputs: { company: 'Ostrander', at: T1 } }]);
+    assert.equal((await stored(db, 'ostrander')).fillRequested, T1);
     await run(gh, db); // already looking it up: no second run
     assert.equal(gh.calls.dispatches.length, 1);
     gh = fakeGithub({}); db = await seededDb(rec('Ostrander', { culture: 'Glassdoor 4.5', fingerprint: '4/5; strong' }));

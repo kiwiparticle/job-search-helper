@@ -14,7 +14,7 @@ import { useToast } from '../toast';
 import { StatusBar } from './StatusBar';
 import { UsageStrip } from './UsageStrip';
 import { Kind } from './Tags';
-import { Popup } from './ui';
+import { Popup, Tip } from './ui';
 
 type Hit = { key: string; to: string; about?: 'company' | 'job'; label: string; extra: string };
 type HitGroup = { value: string; items: Hit[] };
@@ -105,7 +105,6 @@ function StatusLink() {
     );
 }
 
-// A line under the bar when the page's GitHub token has expired, can't reach the repo, or expires within 14 days.
 // Narrow screens stack list over detail, so a long page needs a way back up. Shown once scrolled past a screen; CSS hides it on wide screens.
 function ToTop() {
     const [shown, setShown] = useState(false);
@@ -119,6 +118,7 @@ function ToTop() {
     return <button type="button" className="to-top" aria-label="Back to top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>↑ Top</button>;
 }
 
+// A line under the bar when the page's GitHub token has expired, can't reach the repo, or expires within 14 days.
 function TokenNotice() {
     const trouble = useSyncExternalStore(githubTrouble.subscribe, githubTrouble.get);
     const token = useToken().data;
@@ -205,7 +205,7 @@ export function AppShell() {
         return () => document.removeEventListener('keydown', onKey);
     }, [menuOpen]);
     const item = (to: string, label: string, n?: number, hot = false, unread = 0) => (
-        <NavLink to={to}>{label}{n != null && <span className={hot && n > 0 ? 'n hot' : 'n'} title={unread ? `${unread} unread` : undefined}>{n}{unread > 0 && ` (${unread})`}</span>}</NavLink>
+        <NavLink to={to}>{label}{n != null && <Tip text={unread ? `${unread} unread` : undefined}><span className={hot && n > 0 ? 'n hot' : 'n'}>{n}{unread > 0 && ` (${unread})`}</span></Tip>}</NavLink>
     );
     return (
         <div className="app">

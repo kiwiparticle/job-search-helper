@@ -8,7 +8,7 @@ import { Fingerprint, Score } from './JobsPage';
 import { RichText } from '../text';
 import { monitoringStatuses } from '../../../lib/monitoringStatus.js';
 import { nowPass } from '../../../lib/newQueue.js';
-import { activeApplication, companyFinder } from '../../../lib/tags.js';
+import { activeApplication, companyFinder, postingsOf } from '../../../lib/tags.js';
 import type { Company, Posting } from '../model';
 import { fingerprintScore, foundedYear, glassdoorRating, dayText, isOutstanding, lastActivity, shortOwnership, shortSize, sizeCount, eventDay } from '../format';
 import { InlineForm } from './CompanyPage';
@@ -40,7 +40,7 @@ export function CompaniesPage() {
     const [showAll, setShowAll] = useState(false);
     const vertical = useVertical();
     // Per-company numbers, worked out once per data change, not on every keystroke or filter pick.
-    const { stats, hadOne, postingsOf, monitoring } = useMemo(() => {
+    const { stats, hadOne, ofCompany, monitoring } = useMemo(() => {
         const stats = new Map<string, { fit: number; jobs: number }>();
         for (const { company, posting, entry, closed } of jobs) {
             if (closed) continue;
@@ -51,9 +51,7 @@ export function CompaniesPage() {
         const ownerOf = companyFinder(data ?? []);
         const hadOne = new Set<string | undefined>(postings.filter((p) => p.wasLead).map((p) => (ownerOf(p) as Company | undefined)?.key));
         for (const c of data ?? []) if (c.applications.length || Object.values(c.jobs).some((e) => e.state !== 'skipped' || e.fromSaved)) hadOne.add(c.key);
-        const postingsOf = new Map<string, Posting[]>();
-        for (const p of postings) { const l = postingsOf.get(p.companyKey); if (l) l.push(p); else postingsOf.set(p.companyKey, [p]); }
-        return { stats, hadOne, postingsOf, monitoring: monitoringStatuses(data ?? [], postings, new Date().toISOString()) };
+        return { stats, hadOne, ofCompany: postingsOf(postings), monitoring: monitoringStatuses(data ?? [], postings, new Date().toISOString()) };
     }, [data, postings, jobs]);
     // Best fit and posting count across the company's open jobs (the Jobs page's list).
     const fitOf = (c: Company) => stats.get(c.key)?.fit ?? -1;
@@ -61,7 +59,7 @@ export function CompaniesPage() {
     const filters = useCompanyFilters((c) => currentPostings(c) ? 'current' : hadOne.has(c.key) ? 'past' : 'none');
     // Text sorts A→Z, numbers highest first, a blank last either way.
     const columns: Column<Company>[] = [
-        { id: 'name', label: 'Company', fixed: true, asc: true, sort: (c) => c.name, cell: (c) => <td><CompanyLink company={c}><strong>{c.name}</strong></CompanyLink> <CompanyTags company={c} postings={postingsOf.get(c.key) ?? NONE} /></td> },
+        { id: 'name', label: 'Company', fixed: true, asc: true, sort: (c) => c.name, cell: (c) => <td><CompanyLink company={c}><strong>{c.name}</strong></CompanyLink> <CompanyTags company={c} postings={ofCompany(c)} /></td> },
         { id: 'stance', label: 'Stance', asc: true, sort: (c) => c.stance || 'Not placed', cell: (c) => <td className="small nowrap">{c.stance || 'Not placed'}</td> },
         { id: 'domain', label: 'What they do', asc: true, sort: (c) => c.domain || null, cell: (c) => <td className="small clamp1 clamp1-cell"><RichText text={c.domain} /></td> },
         { id: 'fit', label: 'Best fit', sort: (c) => fitOf(c) < 0 ? null : fitOf(c), cell: (c) => <td className="small"><Score score={fitOf(c) < 0 ? null : fitOf(c)} /></td> },

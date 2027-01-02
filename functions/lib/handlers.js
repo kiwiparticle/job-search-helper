@@ -2,11 +2,12 @@ import { companyKey, leadKey, sameCompany } from '../../lib/keys.js';
 import * as O from '../../lib/ownerActions.js';
 import { updateCompanies } from './companiesWrite.js';
 import { currentSeq, deltaJson, historyLines, jsonLines, loadSome, scriptSummaries, writeRows } from '../../lib/store.js';
-import { companyOf } from '../../lib/tags.js';
+import { companyKeys, companyOf, roleOf } from '../../lib/tags.js';
 import { newEntry, acceptTidy } from '../../lib/supplement.js';
 import { blankCompany, needsCultureFill } from '../../lib/companies.js';
 import { loadThread } from '../../lib/askThreads.js';
 import { getKit } from '../../lib/kits.js';
+import { mergeStatements } from '../../lib/rekey.js';
 import { postingId } from '../../lib/postingId.js';
 import { CHAIN_BATCHES, JUDGE_BATCH } from '../../lib/chain.js';
 import { registryText, setEnabled } from '../../lib/modelsText.js';
@@ -14,17 +15,9 @@ import { SETTINGS, applySettings } from '../../lib/settings.js';
 import { markSeen } from './seen.js';
 
 const WORKFLOWS = ['daily', 'tracked', 'links', 'culture', 'vertical', 'reconcile', 'directed'];
-// The board resolver is a script workflow with no run folder, so it stays out of RUN_RE.
-const RESOLVE = 'resolve';
-const SWEEP = 'sweep';
-const TUNE = 'tune';
-const TRIAGE = 'triage';
-const RESCORE = 'rescore';
-const RECOVERY = 'recovery';
-const FIND_BOARDS = 'find-boards';
-const CLASSIFY = 'classify';
-const TIDY = 'tidy';
-const AUTO_FILL = 'auto-fill';
+// Runs with no run folder (so not in RUN_RE), started with no inputs: page id → workflow file.
+const SCRIPT_RUNS = { resolve: 'resolve-links.yml', sweep: 'sweep.yml', tune: 'tune.yml', triage: 'triage.yml', rescore: 'rescore.yml', recovery: 'recovery.yml',
+    'find-boards': 'find-boards.yml', classify: 'classify.yml', tidy: 'tidy-facts.yml', 'auto-fill': 'auto-fill.yml' };
 const RUN_RE = /^\d{4}-\d{2}-\d{2}-(daily|tracked|links|culture|vertical|reconcile|job|directed)(-\d{4,6})?$/;
 const PIECES_RE = /^(resume|cover-letter|answers)(,(resume|cover-letter|answers))*$/;
 
@@ -162,35 +155,33 @@ const defaultToday = () => new Date().toISOString().slice(0, 10);
 const ok = () => json(200, { ok: true });
 const readReport = async (gh, run) => JSON.parse((await gh.getFile(`runs/${run}/report.json`)).text);
 
-// One owner action on one company: the pure function mutates the record, updateCompanies writes it.
-// What the owner has supplied beyond the master, as one prompt block that fits in `budget` characters of dispatch input.
-
-// Reads one supplement row, applies `fn` to a copy, writes it back at the version read. A moved row is a 409.
-async function changeTune(db, id, fn) {
-    const row = (await loadSome(db, 'tune', [id])).get(id);
-    if (!row) throw O.fail(404, 'No such proposal.');
+// Reads one supplement or tune row, applies `fn` to a copy, writes it back at the version read. A moved row is a 409.
+async function changeRow(db, table, id, fn) {
+    const row = (await loadSome(db, table, [id])).get(id);
+    if (!row) throw O.fail(404, table === 'tune' ? 'No such proposal.' : 'No such fact.');
     const record = structuredClone(row.record);
     fn(record);
-    await writeRows(db, { tune: [{ id, version: row.version, record }] });
+    await writeRows(db, { [table]: [{ id, version: row.version, record }] });
 }
 
-async function changeSupplement(db, id, fn) {
-    const row = (await loadSome(db, 'supplement', [id])).get(id);
-    if (!row) throw O.fail(404, 'No such fact.');
-    const record = structuredClone(row.record);
-    fn(record);
-    await writeRows(db, { supplement: [{ id, version: row.version, record }] });
+// A merged-in company's postings keep its key, so every key the company goes by counts.
+async function postingByRole(db, name, role) {
+    const key = companyKey(name);
+    const c = (await loadSome(db, 'companies', [key])).get(key)?.record;
+    const keys = [...companyKeys(c ?? { key })].slice(0, 40);
+    const marks = keys.map(() => '?').join(',');
+    return db.prepare(`SELECT data FROM postings WHERE json_extract(data, '$.companyKey') IN (${marks}) AND json_extract(data, '$.leadKey') IN (${marks}) LIMIT 1`)
+        .bind(...keys, ...keys.map((k) => `${k}::${roleOf(leadKey(name, role))}`)).first();
 }
 
 // What the search knew about a job the owner is adding by hand: its posting row by id, or by company and role.
-// ponytail: a posting pruned after a month off its board reads as unseen; add a seen-ids table if the count says that matters.
+// ponytail: a posting pruned after 60 days off its board reads as unseen; add a seen-ids table if the count says that matters.
 async function coverageOf(db, b) {
     const role = String(b.role ?? '').trim();
     const id = postingId({ url: b.url, company: b.company, role });
     // By id first: one row read. The json_extract match reads the whole table (~8k rows), so only when the id misses.
     const row = await db.prepare('SELECT data FROM postings WHERE id = ?').bind(id).first()
-        ?? await db.prepare("SELECT data FROM postings WHERE json_extract(data, '$.companyKey') = ?1 AND json_extract(data, '$.leadKey') = ?2 LIMIT 1")
-            .bind(companyKey(b.company), leadKey(b.company, role)).first();
+        ?? await postingByRole(db, b.company, role);
     const p = row && JSON.parse(row.data);
     if (!p || ['owner', 'application', 'migration'].includes(p.source)) return 'unseen';
     if (p.filteredBy != null || p.triage?.keep === false) return 'filtered';
@@ -199,6 +190,7 @@ async function coverageOf(db, b) {
 }
 const addJob = async (b, deps) => onCompany(O.addJob)({ ...b, coverage: str(b.url, 500) && str(b.role, 160) ? await coverageOf(deps.db, b) : undefined }, deps);
 
+// One owner action on one company: the pure function mutates the record, updateCompanies writes it.
 const onCompany = (fn) => async (b, { db, today = defaultToday }) => {
     if (!str(b.company, 120)) return bad('bad company');
     const key = companyKey(b.company);
@@ -217,25 +209,32 @@ const checkModels = (b) => {
 const MAX_EACH = 15;
 const modelInputs = (b) => ({ ...(b.searchers && { searchers: b.searchers.join(',') }), ...(b.reviewer && { reviewer: b.reviewer }) });
 
+// A dispatch that fails takes the "Looking up facts" mark back.
+async function startFill(inputs, { gh, db }) {
+    try {
+        await gh.dispatch('fill.yml', inputs);
+    } catch (e) {
+        const key = companyKey(inputs.company);
+        await updateCompanies(db, [key], (recs) => {
+            if (recs[key]?.fillRequested !== inputs.at) return null;
+            delete recs[key].fillRequested;
+        });
+        throw e;
+    }
+}
+
 // Saving a job or starting a kit looks up the company's facts when culture or fingerprint is missing. A failed
 // dispatch clears the request so the next try asks again; the save or kit still stands.
 async function fillIfMissing(company, { gh, db, today, now }) {
     const key = companyKey(company), at = now();
     let fill = false;
     await updateCompanies(db, [key], (recs) => {
-        if (!recs[key] || !needsCultureFill(recs[key])) return null;
+        if (!recs[key] || !needsCultureFill(recs[key], Date.parse(at))) return null;
         O.requestFill(recs[key], { at, today: today() });
         fill = true;
     });
     if (!fill) return;
-    try {
-        await gh.dispatch('fill.yml', { company, at });
-    } catch {
-        await updateCompanies(db, [key], (recs) => {
-            if (recs[key]?.fillRequested !== at) return null;
-            delete recs[key].fillRequested;
-        });
-    }
+    await startFill({ company, at }, { gh, db }).catch(() => {});
 }
 
 const actions = {
@@ -245,7 +244,8 @@ const actions = {
         return err ? bad(err) : json(200, { ok: true });
     },
     async run(b, { gh }) {
-        if (b.workflow !== RESOLVE && b.workflow !== SWEEP && b.workflow !== TUNE && b.workflow !== TRIAGE && b.workflow !== RESCORE && b.workflow !== RECOVERY && b.workflow !== FIND_BOARDS && b.workflow !== CLASSIFY && b.workflow !== TIDY && b.workflow !== AUTO_FILL && !WORKFLOWS.includes(b.workflow)) return bad('unknown workflow');
+        const script = Object.hasOwn(SCRIPT_RUNS, b.workflow ?? '') ? SCRIPT_RUNS[b.workflow] : null;
+        if (!script && !WORKFLOWS.includes(b.workflow)) return bad('unknown workflow');
         // A topic names the verticals for a vertical sweep, or is the owner's direction for a directed search (required there).
         if (b.workflow === 'directed' && !str(b.topic, 2000)) return bad('a directed search needs a direction');
         if (b.topic != null && b.topic !== '' && b.workflow !== 'directed' && (b.workflow !== 'vertical' || !str(b.topic, 3000))) return bad('bad topic');
@@ -254,17 +254,8 @@ const actions = {
         // How many unjudged roles a tracked run judges; chain starts follow-up batches (CHAIN_BATCHES at most) until none are left.
         if ((b.sweepRoles != null || b.chain != null) && b.workflow !== 'tracked') return bad('sweepRoles only fits a tracked run');
         if (b.sweepRoles != null && !(Number.isInteger(b.sweepRoles) && b.sweepRoles >= 1 && b.sweepRoles <= JUDGE_BATCH)) return bad('bad sweepRoles');
-        if (b.workflow === SWEEP) { await gh.dispatch('sweep.yml', {}); return json(202, { ok: true }); }
-        if (b.workflow === TUNE) { await gh.dispatch('tune.yml', {}); return json(202, { ok: true }); }
-        if (b.scope != null && !(b.workflow === RESCORE && b.scope === 'wide')) return bad('bad scope');
-        if (b.workflow === RECOVERY) { await gh.dispatch('recovery.yml', {}); return json(202, { ok: true }); }
-        if (b.workflow === RESCORE) { await gh.dispatch('rescore.yml', b.scope === 'wide' ? { scope: 'wide' } : {}); return json(202, { ok: true }); }
-        if (b.workflow === FIND_BOARDS) { await gh.dispatch('find-boards.yml', {}); return json(202, { ok: true }); }
-        if (b.workflow === CLASSIFY) { await gh.dispatch('classify.yml', {}); return json(202, { ok: true }); }
-        if (b.workflow === TIDY) { await gh.dispatch('tidy-facts.yml', {}); return json(202, { ok: true }); }
-        if (b.workflow === AUTO_FILL) { await gh.dispatch('auto-fill.yml', {}); return json(202, { ok: true }); }
-        if (b.workflow === TRIAGE) { await gh.dispatch('triage.yml', {}); return json(202, { ok: true }); }
-        if (b.workflow === RESOLVE) { await gh.dispatch('resolve-links.yml', {}); return json(202, { ok: true }); }
+        if (b.scope != null && !(b.workflow === 'rescore' && b.scope === 'wide')) return bad('bad scope');
+        if (script) { await gh.dispatch(script, b.scope ? { scope: b.scope } : {}); return json(202, { ok: true }); }
         // One search per picked vertical, all started at once, each spending the whole run on its vertical.
         if (b.each != null && (b.each !== true || b.workflow !== 'vertical' || !b.topic)) return bad('each only fits a vertical run with verticals');
         if (b.each) {
@@ -411,17 +402,19 @@ const actions = {
         });
         return ok();
     },
-    // Rewrites the target and deletes the source in the same batch.
+    // Rewrites the target, deletes the source and moves its kits, threads and follow-ups, all in one batch.
     async mergeCompany(b, { db, today = defaultToday }) {
         if (!str(b.from, 120) || !str(b.into, 120)) return bad('bad merge fields');
         const [from, into] = [companyKey(b.from), companyKey(b.into)];
         if (from === into) return bad('those are the same company');
         if (b.confirmed !== true) throw O.confirmNeeded(`Merge ${b.from} into ${b.into}? This can't be undone.`);
+        let name = '';
         await updateCompanies(db, [from, into], (recs) => {
             if (!recs[from] || !recs[into]) throw O.fail(404, NO_COMPANY);
             O.mergeInto(recs[into], recs[from], { today: today() });
+            name = recs[into].name;
             recs[from] = null;
-        });
+        }, () => mergeStatements(db, from, into, name));
         return ok();
     },
     // New company at Watching, then the usual Fill facts run.
@@ -438,7 +431,7 @@ const actions = {
             if (b.careersUrl || b.jobsUrl) O.setLinks(recs[key], { careersUrl: b.careersUrl, jobsUrl: b.jobsUrl, today: today() });
             O.requestFill(recs[key], { at, today: today() });
         });
-        await gh.dispatch('fill.yml', { company: name, at });
+        await startFill({ company: name, at }, { gh, db });
         return json(202, { ok: true });
     },
     // Facts the owner supplies outside the master. Kits use them until they are merged or dismissed (lib/supplement.js).
@@ -450,18 +443,18 @@ const actions = {
     },
     async editSupplement(b, { db }) {
         if (!str(b.id, 80) || !str(b.text, 1500)) return bad('bad fact fields');
-        await changeSupplement(db, b.id, (e) => { if (e.status !== 'open') throw O.fail(409, 'That fact is already being merged or is done.'); e.text = b.text.trim(); });
+        await changeRow(db, 'supplement', b.id, (e) => { if (e.status !== 'open') throw O.fail(409, 'That fact is already being merged or is done.'); e.text = b.text.trim(); });
         return json(200, { ok: true });
     },
     async dismissSupplement(b, { db }) {
         if (!str(b.id, 80)) return bad('bad id');
-        await changeSupplement(db, b.id, (e) => { if (e.status === 'merged') throw O.fail(409, 'That fact is already in the master.'); e.status = 'dismissed'; });
+        await changeRow(db, 'supplement', b.id, (e) => { if (e.status === 'merged') throw O.fail(409, 'That fact is already in the master.'); e.status = 'dismissed'; });
         return json(200, { ok: true });
     },
     // The owner picks the heading. A trusted job adds the line to master-resume.md and marks the fact merged.
     async mergeSupplement(b, { db, gh }) {
         if (!str(b.id, 80) || !str(b.section, 200) || !opt(b.text, 1500)) return bad('bad merge fields');
-        await changeSupplement(db, b.id, (e) => {
+        await changeRow(db, 'supplement', b.id, (e) => {
             if (e.status !== 'open' && e.status !== 'merging') throw O.fail(409, 'That fact is already done.');
             if (b.text) e.text = b.text.trim();
             delete e.error;
@@ -491,16 +484,22 @@ const actions = {
     async applyTune(b, { db, gh }) {
         if (!str(b.id, 80) || !/^tune:/.test(b.id)) return bad('bad proposal id');
         if (b.confirmed !== true) throw O.confirmNeeded('Change the search rules with this edit? It is committed to the repo.');
-        await changeTune(db, b.id, (p) => {
-            if (p.status !== 'open') throw O.fail(409, 'That proposal is already done.');
+        await changeRow(db, 'tune', b.id, (p) => {
+            // `applying` too: a run that failed leaves it there, and applying twice changes nothing (lib/tune.js applyEdit).
+            if (p.status !== 'open' && p.status !== 'applying') throw O.fail(409, 'That proposal is already done.');
             p.status = 'applying';
         });
-        await gh.dispatch('tune-apply.yml', { id: b.id });
+        try {
+            await gh.dispatch('tune-apply.yml', { id: b.id });
+        } catch (e) {
+            await changeRow(db, 'tune', b.id, (p) => { if (p.status === 'applying') p.status = 'open'; });
+            throw e;
+        }
         return json(202, { ok: true });
     },
     async dismissTune(b, { db }) {
         if (!str(b.id, 80)) return bad('bad proposal id');
-        await changeTune(db, b.id, (p) => { p.status = 'dismissed'; });
+        await changeRow(db, 'tune', b.id, (p) => { p.status = 'dismissed'; });
         return ok();
     },
     // The one page action that also writes a posting row: the link lives there and in the job entry. One batch, one retry.
@@ -542,7 +541,7 @@ const actions = {
         // `at` names the run in D1, so a redo after a failed push matches the first try.
         const at = now();
         await onCompany(O.requestFill)({ ...b, at }, { db, today });
-        await gh.dispatch('fill.yml', { company: b.company, at, ...(b.model && { model: b.model }) });
+        await startFill({ company: b.company, at, ...(b.model && { model: b.model }) }, { gh, db });
         return json(202, { ok: true });
     },
     // The Models dialog: turns registry models on or off with one commit to data/models.json. The sha makes a moved file fail.

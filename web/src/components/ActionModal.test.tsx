@@ -91,19 +91,6 @@ test('textarea max sets maxLength, no max sets none', () => {
     expect(screen.getByLabelText('B')).not.toHaveAttribute('maxlength');
 });
 
-test('required checks with nothing checked posts nothing; checked values join in option order', async () => {
-    const def = synth([{ kind: 'checks', name: 'pieces', label: 'Pieces', required: true, options: () => [{ value: 'cover', label: 'Cover letter' }, { value: 'answers', label: 'Answers' }] }]);
-    show(<ActionModal def={def} ctx={{ company: 'Acme' }} onClose={() => {}} />);
-    await go();
-    expect(screen.getByRole('alert')).toHaveTextContent('Pieces is required.');
-    expect(posts).toEqual([]);
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Answers' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Cover letter' }));
-    await go();
-    await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toMatchObject({ pieces: 'cover,answers' });
-});
-
 const fillReg = (fill: string, models: object[]) => JSON.stringify({ models, defaults: { search: { searchers: ['claude'], reviewer: null }, ask: { model: 'both' }, fill: { model: fill } } });
 const modelDef = synth([{ kind: 'model', name: 'model', label: 'Who', workflow: 'fill' }]);
 

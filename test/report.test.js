@@ -592,6 +592,16 @@ test('both searchers failed: finish completes with no leads and no company chang
     }
 });
 
+test('every searcher failed: the rotation companies stay due', async () => {
+    const r = await repo();
+    const runDir = join(r, 'runs', '2026-11-13-tracked');
+    await prepareRun(db, r, runDir, 'tracked', '2026-11-13', undefined, none);
+    for (const m of ['claude', 'codex']) model(runDir, m, { 'status.txt': 'failed' });
+    await finishRun(db, r, runDir, '2026-11-13T06:12:00Z');
+    const list = await readList();
+    for (const n of ['Brindle Health', 'Aimwell', 'Ostrander']) assert.equal(findCompany(list, n).monitoring?.lastBoardTriedAt, undefined);
+});
+
 test('legacy run folder without route.json finishes and renders', async () => {
     const r = await repo();
     const runDir = join(r, 'runs', '2026-11-13-daily');

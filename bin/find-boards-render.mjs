@@ -11,7 +11,7 @@ if (!inDir || !outDir) { console.error('usage: find-boards-render.mjs <targets d
 const targets = JSON.parse(readFileSync(join(inDir, 'targets.json'), 'utf8'));
 const MAX_URLS = 100;
 // Only URLs on job-board hosts go back: finish reads nothing else, and collect-output.sh caps the file at 2 MB.
-const BOARD_HOST = /^https?:\/\/[^/]*(greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com|bamboohr\.com|breezy\.hr|pinpointhq\.com|rippling\.com|myworkday(jobs|site)\.com|smartrecruiters\.com|recruitee\.com|personio\.(de|com)|teamtailor\.com|applytojob\.com|paylocity\.com|gem\.com)[/:?]/i;
+const BOARD_HOST = /^https?:\/\/[^/]*(greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com|bamboohr\.com|breezy\.hr|pinpointhq\.com|rippling\.com|myworkday(jobs|site)\.com|smartrecruiters\.com|recruitee\.com|personio\.(de|com)|teamtailor\.com|applytojob\.com|paylocity\.com|gem\.com|workforcenow\.adp\.com|ultipro\.com|icims\.com)[/:?]/i;
 const keep = (seen, u) => { const s = String(u).slice(0, 1000); if (seen.size < MAX_URLS && BOARD_HOST.test(s)) seen.add(s); };
 const browser = await chromium.launch();
 const context = await browser.newContext({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' });

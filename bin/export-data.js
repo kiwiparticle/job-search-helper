@@ -19,7 +19,11 @@ export async function exportData(db, repoDir) {
         const { results } = await db.prepare(sql).all();
         writeFileSync(join(dir, file), results.map((r) => `${JSON.stringify(row(r))}\n`).join(''));
     };
-    await dump('kits.jsonl', 'SELECT * FROM kits ORDER BY key', (r) => ({ ...r, state: JSON.parse(r.state) }));
+    const parsed = (field) => (r) => ({ ...r, [field]: JSON.parse(r[field]) });
+    await dump('tune.jsonl', 'SELECT id, data FROM tune ORDER BY id', parsed('data'));
+    await dump('finished-runs.jsonl', 'SELECT * FROM finished_runs ORDER BY run', parsed('result'));
+    await dump('seen.jsonl', 'SELECT * FROM seen ORDER BY kind, id');
+    await dump('kits.jsonl', 'SELECT * FROM kits ORDER BY key', parsed('state'));
     // Text only: a .docx rebuilds from its markdown with render-kit.sh.
     await dump('kit-files.jsonl', 'SELECT kit_key, name, body, at FROM kit_files WHERE b64 IS NULL ORDER BY kit_key, name');
     await dump('ask-threads.jsonl', 'SELECT * FROM ask_threads ORDER BY thread');

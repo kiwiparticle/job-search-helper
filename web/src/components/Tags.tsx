@@ -7,6 +7,7 @@ import type { Company, KitMeta, Posting } from '../model';
 import { ExtLink, RichText } from '../text';
 import { fingerprintLabel, fingerprintText } from '../format';
 import { Tip } from './ui';
+import { lookingUp } from '../../../lib/companies.js';
 
 const LABEL = { job: 'Job', company: 'Company', both: 'Job + company' };
 
@@ -58,8 +59,6 @@ export const PostedNote = ({ posting }: { posting: Posting }) => posting.posted 
     : <span className="meta small">{POSTED[posting.posted]}{posting.postedWhy && ` (${posting.postedWhy})`}</span>;
 
 // What the records say about a company, shown beside its name.
-// A fill run takes about 2 minutes; after 30 the tag is dropped so a failed run doesn't leave it forever.
-const lookingUp = (c: Company) => Boolean(c.fillRequested) && Date.now() - Date.parse(c.fillRequested!) < 30 * 60_000;
 
 export function CompanyTags({ company, postings }: { company: Company; postings: Posting[] }) {
     return (

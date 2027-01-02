@@ -63,7 +63,7 @@ test('boardId reads the newer boards; jobUrlKey matches one job link, never a ca
     assert.equal(jobUrlKey('https://www.acme.com/careers/senior-software-engineer-platform/?utm_source=x'), 'acme.com/careers/senior-software-engineer-platform');
     assert.equal(jobUrlKey('https://jobs.ashbyhq.com/a/0b3c1d2e-1111-2222-3333-444455556666/application'), jobUrlKey('https://jobs.ashbyhq.com/a/0b3c1d2e-1111-2222-3333-444455556666'));
     const ps = [{ id: 'key:1', companyKey: 'a', url: 'https://x.com/jobs/12345' }, { id: 'key:2', companyKey: 'a', url: 'https://x.com/careers' }];
-    assert.equal(sameLink(ps, 'a', 'https://x.com/jobs/12345/apply')?.id, 'key:1');
-    assert.equal(sameLink(ps, 'b', 'https://x.com/jobs/12345'), undefined);
-    assert.equal(sameLink(ps, 'a', 'https://x.com/careers'), undefined);
+    assert.equal(sameLink(ps, { key: 'a' }, 'https://x.com/jobs/12345/apply')?.id, 'key:1');
+    assert.equal(sameLink(ps, { key: 'b' }, 'https://x.com/jobs/12345'), undefined);
+    assert.equal(sameLink(ps, { key: 'a' }, 'https://x.com/careers'), undefined);
 });

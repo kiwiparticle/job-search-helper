@@ -171,13 +171,12 @@ table.checks tr.differs th, table.checks tr.differs td { background: var(--amber
 .thread { display: flex; flex-direction: column; gap: var(--s3); }
 /* Ask thread: each question a folding card, its header the question, its body the answers. */
 .exchange { max-width: 80ch; border: 1px solid var(--rule); border-radius: var(--r-panel); background: var(--surface); }
-.exchange > summary { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s2); padding: var(--s3) var(--s4); list-style: none; cursor: pointer; }
-.exchange > summary::-webkit-details-marker { display: none; }
-.exchange > summary::before { content: "\25B8"; grid-row: span 2; color: var(--muted); }
-.exchange[open] > summary::before { content: "\25BE"; }
-.exchange > summary:hover { background: var(--hover); }
+.exchange-toggle { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s2); width: 100%; padding: var(--s3) var(--s4); border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.exchange-toggle::before { content: "\25B8"; grid-row: span 2; color: var(--muted); }
+.exchange-toggle[data-panel-open]::before { content: "\25BE"; }
+.exchange-toggle:hover { background: var(--hover); }
 .exchange-q { font-family: var(--font-head); font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
-.exchange:not([open]) .exchange-q { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.exchange-toggle:not([data-panel-open]) .exchange-q { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .exchange-meta { font-size: var(--fs-small); color: var(--muted); }
 .exchange-head { display: grid; padding: var(--s3) var(--s4); }
 .exchange-pending { border-style: dashed; }
@@ -534,7 +533,7 @@ table.list tr.link-row:hover { background: var(--hover); }
 
 
 .kit-log { margin-top: var(--s2); font-size: 14px; color: var(--muted); }
-.kit-log > summary { cursor: pointer; width: fit-content; }
+.kit-log > .fold-trigger { min-height: 32px; }
 .kit-log ul { list-style: none; margin: var(--s1) 0 0; padding: 0; max-height: 9rem; overflow-y: auto; }
 .kit-log li .meta { display: inline-block; min-width: 11rem; }
 .kit-pieces { display: flex; flex-direction: column; border-top: 1px solid var(--rule); }

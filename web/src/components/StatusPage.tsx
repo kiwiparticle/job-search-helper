@@ -10,6 +10,9 @@ import { failedSearchers, runsWithFailedSearchers } from '../status';
 import { ExtLink } from '../text';
 import { RecoveryProgress } from './RecoveryProgress';
 import { Loading } from './ui';
+import { findCompany } from '../../../lib/companies.js';
+import { postingsOf } from '../../../lib/tags.js';
+import type { Company, Posting } from '../model';
 
 const ago = (iso: string) => {
     const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -30,8 +33,8 @@ export function RunLabel({ title, fallback }: { title?: string; fallback?: strin
     const companies = useCompanies().data ?? [];
     const postings = usePostings().data ?? [];
     if (!d) return <>{title?.replace(/^(search vertical \()(.+)\)$/, (_, head, name) => `${head}${shortVertical(name)})`) ?? fallback}</>;
-    const company = companies.find((c) => c.name.toLowerCase() === d.company.toLowerCase());
-    const posting = company && d.role ? postings.find((p) => p.companyKey === company.key && p.role.toLowerCase() === d.role!.toLowerCase()) : undefined;
+    const company = findCompany(companies, d.company) as Company | undefined;
+    const posting = company && d.role ? postingsOf(postings)(company).find((p: Posting) => p.role.toLowerCase() === d.role!.toLowerCase()) : undefined;
     return (
         <>
             {d.what}: {company ? <CompanyLink company={company}><strong>{d.company}</strong></CompanyLink> : d.company === GENERAL ? <Link to="/ask"><strong>general</strong></Link> : <strong>{d.company}</strong>}

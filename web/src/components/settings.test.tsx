@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ToastProvider } from '../toast';
 import { SettingsPage, tryTitle } from './SettingsPage';
 import { shown } from '../../../lib/settings.js';
-import { QA_ROLE, QA_ROLE_NOT } from '../../../lib/titleWords.js';
+import { DEFAULT_ROLE_NOT, QA_ROLE } from '../../../lib/titleWords.js';
 
 const posts: Record<string, unknown>[] = [];
 beforeEach(() => {
@@ -42,7 +42,7 @@ test('Reasons: add one and save sends the tab, what was shown, and the new lists
 });
 
 test('tryTitle says what the sweep would do and names the deciding word', () => {
-    const v = { ...shown('titles', { titleMustNot: ['SDET'] }), roleWords: QA_ROLE, roleNotWords: QA_ROLE_NOT } as Record<string, string[]>;
+    const v = { ...shown('titles', { titleMustNot: ['SDET'] }), roleWords: QA_ROLE, roleNotWords: DEFAULT_ROLE_NOT } as Record<string, string[]>;
     expect(tryTitle('Senior SDET, Platform', v, null).text).toBe('Saved, but passed: it has “SDET” from “Pass on titles with”.');
     expect(tryTitle('QA Analyst', { ...v, titleMustNot: [] }, null)).toEqual({ ok: true, text: 'Kept. It goes to triage for a quick look.' });
     expect(tryTitle('QA Manager', v, null).text).toBe('Not saved: it has “manager” from “But never titles with”.');

@@ -89,16 +89,16 @@ describe('AskPanel', () => {
         thread = [{ by: 'owner', text: 'Older?' }, { by: 'claude', text: 'Old answer' }, { by: 'owner', text: 'Newer?' }, { by: 'claude', text: 'New answer' }];
         const { container } = wrap(<AskPanel company="Ostrander" open />);
         await screen.findByText('Newer?');
-        const cards = [...container.querySelectorAll('details.exchange')] as HTMLDetailsElement[];
-        expect(cards.map((d) => [d.querySelector('.exchange-q')?.textContent, d.open])).toEqual([['Newer?', true], ['Older?', false]]);
+        const cards = [...container.querySelectorAll('.exchange-toggle')];
+        expect(cards.map((d) => [d.querySelector('.exchange-q')?.textContent, d.getAttribute('aria-expanded')])).toEqual([['Newer?', 'true'], ['Older?', 'false']]);
     });
 
     test('folded starts every question closed', async () => {
         thread = [{ by: 'owner', text: 'Older?' }, { by: 'claude', text: 'Old answer' }, { by: 'owner', text: 'Newer?' }, { by: 'claude', text: 'New answer' }];
         const { container } = wrap(<AskPanel company="Ostrander" open folded />);
         await screen.findByText('Newer?');
-        const cards = [...container.querySelectorAll('details.exchange')] as HTMLDetailsElement[];
-        expect(cards.map((d) => d.open)).toEqual([false, false]);
+        const cards = [...container.querySelectorAll('.exchange-toggle')];
+        expect(cards.map((d) => d.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
     });
 
     test('answers render Markdown: lists, and bare URLs as host links', async () => {

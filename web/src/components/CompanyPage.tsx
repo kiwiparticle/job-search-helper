@@ -5,7 +5,8 @@ import { Menu } from '@base-ui/react/menu';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { safeHref } from '../../../lib/safe.js';
-import { applicationFor, jobEntry } from '../../../lib/tags.js';
+import { findCompany } from '../../../lib/companies.js';
+import { applicationFor, jobEntry, postingsOf } from '../../../lib/tags.js';
 import { belowFloor, companyAge, isOutstanding, hasRecentAwards, fingerprintText, eventDay } from '../format';
 import { useAct, useChecking, useCompanies, useFloor, useHistory, useKits, usePostings, useWorking } from '../data';
 import type { Company, Posting, Stance } from '../model';
@@ -115,7 +116,7 @@ export function InlineForm({ title, fields, submit, onClose, initial, check }: {
 // Kits made for this company, from /api/kits.
 function CompanyKits({ company }: { company: Company }) {
     const { data } = useKits();
-    const mine = (data ?? []).filter((k) => k.meta.company === company.name);
+    const mine = (data ?? []).filter((k) => k.meta.company && findCompany([company], k.meta.company));
     if (!mine.length) return null;
     return (
         <div className="section"><h3>Application kits</h3>
@@ -155,7 +156,7 @@ export function CompanyPanel({ company, openLink, bare: inPane }: { company: Com
     const checking = useChecking();
     const [form, setForm] = useState<'culture' | null>(null);
     const vertical = useVertical();
-    const postings = (usePostings().data ?? []).filter((p) => p.companyKey === company.key).reverse();
+    const postings = postingsOf(usePostings().data ?? [])(company).reverse();
     const careers = safeHref(company.careersUrl);
     const jobsBoard = safeHref(company.jobsUrl);
     // Job entries that no posting has matched yet still belong on the page.

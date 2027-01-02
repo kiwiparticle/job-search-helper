@@ -1,3 +1,4 @@
+import { Collapsible } from '@base-ui/react/collapsible';
 import { Fold } from './ui';
 import { OpenAction } from './OpenAction';
 import { useQueryClient } from '@tanstack/react-query';
@@ -96,15 +97,15 @@ export function AskPanel({ company, open, folded, postingId, role, kit }: { comp
                         : !messages.length ? !pending && <p className="meta">{postingId || kit ? 'No questions yet. Ask whether it’s ready to send, or anything else.' : `No questions about ${name} yet. Ask one above.`}</p>
                             // Newest first; only the newest starts open, unless folded. The question is the header, click it to fold.
                             : exchanges(messages).reverse().map((x, n) => x.q
-                                ? <details key={x.i} className="exchange" open={!folded && n === 0}>
-                                    <summary>
+                                ? <Collapsible.Root key={x.i} className="exchange" defaultOpen={!folded && n === 0}>
+                                    <Collapsible.Trigger className="exchange-toggle">
                                         <span className="exchange-q">{x.q.text}</span>
                                         <span className="exchange-meta">
                                             {[x.q.at && whenText(new Date(x.q.at)), x.q.about && `about ${x.q.about}`, x.answers.length ? `${x.answers.length} ${x.answers.length === 1 ? 'answer' : 'answers'}` : 'waiting for answers'].filter(Boolean).join(' · ')}
                                         </span>
-                                    </summary>
-                                    <div className="exchange-body">{x.answers.map(answer)}</div>
-                                </details>
+                                    </Collapsible.Trigger>
+                                    <Collapsible.Panel className="exchange-body">{x.answers.map(answer)}</Collapsible.Panel>
+                                </Collapsible.Root>
                                 : <div key={x.i} className="exchange"><div className="exchange-body">{x.answers.map(answer)}</div></div>)}
             </div>
         </>

@@ -165,11 +165,9 @@ const out = (files) => {
     return readModelOutput(d);
 };
 
-test('readModelOutput reads the JSON patch, else the old CSV', () => {
+test('readModelOutput reads the JSON patch', () => {
     const json = out({ 'status.txt': 'ok', 'candidates.json': '[]', 'ledger-patch.json': '```json\n[{"company":"Cartwheel","status":"Watching","reason":"Fit"}]\n```' });
     assert.deepEqual(json.patch, [{ company: 'Cartwheel', stance: 'Watching', reason: 'Fit' }]);
-    const csv = out({ 'status.txt': 'ok', 'candidates.json': '[]', 'ledger-patch.csv': 'company,status,reason,roles_skipped,override\nCartwheel,Dormant,"Fit, ok",A; B,yes\n' });
-    assert.deepEqual(csv.patch, [{ company: 'Cartwheel', stance: 'Dormant', reason: 'Fit, ok', rolesSkipped: ['A', 'B'] }]);
 });
 
 test('candidates: kind kept only for role or company; non-text role is dropped and listed', () => {
@@ -215,9 +213,7 @@ test('dropped values are listed: non-text field, no company, non-text rolesSkipp
     assert.match(reasons, /rolesSkipped items dropped/);
 });
 
-test('invalid ledger-patch.json falls back to the CSV, else is listed', () => {
-    const csv = out({ 'status.txt': 'ok', 'candidates.json': '[]', 'ledger-patch.json': 'oops', 'ledger-patch.csv': 'company,reason\nCartwheel,Fit\n' });
-    assert.deepEqual(csv.patch, [{ company: 'Cartwheel', reason: 'Fit' }]);
+test('invalid ledger-patch.json is listed', () => {
     const none = out({ 'status.txt': 'ok', 'candidates.json': '[]', 'ledger-patch.json': 'oops' });
     assert.deepEqual(none.patch, []);
     assert.deepEqual(none.rejected.map((x) => x.reason), ['ledger-patch.json is not valid JSON']);

@@ -28,7 +28,8 @@ const record = (r, workflow = r.name) => ({
     createdAt: r.created_at, startedAt: r.run_started_at, updatedAt: r.updated_at, url: r.html_url,
 });
 
-// Upsert keeps `step`, and an older run event never overwrites a newer one (deliveries can arrive out of order).
+// Upsert keeps `step`, and an older run event never overwrites a newer one (deliveries can arrive out of order;
+// in the same second, completed wins).
 // Until GitHub works out a run's run-name it titles the run with the bare workflow name ("fill"); then the
 // title noted at dispatch ("fill Acme") stays.
 const putRun = (db, r, workflow) => db.prepare(`INSERT INTO gh_runs (id, updated, seen, active, data) VALUES (?1, ?2, ?2, ?3, ?4)
@@ -37,7 +38,7 @@ const putRun = (db, r, workflow) => db.prepare(`INSERT INTO gh_runs (id, updated
             ELSE json_extract(excluded.data, '$.title') END),
         updated = excluded.updated,
         seen = max(gh_runs.seen, excluded.seen), active = excluded.active
-    WHERE excluded.updated >= gh_runs.updated`).bind(r.id, r.updated_at, r.status === 'completed' ? 0 : 1, JSON.stringify(record(r, workflow)));
+    WHERE excluded.updated > gh_runs.updated OR (excluded.updated = gh_runs.updated AND excluded.active <= gh_runs.active)`).bind(r.id, r.updated_at, r.status === 'completed' ? 0 : 1, JSON.stringify(record(r, workflow)));
 
 // The run-name a dispatch will get, for the workflows about one company (and role). Mirrors their `run-name:`.
 const PREFIX = { 'fill.yml': 'fill', 'ask.yml': 'ask', 'kit.yml': 'kit', 'kit-review.yml': 'review', 'kit-revise.yml': 'revise', 'kit-add.yml': 'piece', 'followup.yml': 'followup' };

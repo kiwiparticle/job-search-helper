@@ -1,6 +1,7 @@
 import { CompanyLink } from './CompanyLink';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { findCompany } from '../../../lib/companies.js';
+import { postingsOf } from '../../../lib/tags.js';
 import Markdown from 'react-markdown';
 import { useAct, useCompanies, usePostings, useReport, useRuns, useUnfiled, useWriteups } from '../data';
 import { formatDuration } from '../format';
@@ -94,7 +95,7 @@ export function SearcherFailures({ report }: { report: Report }) {
 // Names a lead's company page, and its job page when the company holds a posting with the same lead key.
 function LeadLinks({ lead, companies, postings }: { lead: RunLead; companies: Company[]; postings: Posting[] }) {
     const company = findCompany(companies, lead.company) as Company | undefined;
-    const posting = postings.find((p) => p.companyKey === company?.key && p.leadKey === lead.key);
+    const posting = company && postingsOf(postings)(company).find((p: Posting) => p.leadKey === lead.key);
     return (
         <>
             {company ? <CompanyLink company={company}><strong>{lead.company}</strong></CompanyLink> : <strong>{lead.company}</strong>}

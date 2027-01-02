@@ -812,7 +812,7 @@ test('kit activity lists versions and reviews newest first, with times from the 
     wrap(<Routes><Route path="/kits/:name" element={<KitPage />} /></Routes>, '/kits/acme-staff');
     const summary = await screen.findByText('Activity (4)');
     await userEvent.click(summary);
-    const items = () => within(summary.closest('details')!).getAllByRole('listitem');
+    const items = () => within(summary.closest<HTMLElement>('.kit-log')!).getAllByRole('listitem');
     expect(items().map((li) => li.textContent!.slice(li.querySelector('.meta')!.textContent!.length).trim())).toEqual([
         'Resume rewritten, version 2', 'Feedback from Codex', 'Cover letter, first draft', 'Resume, first draft',
     ]);

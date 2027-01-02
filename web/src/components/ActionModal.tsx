@@ -104,18 +104,6 @@ export function ActionModal({ def, ctx, onClose, onDone, finalFocus }: { def: Ac
                                     <Choice label={p.label} value={current(p)} onChange={(v) => set(p.name, v)} options={p.kind === 'choice' ? choiceOptions(p) : modelOptions(p)} />
                                 </label>
                             );
-                            if (p.kind === 'checks') {
-                                const on = current(p).split(',').filter(Boolean);
-                                const opts = p.options(ctx);
-                                return (
-                                    <fieldset key={p.name}><legend>{p.label}</legend>
-                                        {opts.map((o) => (
-                                            <Check key={o.value} checked={on.includes(o.value)}
-                                                onChange={(c) => set(p.name, opts.map((x) => x.value).filter((v) => (v === o.value ? c : on.includes(v))).join(','))}>{o.label}</Check>
-                                        ))}
-                                    </fieldset>
-                                );
-                            }
                             if (p.kind === 'verticals') return (
                                 <div key={p.name} className="vertical-field">{p.label}
                                     <VerticalPicker picked={current(p).split('; ').filter(Boolean)} setPicked={(v) => set(p.name, v.join('; '))} />

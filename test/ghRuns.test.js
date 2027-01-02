@@ -95,3 +95,10 @@ test('status: a quiet running row whose completed event was lost is checked agai
     const activity = (await (await activityFromDb({ db: d })).json()).runs;
     assert.deepEqual(activity.find((r) => r.id === 1).conclusion, 'success');
 });
+
+test('hook: in the same second, a late in_progress never reopens a completed run', async () => {
+    const d = await db(), updated_at = now();
+    await send(d, 'workflow_run', run(7, 'completed', { conclusion: 'success', updated_at }));
+    await send(d, 'workflow_run', run(7, 'in_progress', { updated_at }));
+    assert.deepEqual((await (await statusFromDb({ db: d })).json()).runs, []);
+});

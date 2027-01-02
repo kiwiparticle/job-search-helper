@@ -16,7 +16,7 @@ function Proposal({ p }: { p: TuneProposal }) {
             {p.status === 'stale' && <p className="small error">{p.error ?? 'The file changed since this was proposed.'}</p>}
             <div className="actions">
                 {p.status === 'open' && <ActionButton className="primary" title="Commit this edit to the search rules." action={() => act({ type: 'applyTune', id: p.id }, 'Applying. It lands in a minute or two.')}>Apply</ActionButton>}
-                {p.status === 'applying' && <span className="muted small">Applying…</span>}
+                {p.status === 'applying' && <><span className="muted small">Applying…</span><ActionButton title="Start it again if the last try failed." action={() => act({ type: 'applyTune', id: p.id }, 'Applying. It lands in a minute or two.')}>Try again</ActionButton></>}
                 {p.status !== 'applying' && <ActionButton title="Leave the rules as they are." action={() => act({ type: 'dismissTune', id: p.id }, 'Dismissed.')}>Dismiss</ActionButton>}
             </div>
         </li>

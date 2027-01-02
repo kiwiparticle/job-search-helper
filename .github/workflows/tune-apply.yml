@@ -49,7 +49,7 @@ jobs:
           for i in 1 2 3 4; do
             out=$(node bin/tune-apply.js edit "$TUNE_ID") || exit 1
             if [ "$out" = done ] || git diff --quiet; then ok=1; break; fi
-            git add instructions.md instructions-local.md data/sweep-filter.json
+            git add -u
             git commit -qm "tune: apply $TUNE_ID"
             if git push -q "$remote" HEAD:main; then ok=1; break; fi
             git fetch -q "$remote" main || { sleep $((i * 5)); continue; }

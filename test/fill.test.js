@@ -95,7 +95,7 @@ test('an old status word in facts.json drops only the status, facts still land',
 test('a redo with the same at is skipped, and the finished run is recorded', async () => {
     const t = await setup(good);
     await finishFill(t.db, t.dir, run);
-    assert.deepEqual(await finishedResult(t.db, 'fill:quillfeatherpbc:2026-11-15T10:00:00Z'), {});
+    assert.deepEqual(await finishedResult(t.db, 'fill:quillfeatherpbc:2026-11-15T10:00:00Z'), { rescore: true });
     const [row] = await loadAll(t.db, 'companies');
     await finishFill(t.db, t.dir, run);
     assert.equal((await loadAll(t.db, 'companies'))[0].version, row.version);
@@ -122,7 +122,8 @@ test('new culture asks for a re-check once; a website alone does not', async () 
     const t = await setup({ culture: 'Glassdoor gives it 2.7 out of 5 from 119 reviews.' });
     assert.equal(await finishFill(t.db, t.dir, { ...run, now: 'N1' }), true);
     assert.equal((await t.read()).filledAt, 'N1');
-    assert.equal(await finishFill(t.db, t.dir, { ...run, now: 'N2' }), false);
+    assert.equal(await finishFill(t.db, t.dir, { ...run, now: 'N2' }), true); // a redo writes nothing but still starts the re-check
+    assert.equal((await t.read()).filledAt, 'N1');
     const w = await setup({ website: 'https://quillfeather.co' });
     assert.equal(await finishFill(w.db, w.dir, run), false);
     assert.equal((await w.read()).filledAt, undefined);

@@ -3,7 +3,7 @@ import { CompanyLink, OutstandingMark } from './CompanyLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { notesOf } from '../../../lib/notes.js';
-import { belowFloor, companyLine, dayText, FIT_LABEL, fitIndex, fingerprintScore, isOutstanding, shortPay, utcClock } from '../format';
+import { belowFloor, companyLine, dayText, FIT_LABEL, fitIndex, fingerprintScore, isOutstanding, shortPay, nextRunText } from '../format';
 import { rescoreCount } from '../../../lib/newQueue.js';
 import { JUDGE_ROLES, RULE_OUT, type ActionDef, type Ctx } from '../actions';
 import { ActionModal } from './ActionModal';
@@ -18,7 +18,7 @@ import { FlagButton } from './FlagButton';
 import { KitChip } from './ApplyButton';
 import { JobPanel } from './JobPage';
 import { TuneBox } from './TuneBox';
-import { Button, Check, Loading } from './ui';
+import { Button, Check, Loading, Tip } from './ui';
 import { shortVertical, useVertical } from './CompanyFilters';
 import { Popover } from '@base-ui/react/popover';
 import { Tabs } from '@base-ui/react/tabs';
@@ -84,7 +84,7 @@ function LeadBuckets({ group, row, closed, setOpen, isUnread }: { group: Found[]
             <section key={name} className={`bucket bucket-${i}`} aria-label={name}>
                 <Collapsible.Root open={!closed.has(name)} onOpenChange={(o) => setOpen(name, o)}>
                     <h3 className="bucket-head">
-                        <Collapsible.Trigger className="bucket-toggle">{name}{i < 4 && <span className={`pips pips-${5 - i}`} aria-hidden="true">{[0, 1, 2, 3, 4].map((p) => <i key={p} className={p < 5 - i ? "on" : undefined} />)}</span>}<span className="bucket-n">{rows.length}{unread > 0 && <span className="bucket-unread" title={`${unread} unread`}> ({unread})</span>}</span></Collapsible.Trigger>
+                        <Collapsible.Trigger className="bucket-toggle">{name}{i < 4 && <span className={`pips pips-${5 - i}`} aria-hidden="true">{[0, 1, 2, 3, 4].map((p) => <i key={p} className={p < 5 - i ? "on" : undefined} />)}</span>}<span className="bucket-n">{rows.length}{unread > 0 && <Tip text={`${unread} unread`}><span className="bucket-unread"> ({unread})</span></Tip>}</span></Collapsible.Trigger>
                     </h3>
                     <Collapsible.Panel><ul className="queue">{rows.map(row)}</ul></Collapsible.Panel>
                 </Collapsible.Root>
@@ -165,12 +165,13 @@ function RecheckButton({ count, wideCount, running }: { count: number; wideCount
 
 export function NewPage() {
     const floor = useFloor();
-    const nextRun = useSchedule().tracked?.hours[0];
+    const tracked = useSchedule().tracked;
     const { items, isPending, isError } = useNewQueue();
     const { groups: saved } = useSavedGroups();
     const { data: companies = [] } = useCompanies();
     const { data: postings = [] } = usePostings();
     const byId = useMemo(() => new Map(postings.map((p) => [p.id, p])), [postings]);
+    const byName = useMemo(() => new Map(companies.map((c) => [c.name, c])), [companies]);
     const vertical = useVertical();
     // Each saved group with its company record; a group whose company isn't loaded is left out of the list and the ids alike.
     const shown = useMemo(() => {
@@ -214,10 +215,10 @@ export function NewPage() {
     // Each item gets a URL-safe id: kind, company key, then the posting id (or proposal id).
     const groupRank = (kind: string) => GROUPS.findIndex(([k]) => k === kind);
     const rows: Found[] = items.flatMap((item) => {
-        const company = companies.find((c) => c.name === item.company);
+        const company = byName.get(item.company);
         if (!company) return [];
         const id = [item.kind, company.key, item.postingId ?? item.proposalId].filter((x) => x !== undefined).join(':');
-        return [{ item, id, company, posting: postings.find((p) => p.id === item.postingId) }];
+        return [{ item, id, company, posting: item.postingId ? byId.get(item.postingId) : undefined }];
     }).sort((a, b) => groupRank(a.item.kind) - groupRank(b.item.kind) || (['lead', 'recovered'].includes(a.item.kind) ? fitRank(a) - fitRank(b) : 0)); // same order as the list on screen
     // Saved rows: each company header, then its roles, in the order on screen.
     const savedIds = shown.flatMap(({ group: g }) => [`savedco:${g.key}`, ...g.roles.map((r) => `saved:${g.key}:${r.postingId}`)]);
@@ -368,7 +369,7 @@ export function NewPage() {
                     {posting && <span className="q-role">{posting.role}</span>}
                     <span className="q-line">
                         <CompanyLink plain className={posting ? 'q-co' : 'q-role'} company={company} />
-                        {posting?.travel && <span className="tag travel" title={posting.travel}>Travel</span>}
+                        {posting?.travel && <Tip text={posting.travel}><span className="tag travel">Travel</span></Tip>}
                         {posting?.solo && <span className="tag solo">Solo</span>}
                         {posting && <span className={`q-pay small num${belowFloor(posting, floor) ? ' low' : /\d/.test(shortPay(posting)) ? '' : ' none'}`}><Pay posting={posting} suffix /></span>}
                     </span>
@@ -427,7 +428,7 @@ export function NewPage() {
     return (
         <>
             <h1 className="sr-only">New</h1>
-            {tabs.length === 0 ? <><TuneBox /><p className="empty">{`Nothing is waiting for you.${nextRun === undefined ? '' : ` The next run is at ${utcClock(nextRun)}.`}`}</p></> : (
+            {tabs.length === 0 ? <><TuneBox /><p className="empty">{`Nothing is waiting for you.${tracked ? ` The next run is ${nextRunText(tracked)}.` : ''}`}</p></> : (
                 <div className={`split fill${open ? ' split-open' : ''}`}>
                     <div className="split-list" role="region" aria-label="Waiting for you">
                         <TuneBox />
@@ -438,7 +439,7 @@ export function NewPage() {
                                     // The total ignores Unread only, so a tab with nothing unread still says how many it holds.
                                     const n = t === 'saved' ? shown.reduce((n, { group }) => n + group.roles.length, 0) : rows.filter((r) => inTab(t, r)).length;
                                     const unread = rows.filter((r) => r.item.kind === t && isUnread(r)).length;
-                                    return <Tabs.Tab key={t} value={t} className="seg-tab">{label}<span className="n">{n}{unread > 0 && <span className="bucket-unread" title={`${unread} unread`}> ({unread})</span>}</span></Tabs.Tab>;
+                                    return <Tabs.Tab key={t} value={t} className="seg-tab">{label}<span className="n">{n}{unread > 0 && <Tip text={`${unread} unread`}><span className="bucket-unread"> ({unread})</span></Tip>}</span></Tabs.Tab>;
                                 })}
                             </Tabs.List>
                             {tabs.map((t) => {

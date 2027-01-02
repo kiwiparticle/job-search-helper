@@ -3,6 +3,7 @@ import type { ActionDef } from '../actions';
 import type { Company, Posting } from '../model';
 import { ActionModal } from './ActionModal';
 import { Tip } from './ui';
+import { postingsOf } from '../../../lib/tags.js';
 
 // Skip or Save one role in the same dialog as Rule out: a reason chip sends at once, or type why (optional) and confirm.
 // Reasons feed the tune run.
@@ -23,7 +24,7 @@ export function decideDef(kind: DecideKind, body: Record<string, unknown>, done:
 
 // What Skip's toast says. A second posting of the same role leaves with the first (jobEntry matches by lead key), so say so.
 export function skipDone(company: Company, job: { leadKey: string; role: string }, postings: Posting[]) {
-    const n = postings.filter((p) => p.companyKey === company.key && p.leadKey === job.leadKey && p.posted !== 'no' && (p.wasLead || p.modelSays === '')).length;
+    const n = postingsOf(postings)(company).filter((p) => p.leadKey === job.leadKey && p.posted !== 'no' && (p.wasLead || p.modelSays === '')).length;
     return `Skipped ${job.role} at ${company.name}${n > 1 ? ` (${n} postings)` : ''}.`;
 }
 

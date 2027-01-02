@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 import { findLead, isSweepRun, reviewRuns } from '../../../lib/writeUp.js';
 import { recoveredWriteUp } from '../../../lib/recoveredWriteUp.js';
 import { ASSESSMENT_LISTS } from '../../../lib/assessment.js';
-import { applicationFor, appliedTo, companyOf, jobEntry } from '../../../lib/tags.js';
+import { applicationFor, appliedTo, companyOf, jobEntry, postingsOf } from '../../../lib/tags.js';
 import { NextStep, StageControls } from './ApplicationsPage';
 import { companyAge, fingerprintText } from '../format';
 import { mergedChecks, Scorecard } from './Scorecard';
@@ -186,7 +186,7 @@ function EarlierReview({ run, posting }: { run: string; posting: Posting }) {
 
 // The History tab: the company timeline, this job's Skip/Save reasons, earlier reviews and the run that found it, newest first.
 function useJobHistory(company: Company, posting?: Posting, entry?: JobEntry) {
-    const postings = (usePostings().data ?? []).filter((p) => p.companyKey === company.key);
+    const postings = postingsOf(usePostings().data ?? [])(company);
     const line = (text: ReactNode, date: string) => <><div className="timeline-text">{typeof text === 'string' ? <RichText text={text} /> : text}</div><span className="muted small">{date}</span></>;
     const earlier = posting ? earlierRuns(posting) : [];
     const rows: { date: string; node: ReactNode }[] = [

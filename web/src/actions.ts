@@ -14,7 +14,6 @@ type ParamBase =
     // One-tap reasons from data/reasons.json: a chip submits at once, its text put before what was typed in `into`.
     | { kind: 'reasons'; name: string; list: 'skip' | 'save' | 'ruleOut'; into: string }
     | { kind: 'choice'; name: string; label: string; options: Option[]; default: string }
-    | { kind: 'checks'; name: string; label: string; options: (ctx: Ctx) => Option[]; required?: boolean }
     | { kind: 'model'; name: string; label: string; workflow: 'fill' | 'ask'; extra?: Option[] }
     | { kind: 'verticals'; name: string; label: string }
     | { kind: 'searchModels' };

@@ -18,9 +18,10 @@ import { NewKitPopup, type Pending } from './NewKit';
 import { PostingLink, RichText } from '../text';
 import { ActionButton, useAction, useToast } from '../toast';
 import { LinkRow } from './Tags';
-import { Button, Check, Choice } from './ui';
+import { Button, Check, Choice, Fold, Tip } from './ui';
 import { Decide } from './Decide';
 import { useModels } from '../models';
+import { findCompany } from '../../../lib/companies.js';
 import { NONE, readQuestion } from '../../../lib/kitReview.js';
 
 type Meta = { company?: string; role?: string; url?: string; pieces?: string; drafter?: string; postingId?: string; startedAt?: string };
@@ -88,7 +89,7 @@ function SuggestedChanges({ changes, decisions, decide }: { changes: Change[]; d
     );
 }
 const NAME_RE = /^[a-z0-9-]+$/;
-const companyOf = (companies: Company[], meta: Meta) => companies.find((c) => c.name.toLowerCase() === meta.company?.toLowerCase());
+const companyOf = (companies: Company[], meta: Meta) => (meta.company ? findCompany(companies, meta.company) as Company | undefined : undefined);
 // The application for a kit's job: same posting id, else same role title.
 const appliedFor = (companies: Company[], meta: Meta) => companyOf(companies, meta)
     ?.applications?.find((x) => (meta.postingId ? x.postingId === meta.postingId : false) || x.role.toLowerCase() === meta.role?.toLowerCase());
@@ -324,10 +325,9 @@ function KitLog({ files, reviews }: { files: { name: string; at: string }[]; rev
         ...reviews.map((r, i) => ({ key: `review-${i}`, at: r.at, text: `Feedback from ${who(r.model)}` })),
     ].sort((a, b) => b.at.localeCompare(a.at));
     return (
-        <details className="kit-log">
-            <summary>Activity ({rows.length})</summary>
+        <Fold className="kit-log" title={`Activity (${rows.length})`}>
             <ul>{rows.map((r) => <li key={r.key}><span className="meta">{r.at ? stamp(r.at) : ''}</span> {r.text}</li>)}</ul>
-        </details>
+        </Fold>
     );
 }
 
@@ -363,7 +363,7 @@ export function KitPage() {
     const [decisions, decide] = useDecisions(`kit-changes:${name}:${lastReview}`);
     useEffect(() => { document.title = data?.meta.company ? `${data.meta.company}, ${data.meta.role ?? 'kit'} · Kit · Job search` : 'Kit · Job search'; }, [data?.meta.company, data?.meta.role]);
     const companies = useCompanies().data ?? [];
-    const company = companies.find((c) => c.name.toLowerCase() === data?.meta.company?.toLowerCase());
+    const company = companyOf(companies, data?.meta ?? {});
     const applied = data && appliedFor(companies, data.meta);
     const dropped = data && notPursuing(companies, data.meta);
     // The job this kit is for, and its write-up's overview (the job page's "About the job").
@@ -397,7 +397,7 @@ export function KitPage() {
                         {meta.company && <Working company={meta.company} role={meta.role} />}
                     </div>
                     {!applied && dropped && <p className="tag">Not pursuing</p>}
-                    {!applied && !dropped && kit.readyAt && Object.values(savedAt).every((t) => !t || Date.parse(t) <= Date.parse(kit.readyAt!)) && <p className="tag solo" title="Every reviewer in the last review said it's ready to send.">Ready to send</p>}
+                    {!applied && !dropped && kit.readyAt && Object.values(savedAt).every((t) => !t || Date.parse(t) <= Date.parse(kit.readyAt!)) && <Tip text="Every reviewer in the last review said it's ready to send."><p className="tag solo">Ready to send</p></Tip>}
                     {applied && <p className={`tag${applied.outcome === 'applied' ? ' applied' : ''}`}>{applied.outcome === 'applied' ? 'Applied' : `Applied, ${applied.outcome}`} <span>{applied.approx ? 'about ' : ''}{applied.appliedOn}</span></p>}
                     {applied?.outcome === 'applied' && <p className="small"><NextStep app={applied} /></p>}
                     <p className="row kit-links">

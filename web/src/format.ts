@@ -222,6 +222,16 @@ export const rowStamp = (run?: string, now = new Date()): string => {
 export const utcClock = (hour: number, minute = 0, now = new Date()): string =>
     clockText(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, minute)));
 
+// When a schedule (UTC days and hours) next fires, in the browser's zone: "at 5am", or "Wed at 5am" when that isn't within a day.
+export function nextRunText({ days, hours }: { days: number[] | null; hours: number[] }, now = new Date()): string {
+    for (let h = 1; h <= 168; h++) {
+        const t = new Date(now.getTime() + h * 3600000);
+        t.setUTCMinutes(0, 0, 0);
+        if (hours.includes(t.getUTCHours()) && (!days || days.includes(t.getUTCDay()))) return `${h > 24 ? `${DAY_NAMES[t.getDay()]} ` : ''}at ${clockText(t)}`;
+    }
+    return 'not scheduled';
+}
+
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // A cron schedule given in UTC (days 0-6 with Sunday 0, null for every day, and the hours it fires), shown in the browser's
 // time zone: "Mon/Wed/Fri 6am", "daily 5am and 11am". A time zone far from UTC can move a run to another weekday; that shows too.

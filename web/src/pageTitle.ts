@@ -1,3 +1,4 @@
+import { companyOf } from '../../lib/tags.js';
 import type { Company, Posting } from './model';
 
 // The browser tab title for a route. null means the page sets its own (kit pages load their own data).
@@ -9,7 +10,7 @@ export function pageTitle(path: string, ctx: { newCount: number; companies: Comp
             case 'jobs': {
                 if (!id) return 'Jobs';
                 const p = ctx.postings.find((x) => x.id === decodeURIComponent(id));
-                return p ? `${p.role}, ${ctx.companies.find((c) => c.key === p.companyKey)?.name ?? ''}`.replace(/, $/, '') : 'Job';
+                return p ? `${p.role}, ${(companyOf(ctx.companies, p) as Company | undefined)?.name ?? ''}`.replace(/, $/, '') : 'Job';
             }
             case 'applications': return 'Applications';
             case 'passed': return 'Passed';

@@ -35,7 +35,7 @@ assemble() {
   for m in $ids; do
     # The model's artifacts are untrusted: only named plain files, size-capped, no links, via this checkout's collector.
     if [ -d "$a/out-$m" ]; then
-      /usr/bin/env -i /bin/bash bin/collect-output.sh "$a/out-$m" "$a/col-$m" report.md candidates.json ledger-patch.json ledger-patch.csv coverage.json pending.json status.txt reason.txt || true
+      /usr/bin/env -i /bin/bash bin/collect-output.sh "$a/out-$m" "$a/col-$m" report.md candidates.json ledger-patch.json coverage.json pending.json status.txt reason.txt || true
       mkdir -p "$run_dir/$m"; cp "$a/col-$m/"* "$run_dir/$m/" 2>/dev/null
     fi
     if [ -d "$a/review-$m" ]; then
