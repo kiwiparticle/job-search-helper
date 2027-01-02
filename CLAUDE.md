@@ -22,7 +22,7 @@ A private job-search tool for one person (the owner), run from a private copy of
 - Another session may be committing to `main`. For multi-file work: `git worktree add .claude/worktrees/<name> -b <name> origin/main`, `pnpm install --frozen-lockfile`, then `git fetch && git rebase origin/main` and `git push origin HEAD:main` per slice.
 - Uncommitted files you didn't make in the main checkout belong to another session: `git add` only your paths, `git fetch` and push if not behind; never stash or commit them.
 - Small, clear changes: just do them, no spec. Specs only for data-model changes. Design questions: recommend, list options with cost, wait.
-- Commits go straight to `main` (the runner and page commit there too). End commits with the harness's `Co-Authored-By` and `Claude-Session` trailers.
+- Commits go straight to `main` (the runner and page commit there too). No `Co-Authored-By` or `Claude-Session` trailers.
 
 ## Owner files
 
