@@ -74,6 +74,7 @@ test('middleware lets only POST /api/github-hook through without an Access token
 });
 
 test('only the owner gets past the middleware, and one certs fetch serves every request', async (t) => {
+    const { onRequest } = await import('../functions/_middleware.js?fresh'); // its own certs cache
     const certs = t.mock.method(globalThis, 'fetch', async () => Response.json({ keys: [jwk] }));
     const env = { ACCESS_TEAM_DOMAIN: OPTS.teamDomain, ACCESS_AUD: OPTS.aud, OWNER_EMAIL: OPTS.ownerEmail, GITHUB_REPO: 'a/b', GITHUB_TOKEN: 'k' };
     const ask = async (claims) => onRequest({ env, next: () => new Response('page'), request: new Request('https://x/api/companies', {
