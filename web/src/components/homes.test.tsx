@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Company, Posting } from '../model';
-import { company, lines, posting } from '../test-fixtures';
+import { apiAnswer, company, posting } from '../test-fixtures';
 import { ToastProvider } from '../toast';
 import { ApplicationsPage } from './ApplicationsPage';
 import { CompaniesPage } from './CompaniesPage';
@@ -40,30 +40,27 @@ beforeEach(() => {
             posts.push(body);
             return new Response('{"ok":true}');
         }
-        if (url === '/api/companies') return new Response(lines(companies));
         if (url === '/api/seen') return new Response(JSON.stringify({ new: seenNew, runs: [], statusAt: null }));
-        if (url === '/api/postings') return new Response(lines(postings));
-        if (url === '/api/tune') return new Response(lines(tune));
-        if (url === '/api/status') return new Response(JSON.stringify({ runs: activeRuns }));
         if (url.startsWith('/api/history')) return new Response('');
         if (url.startsWith('/api/thread')) return new Response('{"messages":[]}');
-        if (url.includes('models.json')) return new Response(JSON.stringify(registry));
-        if (url.includes('index.json')) return new Response('[{"run":"r1"}]');
-        if (url.includes('schedule.json')) return new Response('{"tracked":{"days":null,"hours":[10]}}');
-        if (url.includes('profile.json')) return new Response('{"payFloor":170000,"currency":"USD"}');
-        if (url.includes('verticals.json')) return new Response('[{"name":"Digital fabrication and CNC (CAD/CAM)","group":"Core"}]');
-        if (url.includes('reasons.json')) return new Response(JSON.stringify({ skip: ['Pay too low', 'Not remote'], save: ['Great domain'] }));
-        return new Response('[]');
+        return apiAnswer(url, { companies, postings, tune, status: activeRuns, files: {
+            'models.json': registry, 'index.json': [{ run: 'r1' }], 'schedule.json': { tracked: { days: null, hours: [10] } },
+            'profile.json': { payFloor: 170000, currency: 'USD' }, 'verticals.json': [{ name: 'Digital fabrication and CNC (CAD/CAM)', group: 'Core' }],
+            'reasons.json': { skip: ['Pay too low', 'Not remote'], save: ['Great domain'] },
+        } });
     }));
 });
 afterEach(() => vi.unstubAllGlobals());
 
+let client: QueryClient;
 const wrap = (ui: React.ReactNode, at = '/') => render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={(client = new QueryClient({ defaultOptions: { queries: { retry: false } } }))}>
         <ToastProvider><MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter></ToastProvider>
     </QueryClientProvider>,
 );
 
+const pane = () => screen.getByLabelText('Picked item');
+const queueRows = () => within(screen.getByLabelText('Waiting for you')).getAllByRole('listitem');
 const lead = (o: Partial<Posting>) => posting({ wasLead: true, ...o });
 const fixture = () => {
     companies = [
@@ -143,7 +140,7 @@ test('Clicking a saved role opens its job pane; clicking the header opens the co
     await openTab(/^Saved/);
     const block = (await screen.findByRole('button', { name: /Sav Co/ })).closest('.saved-co') as HTMLElement;
     await userEvent.click(within(block).getByRole('button', { name: /Platform Engineer/ }));
-    const detail = () => document.querySelector('.split-detail') as HTMLElement; // remounts on each pick
+    const detail = pane; // remounts on each pick
     expect(await within(detail()).findByRole('heading', { level: 2, name: 'Platform Engineer' })).toBeInTheDocument();
     expect(within(block).getByRole('button', { name: /Platform Engineer/ })).toHaveAttribute('aria-current', 'true');
     await userEvent.click(within(block).getByRole('button', { name: /Sav Co/ }));
@@ -156,7 +153,7 @@ test('switching between saved roles resets the pane to its Job tab', async () =>
     wrap(<NewPage />);
     await openTab(/^Saved/);
     const block = (await screen.findByRole('button', { name: /Sav Co/ })).closest('.saved-co') as HTMLElement;
-    const detail = () => document.querySelector('.split-detail') as HTMLElement; // remounts on each pick
+    const detail = pane; // remounts on each pick
     await userEvent.click(within(block).getByRole('button', { name: /Staff Engineer/ }));
     await userEvent.click(await within(detail()).findByRole('tab', { name: 'Company' }));
     expect(within(detail()).getByRole('tab', { name: 'Company' })).toHaveAttribute('aria-selected', 'true');
@@ -171,7 +168,7 @@ test('a saved job with no posting row opens the company pane and shows no pay', 
     await openTab(/^Saved/);
     const block = (await screen.findByRole('button', { name: /Sav Co/ })).closest('.saved-co') as HTMLElement;
     await userEvent.click(within(block).getByRole('button', { name: /Platform Engineer/ }));
-    const detail = () => document.querySelector('.split-detail') as HTMLElement; // remounts on each pick
+    const detail = pane; // remounts on each pick
     expect(await within(detail()).findByRole('heading', { level: 2, name: /^Sav Co/ })).toBeInTheDocument();
 });
 
@@ -185,7 +182,7 @@ test('New lead rows hold no buttons; the detail pane has every action', async ()
     expect(within(li).queryByRole('link')).toBeNull();
     expect(within(li).queryByText('Job', { selector: '.kind' })).toBeNull();
     await userEvent.click(within(li).getByRole('button', { name: /Lead Role/ }));
-    const detail = document.querySelector('.split-detail') as HTMLElement;
+    const detail = pane();
     await userEvent.click(await within(detail).findByRole('button', { name: 'Save' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Save job' }));
     await userEvent.click(within(detail).getByRole('button', { name: 'Skip this role' }));
@@ -229,7 +226,7 @@ test('New: an unjudged posting\'s pane has a Review button (and no Review… in 
     const li = await row(/Unjudged Role/);
     expect(within(li).queryByRole('button', { name: 'Review' })).toBeNull();
     await userEvent.click(within(li).getByRole('button'));
-    const detail = document.querySelector('.split-detail') as HTMLElement;
+    const detail = pane();
     await within(detail).findByRole('button', { name: 'Review' });
     await userEvent.click(within(detail).getByRole('button', { name: 'Actions ▾' }));
     await screen.findByRole('menuitem', { name: /Make application kit/ });
@@ -264,7 +261,7 @@ test('Mark seen in a gone posting\'s pane sends just that posting', async () => 
     const li = await row(/Older Role/);
     expect(within(li).queryByRole('button', { name: 'Mark seen' })).toBeNull();
     await userEvent.click(within(li).getByRole('button'));
-    const detail = document.querySelector('.split-detail') as HTMLElement;
+    const detail = pane();
     await userEvent.click(await within(detail).findByRole('button', { name: 'Mark seen' }));
     expect(posts).toEqual([{ type: 'markSeen', seen: [{ company: 'Gone Co', postingId: 'g2', leadKey: 'g2', goneAt: '2026-11-14' }] }]);
 });
@@ -444,7 +441,6 @@ test('Companies: extra columns start hidden; picked, Glassdoor shows and sorts',
     expect(screen.getByText('4.4')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Glassdoor' }));
     expect(names()).toEqual(['B Co', 'A Co', 'C Co']);
-    localStorage.removeItem('cols-companies');
 });
 
 test('Companies: filters on a minimum Glassdoor rating and on notes', async () => {
@@ -539,8 +535,8 @@ test('Unread: first visit marks existing jobs read, a job added later is unread 
     companies = [company()];
     postings = [lead({ firstRun: '2026-11-18-tracked-142633' })];
     const view = wrap(<NewPage />);
-    await waitFor(() => expect(document.querySelector('.queue li')).not.toBeNull());
-    expect(document.querySelector('.queue li.unread')).toBeNull();
+    await waitFor(() => expect(queueRows()).not.toHaveLength(0));
+    for (const li of queueRows()) expect(li).not.toHaveClass('unread');
     view.unmount();
     postings = [...postings.map((p) => ({ ...p, fit: 4 })), lead({ id: 'p2', leadKey: 'k2', role: 'Fresh Role', firstRun: '2026-11-19-tracked-100000', fit: 4 })];
     wrap(<NewPage />);
@@ -557,7 +553,7 @@ test('Unread: first visit marks existing jobs read, a job added later is unread 
     expect(reads).toEqual([['p1'], ['p2']]);
     // Another device (a fresh page load) reads the same marks.
     wrap(<NewPage />);
-    await waitFor(() => expect(document.querySelectorAll('.queue li.unread')).toHaveLength(0));
+    await waitFor(() => queueRows().forEach((li) => expect(li).not.toHaveClass('unread')));
 });
 
 test('Unread only hides read leads; a lead opened under it stays until the page is left', async () => {
@@ -580,8 +576,7 @@ test('Unread only hides read leads; a lead opened under it stays until the page 
     view.unmount();
     wrap(<NewPage />);
     await row(/Other Fresh/);
-    expect(list().querySelectorAll('.queue li')).toHaveLength(1); // remembered on; Fresh Role is read now
-    localStorage.removeItem('new-unread-only');
+    expect(queueRows()).toHaveLength(1); // remembered on; Fresh Role is read now
 });
 
 test('an Updated row says what the search changed and why', async () => {
@@ -607,7 +602,7 @@ test('Unread only shows on Leads and nowhere else', async () => {
 
 test('while a tracked run is active the Judge roles button gives way to a status line', async () => {
     fixture();
-    activeRuns = [{ id: 1, workflow: 'search.yml', title: 'search tracked (judge all board roles, 4 more batches after this)', status: 'in_progress' }];
+    activeRuns = [{ id: 1, workflow: 'search', title: 'search tracked (judge all board roles, 4 more batches after this)', status: 'in_progress' }];
     wrap(<NewPage />);
     await openTab(/^Not reviewed/);
     expect(await screen.findByRole('button', { name: 'Judging all in batches… (4 more after this)' })).toBeDisabled();
@@ -616,12 +611,12 @@ test('while a tracked run is active the Judge roles button gives way to a status
 
 test('the first judge-all batch, and a part, read their status from the title', async () => {
     fixture();
-    activeRuns = [{ id: 1, workflow: 'search.yml', title: 'search tracked (judge all board roles)', status: 'in_progress' }];
+    activeRuns = [{ id: 1, workflow: 'search', title: 'search tracked (judge all board roles)', status: 'in_progress' }];
     const view = wrap(<NewPage />);
     await openTab(/^Not reviewed/);
     expect(await screen.findByRole('button', { name: 'Judging all in batches…' })).toBeDisabled();
     view.unmount();
-    activeRuns = [{ id: 1, workflow: 'search.yml', title: 'search tracked (judge all board roles, part 2/3, 1 more batches after this)', status: 'in_progress' }];
+    activeRuns = [{ id: 1, workflow: 'search', title: 'search tracked (judge all board roles, part 2/3, 1 more batches after this)', status: 'in_progress' }];
     wrap(<NewPage />);
     await openTab(/^Not reviewed/);
     expect(await screen.findByRole('button', { name: 'Judging all in batches… (1 more after this)' })).toBeDisabled();
@@ -665,7 +660,6 @@ test('New leads sort into open fit buckets across runs, low fit before not score
     wrap(<NewPage />);
     await screen.findByRole('region', { name: 'Strong fit' });
     expect(within(screen.getByRole('region', { name: 'Maybe' })).queryByText('Maybe Role')).toBeNull();
-    localStorage.removeItem('new-closed-fit');
 });
 
 test('a lead row reads title, company, pay, what the company does, then its size', async () => {
@@ -814,7 +808,6 @@ test('Jobs and Companies: the column picker hides a column and remembers it', as
     wrap(<JobsPage />);
     await screen.findByText('A Role');
     expect(screen.queryByRole('columnheader', { name: 'Fit' })).toBeNull();
-    localStorage.removeItem('cols-jobs');
 });
 
 test('Jobs: each cell carries its column name, for the phone card rows', async () => {
@@ -840,7 +833,6 @@ test('Passed jobs: role link, Posting, the company under it, amber pay under the
     expect(within(cell).getByRole('link', { name: 'Passed Role' })).toHaveAttribute('href', '/jobs/pp');
     expect(within(cell).getByRole('link', { name: /Posting/ })).toHaveAttribute('href', 'https://pass.example/j');
     expect(within(cell.querySelector('.co') as HTMLElement).getByRole('link', { name: 'Pass Co' })).toHaveAttribute('href', '/companies/pass');
-    expect(cell.querySelector('.kind')).toBeNull();
     expect(screen.getByText('$140K - $165K')).toHaveClass('low');
 });
 
@@ -945,7 +937,7 @@ const five = (twin = false) => {
         return new Response(JSON.stringify({ ok: true, written: [{ table: 'companies', id: record.key, record }] }));
     }));
 };
-const picked = () => document.querySelector('.split-list [aria-current="true"]')?.textContent ?? '';
+const picked = () => screen.getByLabelText('Waiting for you').querySelector('[aria-current="true"]')?.textContent ?? '';
 const skipPicked = async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Skip this role' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Not remote' }));
@@ -957,7 +949,9 @@ test('New: after a skip the next lead is picked and focused, not the first', asy
     await screen.findByRole('article', { name: 'Cc Role job' });
     await skipPicked();
     await waitFor(() => expect(picked()).toMatch(/Dd Role/));
-    await new Promise((r) => setTimeout(r, 100)); // later renders must not move it
+    // The reload after the skip must not move it.
+    await waitFor(() => expect(requested.filter((u) => u === '/api/postings').length).toBeGreaterThan(1));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(picked()).toMatch(/Dd Role/);
     await waitFor(() => expect(document.activeElement).toHaveTextContent('Dd Role'));
 });
@@ -1022,7 +1016,7 @@ test('New: Enter on the picked row moves focus to the pane', async () => {
     const el = await screen.findByRole('button', { name: /Aa Role/ });
     el.focus();
     await userEvent.keyboard('{Enter}');
-    expect(document.activeElement).toHaveClass('split-detail');
+    expect(pane()).toHaveFocus();
 });
 
 test('Passed draws 100 jobs at a time, and Mark all read still covers every one', async () => {

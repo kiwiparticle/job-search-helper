@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { company, lines, posting } from '../test-fixtures';
+import { apiAnswer, company, posting } from '../test-fixtures';
 import { routes } from '../routes';
 import { ToastProvider } from '../toast';
 import type { Defaults } from '../models';
@@ -41,8 +41,9 @@ let indexRuns: unknown[] = runs;
 let activityRuns: unknown[] = [];
 let statusRuns: unknown[] = [];
 let autoFillFit = 0;
-let unfiled = '{"heading":"2026-10-01 old search","text":"Looked at Acme; not remote."}\n';
+let unfiled = '';
 beforeEach(() => {
+    unfiled = '{"heading":"2026-10-01 old search","text":"Looked at Acme; not remote."}\n';
     posts.length = 0;
     reportBody = report;
     indexRuns = runs;
@@ -52,18 +53,12 @@ beforeEach(() => {
     registry.defaults = baseDefaults;
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === 'POST') { posts.push(JSON.parse(String(init.body))); return new Response('{"ok":true}'); }
-        if (url === '/api/companies') return new Response(lines([ferrule]));
-        if (url === '/api/postings') return new Response(lines([{ ...ferrulePosting, fit: 4 }]));
-        if (url === '/api/activity') return new Response(JSON.stringify({ runs: activityRuns }));
-        if (url === '/api/status') return new Response(JSON.stringify({ runs: statusRuns }));
         if (url.includes('unfiled-history')) return unfiled ? new Response(unfiled) : new Response('', { status: 404 });
-        if (url.includes('schedule.json')) return new Response(JSON.stringify({ daily: { days: [1, 3, 5], hours: [11] }, sweep: { days: null, hours: [4, 16] } }));
-        if (url.includes('search.json')) return new Response(JSON.stringify({ autoFillFit }));
-        if (url.includes('models.json')) return new Response(JSON.stringify(registry));
-        if (url.includes('verticals.json')) return new Response(JSON.stringify([{ name: 'Education and ed-tech', group: 'Top' }, { name: 'Animal care and welfare', group: 'Top' }, { name: 'Standards bodies', group: 'Preferred' }]));
-        if (url.includes('runs%2Findex.json')) return new Response(JSON.stringify(indexRuns));
-        if (url.includes('report.json')) return new Response(JSON.stringify(reportBody));
-        return new Response('[]');
+        return apiAnswer(url, { companies: [ferrule], postings: [{ ...ferrulePosting, fit: 4 }], activity: activityRuns, status: statusRuns, files: {
+            'schedule.json': { daily: { days: [1, 3, 5], hours: [11] }, sweep: { days: null, hours: [4, 16] } }, 'search.json': { autoFillFit }, 'models.json': registry,
+            'verticals.json': [{ name: 'Education and ed-tech', group: 'Top' }, { name: 'Animal care and welfare', group: 'Top' }, { name: 'Standards bodies', group: 'Preferred' }],
+            'runs/index.json': indexRuns, 'report.json': reportBody,
+        } });
     }));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -92,7 +87,6 @@ test('a missing unfiled history shows no section', async () => {
     open('/runs');
     await screen.findByRole('link', { name: '2026-11-16-culture-0123' });
     expect(screen.queryByText('Unfiled history')).toBeNull();
-    unfiled = '{"heading":"h","text":"t"}\n';
 });
 
 test('older and newer buttons change the run in the URL', async () => {

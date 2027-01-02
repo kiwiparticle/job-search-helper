@@ -43,3 +43,14 @@ test('a failed dispatch leaves the company to try again', async () => {
     assert.equal(record.factsTried, undefined);
     assert.equal(record.fillRequested, undefined);
 });
+
+test('a company marked since the list was read is skipped', async () => {
+    for (const mark of [{ factsTried: 'x' }, { fillRequested: new Date().toISOString() }]) {
+        const db = await seeded(), sent = [];
+        // Another finish marks it after this run listed the companies (it lists the postings next).
+        const prepare = db.prepare.bind(db);
+        db.prepare = (q) => { if (/FROM postings/.test(q)) db.exec(`UPDATE companies SET data = json_patch(data, '${JSON.stringify(mark)}'), version = version + 1`); return prepare(q); };
+        assert.equal(await run(db, (name) => sent.push(name)), 0, JSON.stringify(mark));
+        assert.deepEqual(sent, []);
+    }
+});

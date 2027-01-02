@@ -8,4 +8,8 @@ vi.stubEnv('TZ', 'America/New_York');
 // jsdom has no scrollTo and logs "Not implemented" on every call.
 window.scrollTo = () => {};
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    vi.stubEnv('TZ', 'America/New_York'); // a test may have changed it
+});

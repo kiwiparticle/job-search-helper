@@ -278,8 +278,11 @@ test('SIGTERM to the agy wrapper stops agy and removes its temp policy file', as
     const closed = new Promise((res) => child.on('close', res));
     for (let i = 0; i < 100 && !existsSync(join(root, 'ready')); i++) await new Promise((r) => setTimeout(r, 50));
     assert.ok(existsSync(join(root, 'ready')), 'agy stub started');
+    const agy = Number(readFileSync(join(root, 'pid'), 'utf8'));
+    process.kill(agy, 0); // running before the stop
     child.kill('SIGTERM');
     await closed;
+    assert.throws(() => process.kill(agy, 0), { code: 'ESRCH' }, 'agy is stopped');
     const left = readdirSync(root).filter((f) => f.startsWith('tmp.'));
     assert.deepEqual(left, []);
 });

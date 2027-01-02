@@ -92,6 +92,13 @@ test('a redirect to a private address is refused and never fetched', async () =>
     assert.deepEqual(urls, ['https://acme.com/x']);
 });
 
+test('a redirect to something that is not a web link is refused and never fetched', async () => {
+    const urls = [];
+    const f = async (u) => { urls.push(String(u)); return new Response('', { status: 302, headers: { location: 'ftp://files.example/x' } }); };
+    assert.equal(await safeFetch('https://acme.com/a', deps(f)), null);
+    assert.deepEqual(urls, ['https://acme.com/a']);
+});
+
 test('safeFetch follows a public redirect and stops after 5 hops', async () => {
     let n = 0;
     const f = async () => (++n === 1 ? new Response('', { status: 301, headers: { location: '/next' } }) : new Response('ok'));
@@ -106,7 +113,7 @@ test('a host with any non-public address is refused', async () => {
 });
 
 test('isPublicAddress', () => {
-    for (const ip of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.255.1', '192.168.0.1', '169.254.169.254', '::1', 'fc00::1', 'fd12::1', 'fe80::1', '::ffff:10.0.0.1', '::ffff:a00:1', '[::1]', 'nonsense']) {
+    for (const ip of ['0.0.0.0', '100.64.0.1', '224.0.0.1', '127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.255.1', '192.168.0.1', '169.254.169.254', '::1', 'fc00::1', 'fd12::1', 'fe80::1', '::ffff:10.0.0.1', '::ffff:a00:1', '[::1]', 'nonsense']) {
         assert.equal(isPublicAddress(ip), false, ip);
     }
     for (const ip of ['93.184.216.34', '172.32.0.1', '2606:2800:220:1::1', '::ffff:93.184.216.34']) assert.equal(isPublicAddress(ip), true, ip);

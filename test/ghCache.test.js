@@ -1,6 +1,8 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { cached, forget } from '../functions/lib/ghCache.js';
+
+afterEach(() => { delete globalThis.caches; });
 
 test('GitHub answers are shared until forgotten; failures are not kept', async () => {
     const store = new Map();
@@ -17,7 +19,6 @@ test('GitHub answers are shared until forgotten; failures are not kept', async (
     await cached(req, 'token', 600, make(502));
     await cached(req, 'token', 600, make(502));
     assert.equal(calls, 4);
-    delete globalThis.caches;
 });
 
 test('file reads: an unchanged file is a free 304, a failing GitHub serves the kept copy, none kept says when it resets', async () => {
@@ -39,5 +40,4 @@ test('file reads: an unchanged file is a free 304, a failing GitHub serves the k
     assert.deepEqual([stale.status, stale.headers.get('x-stale'), await stale.text()], [200, '1', 'v1']);
     const none = await handleData('runs/other.json', { gh });
     assert.deepEqual([none.status, await none.json()], [503, { error: "GitHub's hourly limit is used up.", resetAt: '2026-12-14T16:16:27.000Z' }]);
-    delete globalThis.caches;
 });

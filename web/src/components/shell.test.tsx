@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { company, lines, posting } from '../test-fixtures';
+import { apiAnswer, company, lines, posting } from '../test-fixtures';
 import { routes } from '../routes';
 import { searchAll } from '../search';
 import { ToastProvider } from '../toast';
@@ -21,14 +21,13 @@ test('searchAll finds a company by name and a job by role, ignoring case and pun
 
 beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-        if (url === '/api/activity') return new Response(JSON.stringify({ runs: [] }));
-        if (url === '/api/companies') return new Response(lines(data));
-        if (url === '/api/postings') return new Response(lines(postings));
-        if (url.includes('schedule.json')) return new Response(JSON.stringify({ tracked: { days: null, hours: [10] }, daily: { days: [1, 3, 5], hours: [11] } }));
-        return new Response('[]');
+        return apiAnswer(url, { companies: data, postings, activity: [], files: { 'schedule.json': { tracked: { days: null, hours: [10] }, daily: { days: [1, 3, 5], hours: [11] } } } });
     }));
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    vi.unstubAllGlobals();
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+});
 
 const open = (path: string) => {
     const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -120,10 +119,7 @@ test('phones: More opens the whole nav as a sheet, and Escape or a link closes i
 test('the Status link shows a failed run from the last day until Status is opened', async () => {
     const run = { id: 1, workflow: 'search', status: 'completed', conclusion: 'failure', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), url: '' };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-        if (url === '/api/activity') return new Response(JSON.stringify({ runs: [run] }));
-        if (url === '/api/companies') return new Response(lines(data));
-        if (url === '/api/postings') return new Response(lines(postings));
-        return new Response('[]');
+        return apiAnswer(url, { companies: data, postings, activity: [run] });
     }));
     const router = open('/new');
     expect(await screen.findByRole('img', { name: '1 failed' })).toBeInTheDocument();
@@ -138,9 +134,7 @@ test('opening Status while activity fails to load marks nothing seen', async () 
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === 'POST') posted.push(String(init.body));
         if (url === '/api/activity') return new Response('down', { status: 500 });
-        if (url === '/api/companies') return new Response(lines(data));
-        if (url === '/api/postings') return new Response(lines(postings));
-        return new Response('[]');
+        return apiAnswer(url, { companies: data, postings });
     }));
     const router = open('/status');
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load");
@@ -167,10 +161,7 @@ test('Master resume counts the open answers waiting to be added, not merged, mer
     const fact = (id: string, status: string) => ({ id, text: 'x', at: '2026-12-01T00:00:00Z', status });
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
         if (url.startsWith('/api/supplement')) return new Response(lines([fact('a', 'open'), fact('b', 'open'), fact('c', 'merged'), fact('d', 'merging'), fact('e', 'dismissed')]));
-        if (url === '/api/activity') return new Response(JSON.stringify({ runs: [] }));
-        if (url === '/api/companies') return new Response(lines(data));
-        if (url === '/api/postings') return new Response(lines(postings));
-        return new Response('[]');
+        return apiAnswer(url, { companies: data, postings, activity: [] });
     }));
     open('/new');
     expect(await screen.findByRole('link', { name: /^Master resume\s*2$/ })).toBeInTheDocument();
@@ -201,15 +192,12 @@ test('the nav New count is the queue length; saved jobs are not counted', async 
     } });
     const lead = company({ key: 'lead', name: 'Lead Co' });
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-        if (url === '/api/activity') return new Response(JSON.stringify({ runs: [] }));
-        if (url === '/api/companies') return new Response(lines([saved, lead]));
-        if (url === '/api/postings') return new Response(lines([
+        return apiAnswer(url, { activity: [], companies: [saved, lead], postings: [
             posting({ id: 'l1', companyKey: 'lead', leadKey: 'lk', role: 'Lead Role' }),
             posting({ id: 's1', companyKey: 'sav', leadKey: 'k1', role: 'A' }),
             posting({ id: 's2', companyKey: 'sav', leadKey: 'k2', role: 'B' }),
             posting({ id: 's3', companyKey: 'sav', leadKey: 'k3', role: 'C' }),
-        ]));
-        return new Response('[]');
+        ] });
     }));
     open('/new');
     const link = await within(screen.getByRole('navigation', { name: 'Main' })).findByRole('link', { name: /^New\d/ });
@@ -219,14 +207,11 @@ test('the nav New count is the queue length; saved jobs are not counted', async 
 test('the nav New count shows unread beside the total', async () => {
     const lead = company({ key: 'lead', name: 'Lead Co' });
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-        if (url === '/api/activity') return new Response(JSON.stringify({ runs: [] }));
         if (url === '/api/seen') return new Response(JSON.stringify({ new: ['l1'] }));
-        if (url === '/api/companies') return new Response(lines([lead]));
-        if (url === '/api/postings') return new Response(lines([
+        return apiAnswer(url, { activity: [], companies: [lead], postings: [
             posting({ id: 'l1', companyKey: 'lead', leadKey: 'k1', role: 'Seen Role' }),
             posting({ id: 'l2', companyKey: 'lead', leadKey: 'k2', role: 'Fresh Role' }),
-        ]));
-        return new Response('[]');
+        ] });
     }));
     open('/jobs');
     const link = await within(screen.getByRole('navigation', { name: 'Main' })).findByRole('link', { name: /^New\d/ });
@@ -243,7 +228,6 @@ test('Back to top appears once scrolled past a screen and scrolls up', async () 
     fireEvent.scroll(window);
     fireEvent.click(await screen.findByRole('button', { name: 'Back to top' }));
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
-    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
 });
 
 test('the Applications count is every application, not every company with one', async () => {
@@ -251,9 +235,7 @@ test('the Applications count is every application, not every company with one', 
         { id: 'a1', role: 'A', appliedOn: '2026-11-14', outcome: 'applied' }, { id: 'a2', role: 'B', appliedOn: '2026-11-14', outcome: 'rejected' },
     ] });
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-        if (url === '/api/activity') return new Response(JSON.stringify({ runs: [] }));
-        if (url === '/api/companies') return new Response(lines([two]));
-        return new Response('[]');
+        return apiAnswer(url, { companies: [two], activity: [] });
     }));
     open('/settings');
     expect(await within(screen.getByRole('navigation', { name: 'Main' })).findByRole('link', { name: /^Applications\s*2$/ })).toBeInTheDocument();

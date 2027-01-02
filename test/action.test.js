@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleAction, handleActivity, handleToken, handleData, handleStatus, handleThread, isAllowedPath, checkActionRequest } from '../functions/lib/handlers.js';
+import { onRequestPost } from '../functions/api/action.js';
 import { safeHref } from '../lib/safe.js';
 import { makeGithub } from '../functions/lib/github.js';
 import { blankCompany } from '../lib/companies.js';
@@ -281,8 +282,8 @@ test('a rejected dispatch reports GitHub\'s error, not a conflict', async () => 
 test('status lists active runs with their current step', async () => {
     const gh = {
         listActiveRuns: async () => [
-            { id: 7, name: 'search', status: 'in_progress', run_started_at: '2026-11-13T20:00:00Z', html_url: 'https://github.com/x/actions/runs/7' },
-            { id: 8, name: 'kit', status: 'queued', run_started_at: '2026-11-13T20:05:00Z', html_url: 'https://github.com/x/actions/runs/8' },
+            { id: 7, name: 'search tracked', path: '.github/workflows/search.yml', status: 'in_progress', run_started_at: '2026-11-13T20:00:00Z', html_url: 'https://github.com/x/actions/runs/7' },
+            { id: 8, name: 'kit Acme | Staff', path: '.github/workflows/kit.yml', status: 'queued', run_started_at: '2026-11-13T20:05:00Z', html_url: 'https://github.com/x/actions/runs/8' },
         ],
         listJobs: async (id) => (id === 7 ? [{ name: 'search (claude)', status: 'in_progress' }, { name: 'setup', status: 'completed' }] : []),
     };
@@ -535,25 +536,45 @@ test('mergeCompany with an applied source leaves one active application on the t
     assert.equal((await stored(db, 'quillfeatherpbc')).applications.filter((a) => a.outcome === 'applied').length, 1);
 });
 
-test('job actions: saveJob, skipJob, addJob, markApplied, setOutcome, addPostingLink, deleteApplication', async () => {
+const JOB = { company: 'Ostrander', postingId: 'key:1', leadKey: 'ostrander::senior', role: 'Senior Engineer', url: 'https://x.example/1' };
+
+test('skipJob then saveJob leaves the job saved', async () => {
     const db = await seededDb(rec('Ostrander'));
-    const gh = fakeGithub({});
-    const job = { company: 'Ostrander', postingId: 'key:1', leadKey: 'ostrander::senior', role: 'Senior Engineer', url: 'https://x.example/1' };
-    assert.equal((await act(gh, db, { type: 'skipJob', ...job }))[0], 200);
-    assert.equal((await act(gh, db, { type: 'saveJob', ...job }))[0], 200);
-    assert.equal((await act(gh, db, { type: 'addJob', company: 'Ostrander', role: 'Staff Engineer', url: 'https://boards.greenhouse.io/g/jobs/5' }))[0], 200);
-    assert.equal((await act(gh, db, { type: 'markApplied', company: 'Ostrander', applicationId: 'a1', ...job }))[0], 200);
-    assert.equal((await act(gh, db, { type: 'setOutcome', company: 'Ostrander', applicationId: 'a1', outcome: 'passed', reason: 'pay too low' }))[0], 200);
-    assert.equal((await act(gh, db, { type: 'addPostingLink', company: 'Ostrander', applicationId: 'a1', url: 'https://boards.greenhouse.io/g/jobs/6' }))[0], 200);
-    assert.equal((await act(gh, db, { type: 'deleteApplication', company: 'Ostrander', applicationId: 'a1' }))[0], 409);
-    assert.equal((await act(gh, db, { type: 'deleteApplication', company: 'Ostrander', applicationId: 'a1', confirmed: true }))[0], 200);
-    const r = await stored(db, 'ostrander');
-    assert.deepEqual(Object.keys(r.jobs).sort(), ['greenhouse:5', 'key:1']);
-    assert.equal(r.jobs['key:1'].state, 'saved');
-    assert.deepEqual(r.applications, []);
-    assert.equal(r.events.length, 8); // saveJob also asked for a fill
-    assert.equal((await act(gh, db, { type: 'addJob', company: 'Ostrander', role: 'R', url: 'javascript:x' }))[0], 400);
-    assert.equal((await act(gh, db, { type: 'addJob', company: 'Ostrander', role: 'x'.repeat(201), url: 'https://x.example/1' }))[0], 400);
+    assert.equal((await act(fakeGithub({}), db, { type: 'skipJob', ...JOB }))[0], 200);
+    assert.equal((await stored(db, 'ostrander')).jobs['key:1'].state, 'skipped');
+    assert.equal((await act(fakeGithub({}), db, { type: 'saveJob', ...JOB }))[0], 200);
+    assert.equal((await stored(db, 'ostrander')).jobs['key:1'].state, 'saved');
+});
+
+test('addJob saves a job by its board id; a bad link or a long role is 400', async () => {
+    const db = await seededDb(rec('Ostrander'));
+    const add = (role, url) => act(fakeGithub({}), db, { type: 'addJob', company: 'Ostrander', role, url }).then(([status]) => status);
+    assert.equal(await add('Staff Engineer', 'https://boards.greenhouse.io/g/jobs/5'), 200);
+    assert.equal(await add('R', 'javascript:x'), 400);
+    assert.equal(await add('x'.repeat(201), 'https://x.example/1'), 400);
+    assert.deepEqual(Object.keys((await stored(db, 'ostrander')).jobs), ['greenhouse:5']);
+});
+
+test('an application: applied, closed with a reason, given a second link', async () => {
+    const db = await seededDb(rec('Ostrander'));
+    const go = (body) => act(fakeGithub({}), db, { company: 'Ostrander', applicationId: 'a1', ...body }).then(([status]) => status);
+    assert.equal(await go({ type: 'markApplied', ...JOB }), 200);
+    assert.equal(await go({ type: 'setOutcome', outcome: 'passed', reason: 'pay too low' }), 200);
+    assert.equal(await go({ type: 'addPostingLink', url: 'https://boards.greenhouse.io/g/jobs/6' }), 200);
+    const [app] = (await stored(db, 'ostrander')).applications;
+    assert.equal(app.outcome, 'passed');
+    assert.match(JSON.stringify(app), /jobs\/6/);
+});
+
+test('deleteApplication asks first, then deletes', async () => {
+    const db = await seededDb(rec('Ostrander'));
+    await act(fakeGithub({}), db, { type: 'markApplied', applicationId: 'a1', ...JOB });
+    const del = (extra) => act(fakeGithub({}), db, { type: 'deleteApplication', company: 'Ostrander', applicationId: 'a1', ...extra });
+    const [status, body] = await del();
+    assert.deepEqual([status, body.needsConfirm], [409, true]);
+    assert.equal((await stored(db, 'ostrander')).applications.length, 1);
+    assert.equal((await del({ confirmed: true }))[0], 200);
+    assert.deepEqual((await stored(db, 'ostrander')).applications, []);
 });
 
 test('a conflicting write twice is 409 and saves nothing', async () => {
@@ -635,13 +656,13 @@ test('sweep dispatches sweep.yml and refuses a topic', async () => {
 });
 
 test('activity lists recent runs of every state', async () => {
-    const gh = { listRecentRuns: async () => [{ id: 1, name: 'kit-revise', display_title: 'revise Acme | Staff', status: 'completed', conclusion: 'success', created_at: 'a', run_started_at: 'b', updated_at: 'c', html_url: 'u' }] };
+    const gh = { listRecentRuns: async () => [{ id: 1, name: 'revise Acme | Staff', path: '.github/workflows/kit-revise.yml', display_title: 'revise Acme | Staff', status: 'completed', conclusion: 'success', created_at: 'a', run_started_at: 'b', updated_at: 'c', html_url: 'u' }] };
     const body = await (await handleActivity({ gh })).json();
     assert.deepEqual(body.runs, [{ id: 1, workflow: 'kit-revise', title: 'revise Acme | Staff', status: 'completed', conclusion: 'success', createdAt: 'a', startedAt: 'b', updatedAt: 'c', url: 'u' }]);
 });
 
 test('activity attaches script-run summaries from finished_runs by GitHub run id', async () => {
-    const db = sqliteD1(); applySchema(db);
+    const db = sqliteD1(); await applySchema(db);
     await writeRows(db, { finishedRun: { run: 'sweep:2026-11-26T12:00:00Z', at: '2026-11-26T12:00:00Z', result: { ghRun: '7', summary: '3 boards · 1 new roles · 2 touched' } } });
     await writeRows(db, { finishedRun: { run: 'triage:2026-11-26T12:05:00Z', at: '2026-11-26T12:05:00Z', result: { kept: 1, dropped: 0, missing: 0 } } });
     const gh = { listRecentRuns: async () => [{ id: 7, name: 'sweep', status: 'completed' }, { id: 8, name: 'triage', status: 'completed' }] };
@@ -651,7 +672,7 @@ test('activity attaches script-run summaries from finished_runs by GitHub run id
 });
 
 test('activity drops successful schedule ticks but keeps failed ones', async () => {
-    const run = (id, name, conclusion) => ({ id, name, display_title: 't', status: 'completed', conclusion });
+    const run = (id, file, conclusion) => ({ id, name: 't', path: `.github/workflows/${file}.yml`, display_title: 't', status: 'completed', conclusion });
     const gh = { listRecentRuns: async () => [run(1, 'schedule', 'success'), run(2, 'schedule', 'failure'), run(3, 'tune', 'success')] };
     const body = await (await handleActivity({ gh })).json();
     assert.deepEqual(body.runs.map((r) => r.id), [2, 3]);
@@ -780,4 +801,117 @@ test('token reports the status and turns the expiry header into ISO time', async
     const gh = (status, headers) => makeGithub({ token: 't', repo: 'a/b', fetchImpl: res(status, headers) });
     assert.deepEqual(await (await handleToken({ gh: gh(200, { 'github-authentication-token-expiration': '2026-12-31 23:59:59 UTC' }) })).json(), { status: 200, expires: '2026-12-31T23:59:59.000Z' });
     assert.deepEqual(await (await handleToken({ gh: gh(401) })).json(), { status: 401, expires: null });
+});
+
+// Every row: one field wrong in an otherwise good request. Nothing may be dispatched or written.
+const KIT = { type: 'kit', company: 'Ostrander', role: 'R', url: 'https://x.example/1', pieces: 'resume' };
+const REVIEW = { type: 'kitReview', company: 'Ostrander', role: 'R', reviewers: 'both' };
+const ADD = { type: 'kitAdd', company: 'Ostrander', role: 'R', pieces: 'answers', drafter: 'claude' };
+const REVISE = { type: 'kitRevise', company: 'Ostrander', role: 'R', reviser: 'claude' };
+const ALL = { ...REVISE, type: 'kitReviseAll' };
+const long = (n) => 'x'.repeat(n + 1);
+for (const [good, ...wrongs] of [
+    [KIT, { company: '' }, { role: long(160) }, { url: long(500) }, { posting_text: long(60000) }, { note: long(2000) }, { pieces: 'memo' }, { drafter: 'gemini' }, { url: '' }, { postingId: 7 }, { applying: 'yes' }, { replace: 'yes' }],
+    [REVIEW, { company: '' }, { role: '' }, { note: long(2000) }, { reviewers: 'owner' }],
+    [ADD, { company: '' }, { note: long(2000) }, { pieces: 'resume' }, { drafter: 'gemini' }],
+    [REVISE, { company: '' }, { note: long(5000) }, { reviser: 'gemini' }, { piece: 'answers' }],
+    [ALL, { company: '' }, { notes: { resume: long(5000) } }, { notes: { 'cover-letter': long(5000) } }, { reviser: 'gemini' }],
+    [{ type: 'mergeCompany', from: 'Ostrander', into: 'Other', confirmed: true }, { from: '' }, { into: '' }, { into: 'Ostrander' }],
+    [{ type: 'markPassedRead', read: [{ company: 'Ostrander', verdict: true }] }, { read: [] }, { read: 'x' }, { read: [{ company: '' }] }, { read: Array(501).fill({ company: 'Ostrander' }) }],
+    [{ type: 'markSeen', seen: [{ company: 'Ostrander', postingId: 'p' }] }, { seen: [] }, { seen: [{ company: 'Ostrander' }] }, { seen: Array(501).fill({ company: 'Ostrander', postingId: 'p' }) }],
+    [{ type: 'addSupplement', text: 'fact' }, { text: '' }, { text: long(1500) }, { question: long(400) }, { kit: long(200) }],
+    [{ type: 'setPostingUrl', company: 'Ostrander', postingId: 'p', url: 'https://x.example/1' }, { company: '' }, { postingId: '' }, { url: '' }, { url: 'javascript:x' }],
+]) test(`${good.type} refuses each bad field`, async () => {
+    for (const wrong of wrongs) {
+        const db = await seededDb(rec('Ostrander'), rec('Other'));
+        const before = await loadAll(db, 'companies');
+        const gh = fakeGithub({});
+        const [status] = await act(gh, db, { ...good, ...wrong });
+        assert.equal(status, 400, JSON.stringify(wrong).slice(0, 80));
+        assert.deepEqual([gh.calls.dispatches, await loadAll(db, 'companies')], [[], before]);
+    }
+});
+
+for (const [type, over] of [['editSupplement', { text: 'new' }], ['dismissSupplement', {}], ['mergeSupplement', { section: 'Summary' }], ['acceptTidy', {}], ['applyTune', { confirmed: true }], ['dismissTune', {}]]) test(`${type} refuses a bad id, and an unknown one is 404`, async () => {
+    const db = await seededDb();
+    const gh = fakeGithub({});
+    assert.equal((await act(gh, db, { type, ...over, id: '' }))[0], 400);
+    const id = { acceptTidy: 'tidy:x:1', applyTune: 'tune:x:1' }[type] ?? 'nope';
+    assert.equal((await act(gh, db, { type, ...over, id }))[0], 404);
+    assert.deepEqual(gh.calls.dispatches, []);
+});
+
+test('mergeSupplement and editSupplement leave a fact that is already merged alone', async () => {
+    const db = await seededDb();
+    await writeRows(db, { supplement: [{ id: 's1', version: null, record: { id: 's1', text: 'old', status: 'merged' } }] });
+    for (const body of [{ type: 'mergeSupplement', section: 'Summary' }, { type: 'editSupplement', text: 'new' }, { type: 'dismissSupplement' }]) {
+        assert.equal((await act(fakeGithub({}), db, { id: 's1', ...body }))[0], 409, body.type);
+    }
+    assert.deepEqual((await loadAll(db, 'supplement'))[0].record, { id: 's1', text: 'old', status: 'merged' });
+});
+
+test('dismissTune takes an open or stale proposal, not one being applied or done', async () => {
+    const db = await seededDb();
+    const all = { open: 200, stale: 200, applying: 409, applied: 409 };
+    await writeRows(db, { tune: Object.keys(all).map((status) => ({ id: `tune:${status}`, version: null, record: { id: `tune:${status}`, status } })) });
+    for (const [status, want] of Object.entries(all)) assert.equal((await act(fakeGithub({}), db, { type: 'dismissTune', id: `tune:${status}` }))[0], want, status);
+});
+
+test('markPassedRead with one unknown company saves none of them', async () => {
+    const db = await seededDb(rec('Ostrander', { verdict: 'Skip' }));
+    assert.equal((await act(fakeGithub({}), db, { type: 'markPassedRead', read: [{ company: 'Ostrander', verdict: true }, { company: 'Nobody', verdict: true }] }))[0], 404);
+    assert.equal((await stored(db, 'ostrander')).passedSeen, undefined);
+});
+
+test('mergeCompany asks first, and refuses an unknown company', async () => {
+    const db = await seededDb(rec('Ostrander'), rec('Other'));
+    const merge = (over) => act(fakeGithub({}), db, { type: 'mergeCompany', from: 'Other', into: 'Ostrander', ...over });
+    const [status, body] = await merge();
+    assert.deepEqual([status, body.needsConfirm], [409, true]);
+    assert.equal((await merge({ from: 'Nobody', confirmed: true }))[0], 404);
+    assert.ok(await stored(db, 'other'));
+});
+
+// setPostingUrl writes the company and the posting in one batch, so it has its own retry.
+const urlDb = async () => {
+    const db = await seededDb(rec('Ostrander', { jobs: { 'key:1': { state: 'saved', role: 'R', leadKey: 'k', at: '' } } }));
+    await writeRows(db, { postings: [{ id: 'key:1', version: null, record: { id: 'key:1', companyKey: 'ostrander', leadKey: 'k', role: 'R', url: '' } }] });
+    return db;
+};
+const setUrl = (db) => act(fakeGithub({}), db, { type: 'setPostingUrl', company: 'Ostrander', postingId: 'key:1', url: 'https://x.example/new' });
+const urls = async (db) => [(await stored(db, 'ostrander')).jobs['key:1'].url, (await loadAll(db, 'postings'))[0].record.url];
+
+test('setPostingUrl: a row that moved once is read again and both rows are saved', async () => {
+    const db = await urlDb();
+    const real = db.batch.bind(db);
+    db.batch = async (list) => {
+        db.batch = real;
+        const [row] = await loadAll(db, 'companies');
+        await writeRows(db, { companies: [{ id: 'ostrander', version: row.version, record: { ...row.record, facts: 'Theirs' } }] });
+        return real(list);
+    };
+    assert.equal((await setUrl(db))[0], 200);
+    assert.deepEqual(await urls(db), ['https://x.example/new', 'https://x.example/new']);
+    assert.equal((await stored(db, 'ostrander')).facts, 'Theirs');
+});
+
+test('setPostingUrl: moved twice is 409 and saves nothing; an unknown company is 404', async () => {
+    const db = await urlDb();
+    const real = db.batch;
+    db.batch = async () => { throw Object.assign(new Error('stale'), { stale: true }); };
+    const [status, body] = await setUrl(db);
+    assert.equal(status, 409);
+    assert.match(body.error, /same moment/);
+    db.batch = real;
+    assert.deepEqual(await urls(db), [undefined, '']);
+    assert.equal((await act(fakeGithub({}), db, { type: 'setPostingUrl', company: 'Nobody', postingId: 'key:1', url: 'https://x.example/new' }))[0], 404);
+});
+
+test('the action route refuses a cross-site or non-JSON request before reading it', async () => {
+    const post = (headers, body = '{"type":"nope"}') => onRequestPost({ request: new Request('https://x.example/api/action', { method: 'POST', headers, body }), env: {} }).then((r) => r.status);
+    const good = { origin: 'https://x.example', 'content-type': 'application/json' };
+    assert.equal(await post({ ...good, origin: 'https://evil.example' }), 403);
+    assert.equal(await post({ ...good, 'content-type': 'text/plain' }), 415);
+    assert.equal(await post(good, '{'), 400);
+    assert.equal(await post(good), 400); // past the checks: unknown action
 });

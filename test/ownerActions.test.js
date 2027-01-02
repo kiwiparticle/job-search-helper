@@ -64,6 +64,14 @@ test('saveJob and skipJob write the job; stance Watching only when blank', () =>
     throws(() => A.saveJob(co(), { ...job, role: 'x'.repeat(201) }), 400, /Role/);
 });
 
+test('addJob on a job with a kit under way keeps it Applying', () => {
+    const c = co();
+    const url = 'https://boards.greenhouse.io/ostrander/jobs/1';
+    A.applyJob(c, { ...job, postingId: 'greenhouse:1', url, kitStartedAt: 'T' });
+    A.addJob(c, { role: job.role, url, today });
+    assert.deepEqual([c.jobs['greenhouse:1'].state, c.jobs['greenhouse:1'].kitStartedAt], ['applying', 'T']);
+});
+
 test('addJob computes the posting id and saves', () => {
     const c = co();
     A.addJob(c, { role: 'Staff Engineer', url: 'https://boards.greenhouse.io/ostrander/jobs/123', today });

@@ -88,7 +88,7 @@ describe('data hooks', () => {
     });
 
     test('companies and postings change together on a refetch, never one before the other', async () => {
-        let release = () => {};
+        let release: (() => void) | null = null;
         let second = false;
         vi.mocked(fetch).mockImplementation(async (url) => {
             const path = String(url).split('?')[0];
@@ -99,15 +99,20 @@ describe('data hooks', () => {
             return new Response(lines(second ? [companies[0]] : companies));
         });
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        const { result } = renderHook(() => ({ c: useCompanies(), p: usePostings() }), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+        const shown = new Set<string>(); // every pair a render saw
+        const { result } = renderHook(() => {
+            const both = { c: useCompanies(), p: usePostings() };
+            shown.add(`${both.c.data?.length} ${both.p.data?.[0]?.id}`);
+            return both;
+        }, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
         await waitFor(() => expect(result.current.p.data).toHaveLength(1));
         second = true;
         act(() => { void client.invalidateQueries(); });
-        await new Promise((r) => setTimeout(r, 20));
+        await waitFor(() => expect(release).not.toBeNull());
         expect(result.current.c.data).toHaveLength(2);
-        await act(async () => release());
+        await act(async () => release!());
         await waitFor(() => expect(result.current.c.data).toHaveLength(1));
-        expect(result.current.p.data?.map((p) => p.id)).toEqual(['new']);
+        expect([...shown].filter((s) => !s.includes('undefined'))).toEqual(['2 old', '1 new']);
     });
 
     test('a failing second page puts the query in its error state', async () => {

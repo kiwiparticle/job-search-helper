@@ -7,7 +7,10 @@ export function sqliteD1(path = ':memory:') {
     const stmt = (sql, params = []) => ({
         sql,
         params,
-        bind: (...values) => stmt(sql, values),
+        bind: (...values) => {
+            if (values.length > 100) throw new Error('D1_ERROR: too many SQL variables'); // D1's own limit
+            return stmt(sql, values);
+        },
         all: async () => ({ results: raw.prepare(sql).all(...params) }),
         first: async () => raw.prepare(sql).get(...params) ?? null,
         run: async () => ({ meta: { changes: Number(raw.prepare(sql).run(...params).changes) } }),

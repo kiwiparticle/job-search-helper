@@ -59,7 +59,7 @@ test('a direct action posts once without a dialog or onDone, even on a double cl
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(screen.queryByRole('dialog')).toBeNull();
     release();
-    await new Promise((r) => setTimeout(r, 20));
+    await screen.findByText('ok');
     expect(posts).toEqual([{ type: 's' }]);
     expect(onDone).not.toHaveBeenCalled();
 });

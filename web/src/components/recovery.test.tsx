@@ -5,7 +5,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { ToastProvider } from '../toast';
 import { RecoveryProgress } from './RecoveryProgress';
 afterEach(()=>vi.unstubAllGlobals());
-const wrap=()=>render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><ToastProvider><MemoryRouter><RecoveryProgress /></MemoryRouter></ToastProvider></QueryClientProvider>);
+let client:QueryClient;
+const wrap=()=>render(<QueryClientProvider client={client=new QueryClient({defaultOptions:{queries:{retry:false}}})}><ToastProvider><MemoryRouter><RecoveryProgress /></MemoryRouter></ToastProvider></QueryClientProvider>);
 const progress={phase:'reviewing',total:100,checked:30,inProgress:10,left:60,recovered:4,sessionRecovered:2,rejected:26,blocked:3,ready:1,batch:4,updatedAt:'2026-12-10T16:00:00Z'};
 test('recovery shows actual counts and keeps start disabled while a batch runs',async()=>{
  vi.stubGlobal('fetch',vi.fn(async(url:string)=>new Response(JSON.stringify(url==='/api/recovery'?{progress}:{runs:[]}))));
@@ -33,6 +34,6 @@ test('with no recovery under way nothing shows: starting one lives on Searches',
  vi.stubGlobal('fetch',fetch);
  const {container}=wrap();
  await vi.waitFor(()=>expect(fetch.mock.calls.some((c)=>c[0]==='/api/recovery')).toBe(true));
- await new Promise((r)=>setTimeout(r,20));
+ await vi.waitFor(()=>expect(client.isFetching()).toBe(0));
  expect(container).toBeEmptyDOMElement();
 });

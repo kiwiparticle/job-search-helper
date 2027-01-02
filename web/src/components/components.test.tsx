@@ -87,17 +87,15 @@ describe('AskPanel', () => {
 
     test('newest question first, only it open', async () => {
         thread = [{ by: 'owner', text: 'Older?' }, { by: 'claude', text: 'Old answer' }, { by: 'owner', text: 'Newer?' }, { by: 'claude', text: 'New answer' }];
-        const { container } = wrap(<AskPanel company="Ostrander" open />);
-        await screen.findByText('Newer?');
-        const cards = [...container.querySelectorAll('.exchange-toggle')];
-        expect(cards.map((d) => [d.querySelector('.exchange-q')?.textContent, d.getAttribute('aria-expanded')])).toEqual([['Newer?', 'true'], ['Older?', 'false']]);
+        wrap(<AskPanel company="Ostrander" open />);
+        const cards = await screen.findAllByRole('button', { name: /(Newer|Older)\?/ });
+        expect(cards.map((d) => [d.textContent!.match(/\w+\?/)![0], d.getAttribute('aria-expanded')])).toEqual([['Newer?', 'true'], ['Older?', 'false']]);
     });
 
     test('folded starts every question closed', async () => {
         thread = [{ by: 'owner', text: 'Older?' }, { by: 'claude', text: 'Old answer' }, { by: 'owner', text: 'Newer?' }, { by: 'claude', text: 'New answer' }];
-        const { container } = wrap(<AskPanel company="Ostrander" open folded />);
-        await screen.findByText('Newer?');
-        const cards = [...container.querySelectorAll('.exchange-toggle')];
+        wrap(<AskPanel company="Ostrander" open folded />);
+        const cards = await screen.findAllByRole('button', { name: /(Newer|Older)\?/ });
         expect(cards.map((d) => d.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
     });
 

@@ -49,7 +49,14 @@ test('payFor reads Greenhouse fields, Lever fields and plain page text', async (
     const gh = JSON.stringify({ pay_input_ranges: [{ min_cents: 15000000, max_cents: 18000000 }] });
     assert.equal(await payFor('https://boards.greenhouse.io/acme/jobs/123', { fetchImpl: page(gh), lookup: pub }), '$150,000–$180,000');
     const lv = JSON.stringify({ salaryRange: { min: 140000, max: 170000 } });
-    assert.equal(await payFor('https://jobs.lever.co/acme/0b1c2d3e-0000-4000-8000-000000000001', { fetchImpl: page(lv), lookup: pub }), '$140000–$170000');
+    assert.equal(await payFor('https://jobs.lever.co/acme/0b1c2d3e-0000-4000-8000-000000000001', { fetchImpl: page(lv), lookup: pub }), '$140,000–$170,000');
     assert.equal(await payFor('https://acme.com/jobs/x', { fetchImpl: page('<p>Benefits</p><p>Base pay: $130,000 - $160,000</p>'), lookup: pub }), '$130,000 - $160,000');
     assert.equal(await payFor('https://acme.com/jobs/x', { fetchImpl: page('<p>no money here</p>'), lookup: pub }), null);
 });
+
+const LEVER = 'https://jobs.lever.co/acme/0b1c2d3e-0000-4000-8000-000000000001';
+for (const [name, url, body, want] of [
+    ['Lever euros', LEVER, { salaryRange: { currency: 'EUR', interval: 'per-year-salary', min: 60000, max: 80000 } }, 'EUR 60,000–EUR 80,000'],
+    ['Lever hourly', LEVER, { salaryRange: { currency: 'USD', interval: 'per-hour-wage', min: 60, max: 80 } }, '$60–$80 per hour'],
+    ['Greenhouse pounds', 'https://boards.greenhouse.io/acme/jobs/123', { pay_input_ranges: [{ min_cents: 6000000, max_cents: 8000000, currency_type: 'GBP' }] }, 'GBP 60,000–GBP 80,000'],
+]) test(`payFor keeps the currency and unit: ${name}`, async () => assert.equal(await payFor(url, { fetchImpl: page(JSON.stringify(body)), lookup: pub }), want));

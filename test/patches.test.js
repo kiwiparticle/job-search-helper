@@ -68,6 +68,11 @@ test('stance: a model sets an empty stance and marks it; an owner stance is neve
     assert.match(owner.refused[0].reason, /stance set by you/);
     const review = go({ patches: { claude: [{ company: 'Review Co', stance: 'Watching' }] } });
     assert.equal(get(review, 'Review Co').stance, 'To review');
+    // Also when a model set it, and a model can't move a company into it.
+    const byModel = start();
+    Object.assign(findCompany(byModel, 'Review Co'), { stanceBy: 'claude' });
+    assert.equal(get(go({ companies: byModel, patches: { codex: [{ company: 'Review Co', stance: 'Watching' }] } }), 'Review Co').stance, 'To review');
+    assert.equal(get(go({ patches: { claude: [{ company: 'Ostrander', stance: 'To review' }] } }), 'Ostrander').stance, '');
 });
 
 test('stance: a stance a model set can be changed by a later run', () => {

@@ -12,6 +12,7 @@ import { postingId } from '../../lib/postingId.js';
 import { CHAIN_BATCHES, JUDGE_BATCH } from '../../lib/chain.js';
 import { registryText, setEnabled } from '../../lib/modelsText.js';
 import { SETTINGS, applySettings } from '../../lib/settings.js';
+import { record, workflowOf } from './ghRuns.js';
 import { markSeen } from './seen.js';
 
 const WORKFLOWS = ['daily', 'tracked', 'links', 'culture', 'vertical', 'reconcile', 'directed'];
@@ -97,7 +98,7 @@ export function checkActionRequest(request) {
 export async function handleStatus({ gh }) {
     try {
         const runs = await Promise.all((await gh.listActiveRuns()).map(async (r) => ({
-            workflow: r.name,
+            workflow: workflowOf(r),
             title: r.display_title,
             status: r.status,
             startedAt: r.run_started_at,
@@ -128,10 +129,9 @@ export async function handleActivity({ gh, db }) {
         const summaries = db ? await scriptSummaries(db).catch(() => new Map()) : new Map();
         const runs = (await gh.listRecentRuns())
             // The hourly tick runs 24 times a day; only its failures matter, and the rest would push real runs out of the window.
-            .filter((r) => !(r.name === 'schedule' && r.conclusion === 'success'))
+            .filter((r) => !(workflowOf(r) === 'schedule' && r.conclusion === 'success'))
             .map((r) => ({
-            id: r.id, workflow: r.name, title: r.display_title, status: r.status, conclusion: r.conclusion,
-            createdAt: r.created_at, startedAt: r.run_started_at, updatedAt: r.updated_at, url: r.html_url,
+            ...record(r),
             ...(summaries.has(r.id) && { summary: summaries.get(r.id) }),
         }));
         return json(200, { runs });
@@ -499,7 +499,7 @@ const actions = {
     },
     async dismissTune(b, { db }) {
         if (!str(b.id, 80)) return bad('bad proposal id');
-        await changeRow(db, 'tune', b.id, (p) => { p.status = 'dismissed'; });
+        await changeRow(db, 'tune', b.id, (p) => { if (p.status !== 'open' && p.status !== 'stale') throw O.fail(409, 'That proposal is being applied or is already done.'); p.status = 'dismissed'; });
         return ok();
     },
     // The one page action that also writes a posting row: the link lives there and in the job entry. One batch, one retry.

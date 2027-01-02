@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/ && vitest run",
+    "test:coverage": "node --test --experimental-test-coverage test/ && vitest run --coverage",
     "build": "tsc -p web && vite build",
     "deploy": "vite build && wrangler pages deploy dist --branch main --commit-dirty=true",
     "preview": "vite build && node dev/preview-server.mjs",
@@ -20,6 +21,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
+    "@vitest/coverage-v8": "5.0.5",
     "jsdom": "30.1.3",
     "playwright": "1.63.0",
     "react": "19.3.1",

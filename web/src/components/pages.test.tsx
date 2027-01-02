@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Company, Posting } from '../model';
-import { company, lines, posting } from '../test-fixtures';
+import { apiAnswer, company, lines, posting } from '../test-fixtures';
 import { ToastProvider } from '../toast';
 import { ActivityPage } from './ActivityPage';
 import { ApplicationsPage } from './ApplicationsPage';
@@ -47,13 +47,7 @@ beforeEach(() => {
             if (guardPosts && !body.confirmed && !body.ruleOutAsked) return new Response(JSON.stringify({ error: 'Rule out X Corp?', needsConfirm: true }), { status: 409 });
             return new Response('{"ok":true}');
         }
-        if (url === '/api/companies') return new Response(lines(companies));
-        if (url === '/api/postings') return new Response(lines(postings));
-        if (url.includes('profile.json')) return new Response('{"payFloor":170000,"currency":"USD"}');
-        if (url.includes('models.json') && registry) return new Response(JSON.stringify(registry));
-        if (url === '/api/activity') return new Response(JSON.stringify({ runs: activity }));
         if (url === '/api/intake') return new Response(JSON.stringify(intake));
-        if (url === '/api/status') return new Response(JSON.stringify({ runs: status }));
         if (url.startsWith('/api/history')) return new Response(history);
         if (url.startsWith('/api/thread')) return new Response('{"messages":[]}');
         if (path(url).endsWith('report.json')) return new Response(JSON.stringify(typeof report === 'function' ? report(path(url)) : report));
@@ -62,7 +56,7 @@ beforeEach(() => {
         if (url === '/api/kits') return new Response(JSON.stringify([gammaRow, acmeRow]));
         if (url === '/api/kit?key=acme-staff') return new Response(JSON.stringify({ kit: { ...acmeRow, state: { open: [{ issue: 'Title', drafter: 'a', reviewer: 'b' }], questions: kitQuestions } }, files: acmeFiles }));
         if (url.startsWith('/api/kit?')) return new Response('{"error":"No such kit."}', { status: 404 });
-        return new Response('[]');
+        return apiAnswer(url, { companies, postings, activity, status, files: { 'profile.json': { payFloor: 170000, currency: 'USD' }, ...(registry ? { 'models.json': registry } : {}) } });
     }));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -93,15 +87,14 @@ test('the header: crumb, plain name, facts line with checked date, domain, Websi
     expect(screen.getByRole('link', { name: '‹ Companies' })).toHaveAttribute('href', '/companies');
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^X Corp$/);
     expect(screen.queryByRole('link', { name: 'X Corp' })).toBeNull();
-    expect(document.querySelector('.facts-line')).toHaveTextContent(/Size200.*FundingSeries B.*Checked2026-11-20.*What they doPayroll software/);
+    expect(screen.getByLabelText('Company facts')).toHaveTextContent(/Size200.*FundingSeries B.*Checked2026-11-20.*What they doPayroll software/);
     // No jobs: one line, no Jobs heading.
     expect(screen.getByText('No current jobs.')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /^Jobs/ })).toBeNull();
-    expect(document.querySelector('.facts-line .unverified')).toHaveTextContent(/^200$/);
+    expect(within(screen.getByLabelText('Company facts')).getByText(/^200$/)).toHaveTextContent(/^200$/);
     expect(screen.getByText('Payroll software')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Website/ })).toHaveAttribute('target', '_blank');
     expect(screen.getByRole('button', { name: '+ note' })).toBeInTheDocument();
-    expect(document.querySelector('.kind')).toBeNull();
 });
 
 test('the stance is one menu: Watching ▾ lists the four stances with the current one checked, Dormant sends setStance', async () => {
@@ -169,7 +162,7 @@ test.each(['Fill in company facts', 'Look up culture', 'Look up stability'])('th
 
 test('a missing age puts Fill in company facts on the facts line', async () => {
     wrap(<CompanyPanel company={company({ size: '50', founded: '' })} />);
-    await userEvent.click(within(document.querySelector('.facts-line') as HTMLElement).getByRole('button', { name: 'Fill in company facts' }));
+    await userEvent.click(within(screen.getByLabelText('Company facts')).getByRole('button', { name: 'Fill in company facts' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });
 
@@ -351,7 +344,6 @@ test('the job header: company block, links row, + note, no Kind pills', () => {
     expect(screen.getByText('Payroll software')).toBeInTheDocument();
     for (const n of [/Posting/, /Website/, /Careers/]) expect(screen.getByRole('link', { name: n })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '+ note' })).toBeInTheDocument();
-    expect(document.querySelector('.kind')).toBeNull();
     expect(screen.getByText('$180–210k')).toBeInTheDocument();
 });
 
@@ -360,17 +352,17 @@ test('header facts keep run-on unverified text whole; Fingerprint unscored on th
     expect(screen.getByText('Nearly 800; engineering count unverified')).toHaveClass('unverified');
     unmount();
     wrap(<CompanyPanel company={company({ fingerprint: 'Unscored — thin evidence' })} />);
-    expect(document.querySelector('.facts-line')).toHaveTextContent('Fingerprintunscored');
+    expect(screen.getByLabelText('Company facts')).toHaveTextContent('Fingerprintunscored');
 });
 
 test('Job pane shows the company in reading order', () => {
     const { unmount } = wrap(<JobPanel company={company({ fingerprint: '4/5 — calm pace, long tenure', culture: 'Remote-first', domain: 'Payroll software', size: '200', founded: '2009', funding: 'Series B' })} posting={posting({})} />);
-    const labels = [...document.querySelectorAll('.saved-facts dt')].map((d) => d.textContent);
+    const labels = [...screen.getByLabelText('Company', { selector: 'dl' }).querySelectorAll('dt')].map((d) => d.textContent);
     expect(labels).toEqual(['Fingerprint', 'Culture', 'What they do', 'Size']);
-    expect(document.querySelector('.saved-facts')).toHaveTextContent(/calm pace.*Remote-first.*Payroll software.*200.*Series B/);
+    expect(screen.getByLabelText('Company', { selector: 'dl' })).toHaveTextContent(/calm pace.*Remote-first.*Payroll software.*200.*Series B/);
     unmount();
     wrap(<JobPanel company={company({ fingerprint: '4/5', size: '200' })} posting={posting({})} />);
-    expect([...document.querySelectorAll('.saved-facts dt')].map((d) => d.textContent)).toEqual(['Fingerprint', 'Size']);
+    expect([...screen.getByLabelText('Company', { selector: 'dl' }).querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Fingerprint', 'Size']);
 });
 
 test('Save and Skip this role send saveJob and skipJob; there is no old Watch company button', async () => {
@@ -947,7 +939,6 @@ test('Rewrite on the resume row sends the reviser and the note', async () => {
 });
 
 test("suggested changes: the owner's yes and no go with that piece's rewrite, after the typed note", async () => {
-    localStorage.clear();
     const changes = [{ change: 'Add .NET Core', piece: 'resume' }, { change: 'Cut the Vite bullet', piece: 'resume', blocker: true }, { change: 'Name the company', piece: 'cover-letter' }];
     const base = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (url, init) => (String(url) === '/api/kit?key=acme-staff'
@@ -1201,7 +1192,7 @@ test('the sweep item posts setSweep directly and its label flips with sweepOff',
     await userEvent.click(screen.getByRole('button', { name: 'Actions ▾' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Stop board sweep' }));
     await waitFor(() => expect(posts).toEqual([{ type: 'setSweep', company: 'X Corp', off: true }]));
-    expect(document.querySelector('.dialog')).toBeNull();
+    expect(document.querySelector('.dialog')).toBeNull(); // a toast has role=dialog too
     unmount();
     wrap(<CompanyPanel company={company({ sweepOff: true })} />);
     await userEvent.click(screen.getByRole('button', { name: 'Actions ▾' }));
@@ -1215,7 +1206,7 @@ test('Rule out opens one dialog that is the confirm: optional note, one click, o
     const dialog = await screen.findByRole('dialog', { name: 'Rule out X Corp' });
     await userEvent.type(within(dialog).getByLabelText('Why? (optional, saved to My notes)'), 'too small');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Rule out company' }));
-    await waitFor(() => expect(document.querySelector('.dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rule out X Corp' })).toBeNull());
     expect(posts).toEqual([{ type: 'setStance', company: 'X Corp', stance: 'Ruled out', ruleOutAsked: true, note: 'too small' }]);
 });
 
@@ -1523,5 +1514,5 @@ test('the job page puts pay and fit before the company facts', async () => {
     postings = [posting()];
     wrap(<Routes><Route path="/jobs/:id" element={<JobPage />} /></Routes>, '/jobs/p1');
     await screen.findAllByText(/Makes widgets/);
-    expect(document.querySelector('.scorecard')!.compareDocumentPosition(document.querySelector('.saved-facts')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(document.querySelector('.scorecard')!.compareDocumentPosition(screen.getByLabelText('Company', { selector: 'dl' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });

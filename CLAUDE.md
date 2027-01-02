@@ -237,6 +237,7 @@ pnpm test          # node --test test/ (pipeline, store, backend) and vitest run
 pnpm run build     # tsc -p web && vite build
 pnpm run deploy    # vite build, wrangler pages deploy dist
 pnpm sync          # owner repo: pull origin + upstream, test, push, deploy (bin/sync.sh)
+pnpm run test:coverage   # the same tests, with line and branch coverage
 npx tsc -p web
 pnpm run preview   # dist/ on localhost:8099 with repo files behind /api/* (writes discarded)
 node dev/shot.mjs '#/new' out.png [width] [height]   # screenshot + console errors
@@ -248,7 +249,7 @@ sudo ~/actions-runner/svc.sh status|start|stop   # each runner folder has its ow
 
 - Live D1 queries: by key or single-table only. Analysis (joins, `exists` per row, cross-table counts) runs on `data/*.jsonl` after `git pull`, or after a fresh `node bin/export-data.js .` (~2,600 reads). One join across companies × postings costs ~1M reads, a fifth of the free daily limit.
 - Node 26, ESM. Pipeline and backend have zero npm dependencies. Plain JS (4-space indent) in `lib/`, `bin/`, `functions/`; TypeScript only in `web/`.
-- Backend tests use `test/sqliteD1.js` as the D1 stand-in. The `playwright` import resolves only under `dev/`.
+- Backend tests use `test/sqliteD1.js` as the D1 stand-in. Page tests answer the common endpoints with `apiAnswer` (`web/src/test-fixtures.ts`). The `playwright` import resolves only under `dev/`.
 - The preview's data rarely covers a new state: a throwaway `dev/tmp-*.mjs` uses Playwright `page.route('**/api/postings*', …)` to inject fixture rows, then screenshots. Delete it after.
 - Hover, tab clicks, scrolled states and run cards need the same throwaway script (`locator.hover()`, `getByRole('tab').click()`, `page.route('**/api/status*', …)` for running runs).
 - Page-test quirks: Base UI popups mount late (`await findByRole`), a closing menu blocks a second `userEvent.click` (use `fireEvent.click`), toasts have `role="dialog"`.
@@ -257,6 +258,7 @@ sudo ~/actions-runner/svc.sh status|start|stop   # each runner folder has its ow
 
 ## Gotchas that have bitten before
 
+- **A GitHub run's `name` is its run-name** ("tidy answers"), not the workflow: use `workflowOf` (`functions/lib/ghRuns.js`), which reads `path`.
 - **YAML plain scalars with `: `** break a workflow (dispatch then returns 422). Use `run: |`.
 - **Files pass between a run's jobs through R2, never GitHub artifacts** (`bin/run-files.js`): GitHub's small storage quota is billed by the hour, so one full month blocked every upload until the next. Variables `R2_BUCKET` and `R2_ACCESS_KEY_ID`, secret `R2_SECRET_ACCESS_KEY`; keys are `<run id>/<name>.tgz`, deleted by a 1-day bucket rule, so a retry works for about a day. Jobs that run a model get one-file links (`links`, `ctx_link`, `out_link` outputs), never the key. The key id is a variable because GitHub drops a job output that contains a secret. `unpack` refuses links and special files.
 - **`claude -p`:** prompt on stdin (`--add-dir` swallows a trailing argument); run from the repo directory. `codex --search` goes before `exec`.

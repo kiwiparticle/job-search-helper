@@ -14,7 +14,8 @@ const send = (d, event, payload, sig) => {
     } }), { db: d, secret: SECRET });
 };
 const now = () => new Date().toISOString();
-const run = (id, status, extra = {}) => ({ workflow: { name: extra.name ?? 'search' }, workflow_run: { id, name: `search tracked ${id}`, display_title: `search tracked ${id}`, status, conclusion: null, created_at: now(), run_started_at: now(), updated_at: now(), html_url: `https://gh/${id}`, ...extra } });
+// As GitHub sends it: a run's `name` is its run-name, and only `path` names the workflow.
+const run = (id, status, { workflow = 'search', ...extra } = {}) => ({ workflow: { name: workflow }, workflow_run: { id, name: `${workflow} run ${id}`, path: `.github/workflows/${workflow}.yml`, display_title: `search tracked ${id}`, status, conclusion: null, created_at: now(), run_started_at: now(), updated_at: now(), html_url: `https://gh/${id}`, ...extra } });
 
 test('hook: bad or missing signature is refused and writes nothing', async () => {
     const d = await db();
@@ -43,20 +44,20 @@ test('hook: runs and their step show on Status until completed; Activity keeps t
 
 test('hook: a successful schedule tick is dropped; an empty table seeds once from GitHub', async () => {
     const d = await db();
-    await send(d, 'workflow_run', run(5, 'in_progress', { name: 'schedule' }));
-    await send(d, 'workflow_run', run(5, 'completed', { name: 'schedule', conclusion: 'success', updated_at: new Date(Date.now() + 1000).toISOString() }));
+    await send(d, 'workflow_run', run(5, 'in_progress', { workflow: 'schedule' }));
+    await send(d, 'workflow_run', run(5, 'completed', { workflow: 'schedule', conclusion: 'success', updated_at: new Date(Date.now() + 1000).toISOString() }));
     let calls = 0;
-    const gh = { listRecentRuns: async () => { calls++; return [{ ...run(7, 'completed', { conclusion: 'failure' }).workflow_run, name: 'search' }, { ...run(6, 'completed').workflow_run, name: 'schedule', conclusion: 'success' }]; } };
-    assert.deepEqual((await (await activityFromDb({ db: d, gh })).json()).runs.map((r) => r.id), [7]);
+    const gh = { listRecentRuns: async () => { calls++; return [run(7, 'completed', { conclusion: 'failure' }).workflow_run, run(6, 'completed', { workflow: 'schedule', conclusion: 'success' }).workflow_run]; } };
+    assert.deepEqual((await (await activityFromDb({ db: d, gh })).json()).runs.map((r) => [r.id, r.workflow]), [[7, 'search']]);
     await activityFromDb({ db: d, gh });
     assert.equal(calls, 1);
 });
 
 test('hook: a usage check shows only once it fails, never while running', async () => {
     const d = await db();
-    await send(d, 'workflow_run', run(8, 'in_progress', { name: 'usage' }));
-    await send(d, 'workflow_run', run(9, 'in_progress', { name: 'usage' }));
-    await send(d, 'workflow_run', run(9, 'completed', { name: 'usage', conclusion: 'failure', updated_at: new Date(Date.now() + 1000).toISOString() }));
+    await send(d, 'workflow_run', run(8, 'in_progress', { workflow: 'usage' }));
+    await send(d, 'workflow_run', run(9, 'in_progress', { workflow: 'usage' }));
+    await send(d, 'workflow_run', run(9, 'completed', { workflow: 'usage', conclusion: 'failure', updated_at: new Date(Date.now() + 1000).toISOString() }));
     const gh = { listRecentRuns: async () => [] };
     assert.deepEqual((await (await activityFromDb({ db: d, gh })).json()).runs.map((r) => [r.id, r.conclusion]), [[9, 'failure']]);
 });
@@ -71,9 +72,9 @@ test('dispatch: Status names the company while GitHub still titles the run "fill
     await noteDispatch(d, 'fill.yml', { company: 'Acme', at: 'x' }, { workflow_run_id: 9, html_url: 'https://gh/9' });
     const titles = async () => (await (await activityFromDb({ db: d })).json()).runs.map((r) => [r.title, r.status]);
     assert.deepEqual(await titles(), [['fill Acme', 'queued']]);
-    await send(d, 'workflow_run', run(9, 'queued', { name: 'fill', display_title: 'fill' }));
+    await send(d, 'workflow_run', run(9, 'queued', { workflow: 'fill', display_title: 'fill' }));
     assert.deepEqual(await titles(), [['fill Acme', 'queued']]);
-    await send(d, 'workflow_run', run(9, 'in_progress', { name: 'fill', display_title: 'fill Acme Corp', updated_at: new Date(Date.now() + 1000).toISOString() }));
+    await send(d, 'workflow_run', run(9, 'in_progress', { workflow: 'fill', display_title: 'fill Acme Corp', updated_at: new Date(Date.now() + 1000).toISOString() }));
     assert.deepEqual(await titles(), [['fill Acme Corp', 'in_progress']]);
 });
 
@@ -85,15 +86,16 @@ test('status: a quiet running row whose completed event was lost is checked agai
     const asked = [];
     const gh = { getRun: async (id) => {
         asked.push(id);
-        if (id === 1) return { ...run(1, 'completed', { conclusion: 'success' }).workflow_run, name: 'search' };
-        if (id === 2) return { ...run(2, 'in_progress').workflow_run, name: 'search' };
+        if (id === 1) return run(1, 'completed', { conclusion: 'success' }).workflow_run;
+        if (id === 2) return run(2, 'in_progress').workflow_run;
         throw Object.assign(new Error('gone'), { status: 404 });
     } };
     const runs = (await (await statusFromDb({ db: d, gh })).json()).runs;
     assert.deepEqual(asked.sort(), [1, 2, 3]);
     assert.deepEqual(runs.map((r) => r.title), ['search tracked 4', 'search tracked 2']);
     const activity = (await (await activityFromDb({ db: d })).json()).runs;
-    assert.deepEqual(activity.find((r) => r.id === 1).conclusion, 'success');
+    const repaired = activity.find((r) => r.id === 1);
+    assert.deepEqual([repaired.workflow, repaired.conclusion], ['search', 'success']);
 });
 
 test('hook: in the same second, a late in_progress never reopens a completed run', async () => {

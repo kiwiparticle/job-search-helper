@@ -126,7 +126,7 @@ test('onDone fires once after a post and never after a failed one', async () => 
     const fail = vi.fn();
     show(<ActionModal def={synth([])} ctx={{ company: 'Acme' }} onClose={() => {}} onDone={fail} />);
     await go();
-    await new Promise((r) => setTimeout(r, 50));
+    await screen.findByText('no');
     expect(fail).not.toHaveBeenCalled();
 });
 

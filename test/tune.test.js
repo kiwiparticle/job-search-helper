@@ -92,6 +92,17 @@ test('apply: Apply needs a yes, then the edit lands once; a changed file makes i
     assert.equal(readFileSync(join(d, 'instructions.md'), 'utf8'), 'Owner edit.\nLine 3 rewritten.\n');
 });
 
+test('apply: a proposal the owner has not applied, or dismissed since, is refused and edits nothing', async () => {
+    const db = await db0();
+    const d = repo();
+    for (const status of ['open', 'dismissed', 'stale']) {
+        const id = `tune:${status}:1`;
+        await writeRows(db, { tune: [{ id, version: null, record: { id, status, file: 'instructions.md', find: 'Skip on-site roles.', replace: 'x' } }] });
+        await assert.rejects(applyEdit(db, id, d), /not waiting to be applied/, status);
+    }
+    assert.equal(readFileSync(join(d, 'instructions.md'), 'utf8'), RULES);
+});
+
 test('apply: several proposals for one file each land; a JSON edit that breaks the file goes stale', async () => {
     const db = await db0();
     const d = repo();

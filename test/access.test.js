@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { verifyAccessJwt } from '../functions/lib/access.js';
+import { accessCertsFetcher, verifyAccessJwt } from '../functions/lib/access.js';
 
 const { subtle } = webcrypto;
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
@@ -71,4 +71,32 @@ test('middleware lets only POST /api/github-hook through without an Access token
     for (const req of [new Request('https://x/api/github-hook'), new Request('https://x/api/status', { method: 'POST' })]) {
         assert.equal((await onRequest({ request: req, env, next: () => assert.fail('passed') })).status, 403);
     }
+});
+
+test('only the owner gets past the middleware, and one certs fetch serves every request', async (t) => {
+    const certs = t.mock.method(globalThis, 'fetch', async () => Response.json({ keys: [jwk] }));
+    const env = { ACCESS_TEAM_DOMAIN: OPTS.teamDomain, ACCESS_AUD: OPTS.aud, OWNER_EMAIL: OPTS.ownerEmail, GITHUB_REPO: 'a/b', GITHUB_TOKEN: 'k' };
+    const ask = async (claims) => onRequest({ env, next: () => new Response('page'), request: new Request('https://x/api/companies', {
+        headers: { 'cf-access-jwt-assertion': await sign({ exp: Date.now() / 1000 + 60, ...claims }) }, // the real clock here
+    }) });
+    assert.equal(await (await ask({})).text(), 'page');
+    for (const claims of [{ email: 'other@example.com' }, { exp: undefined }, { exp: 1 }, { aud: 'other' }, { iss: 'https://evil.example' }]) {
+        assert.equal((await ask(claims)).status, 403, JSON.stringify(claims));
+    }
+    assert.equal(certs.mock.callCount(), 1);
+    assert.equal(certs.mock.calls[0].arguments[0], `https://${OPTS.teamDomain}/cdn-cgi/access/certs`);
+});
+
+test('a failed certs fetch is not kept: the next request asks again', async (t) => {
+    let up = false;
+    t.mock.method(globalThis, 'fetch', async () => (up ? Response.json({ keys: [jwk] }) : new Response('', { status: 503 })));
+    const certs = accessCertsFetcher('t.example');
+    await assert.rejects(certs(), /503/);
+    up = true;
+    assert.deepEqual((await certs()).keys.map((k) => k.kid), ['k1']);
+});
+
+test('a single aud string is read; a token with no email never matches an empty owner', async () => {
+    assert.equal((await verifyAccessJwt(await sign({ aud: 'aud-tag' }), OPTS)).email, OPTS.ownerEmail);
+    for (const email of ['', undefined]) await assert.rejects(verifyAccessJwt(await sign({ email }), { ...OPTS, ownerEmail: '' }), /email/);
 });

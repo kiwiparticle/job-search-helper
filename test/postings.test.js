@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attachRun, findKind, passReasonRows } from '../lib/postings.js';
+import { attachRun, findKind, jobChanges, passReasonRows } from '../lib/postings.js';
 import { blankCompany } from '../lib/companies.js';
 
 const gh = (n) => `https://boards.greenhouse.io/acme/jobs/${n}`;
@@ -272,11 +272,28 @@ test('passReasonRows picks first note, skips leads and noteless', () => {
         { key: 'kd', claude: { note: 'lead, not pass' } },
         { key: 'ke', claude: { note: 'other run' } },
     ];
-    assert.deepEqual(passReasonRows(posts, leads, 'r1', 'T'), [
+    const findOf = new Map(posts.map((p) => [p.id, p.leadKey]));
+    assert.deepEqual(passReasonRows({ postings: posts, findOf }, leads, 'r1', 'T'), [
         { postingId: 'a', run: 'r1', reason: 'Codex says no pay', at: 'T' },
         { postingId: 'b', run: 'r1', reason: 'Old-shape claude', at: 'T' },
     ]);
 });
+
+test('a saved job passed under a reworded title keeps the reason', () => {
+    const saved = { ...blankCompany('Acme'), stance: 'Watching', jobs: { 'greenhouse:1': { state: 'saved', role: 'Staff Engineer', leadKey: 'acme::staffengineer', at: '2026-11-19' } } };
+    const s = go({ companies: [saved], postings: [] }, 'r1', [lead()]);
+    const pass = lead({ key: 'acme::staffplatformengineer', role: 'Staff Platform Engineer', opinions: { claude: { verdict: 'Skip', note: 'Hybrid only' } } });
+    const att = go(s, 'r2', [], [pass]);
+    assert.equal(att.postings[0].leadKey, 'acme::staffengineer');
+    assert.deepEqual(passReasonRows(att, [pass], 'r2', 'T'), [{ postingId: 'greenhouse:1', run: 'r2', reason: 'Hybrid only', at: 'T' }]);
+});
+
+for (const [name, from, to, want] of [
+    ['a range with one shared k is new pay', 'Not posted', '$154–220k', ['pay found']],
+    ['both ends of a shared-k range can move', '$150–180k', '$200–240k', ['pay changed']],
+    ['the low end alone can move', '$150–180k', '$170–180k', ['pay changed']],
+    ['the same range written another way is no change', '$150–180k', '$150,000–$180,000 (Built In copy)', []],
+]) test(`jobChanges: ${name}`, () => assert.deepEqual(jobChanges({ pay: from }, { pay: to }), want));
 
 test('pay text with no figure never replaces a saved figure', () => {
     let s = go(empty, 'r1', [lead({ pay: '$154–220k' })]);

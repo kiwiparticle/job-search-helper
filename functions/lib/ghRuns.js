@@ -21,9 +21,11 @@ export async function signatureOk(secret, body, header) {
     return diff === 0;
 }
 
-// The page's ActivityRun shape, from a GitHub run object. REST's `name` is the workflow ("search"); a webhook's
-// is the run name, so the webhook passes its `workflow.name`.
-const record = (r, workflow = r.name) => ({
+// A GitHub run's `name` is its run-name ("tidy answers"), so the workflow comes from its file; every file here is named after its workflow.
+export const workflowOf = (r) => /([\w-]+)\.ya?ml/.exec(r.path ?? '')?.[1] ?? r.name;
+
+// The page's ActivityRun shape, from a GitHub run object.
+export const record = (r, workflow = workflowOf(r)) => ({
     id: r.id, workflow, title: r.display_title, status: r.status, conclusion: r.conclusion,
     createdAt: r.created_at, startedAt: r.run_started_at, updatedAt: r.updated_at, url: r.html_url,
 });
@@ -72,7 +74,7 @@ export async function handleHook(request, { db, secret }) {
     if (event === 'workflow_run' && p.workflow_run) {
         const r = p.workflow_run;
         // The schedule tick and the usage check run all day: they only show once they fail.
-        const quiet = QUIET.includes(p.workflow?.name ?? r.name);
+        const quiet = QUIET.includes(p.workflow?.name ?? workflowOf(r));
         if (quiet && r.conclusion === 'success') await db.prepare('DELETE FROM gh_runs WHERE id = ?').bind(r.id).run();
         else if (!quiet || r.status === 'completed') await putRun(db, r, p.workflow?.name).run();
         // The prune reads ~300 rows; 1 completed run in 20 keeps the table near KEEP for a twentieth of the reads.
@@ -116,7 +118,7 @@ export async function activityFromDb({ db, gh }) {
     let { results } = await db.prepare('SELECT data FROM gh_runs ORDER BY id DESC LIMIT 100').all();
     if (!results.length && gh) {
         try {
-            const seed = (await gh.listRecentRuns()).filter((r) => !(QUIET.includes(r.name) && (r.status !== 'completed' || r.conclusion === 'success')));
+            const seed = (await gh.listRecentRuns()).filter((r) => !(QUIET.includes(workflowOf(r)) && (r.status !== 'completed' || r.conclusion === 'success')));
             if (seed.length) await db.batch(seed.map((r) => putRun(db, r)));
             ({ results } = await db.prepare('SELECT data FROM gh_runs ORDER BY id DESC LIMIT 100').all());
         } catch (e) {
